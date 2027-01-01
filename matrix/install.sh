@@ -21,7 +21,12 @@ out=$PWD/results/matrix/$VERSION
 extra=${CLUSTER_EXTRA:+$(realpath "$CLUSTER_EXTRA")}
 started=$(date +%s)
 
-fail() { echo "install.sh: $*" >&2; exit 1; }
+fail() {
+    echo "install.sh: $*" >&2
+    # one line on the run's page, not only deep in the log
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then echo "::error title=virtax $VERSION install failed::$*"; fi
+    exit 1
+}
 
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "VIRTAX_VERSION must be a release such as 0.1.20, not '$VERSION'"
 [ "$(uname -sm)" = "Linux x86_64" ] || fail "needs x86-64 Linux, this is $(uname -sm)"

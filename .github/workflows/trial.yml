@@ -80,6 +80,20 @@ jobs:
           [[ $SEEDS =~ ^[1-9][0-9]*$ ]] || { echo "seeds must be a count"; exit 1; }
           [[ $FIRST =~ ^(0|[1-9][0-9]*)$ ]] || { echo "first must be a seed line number"; exit 1; }
 
+      # Works from a fresh fork with no secrets: GitHub-hosted runners have nested KVM, the images go to an
+      # anonymous registry, and everything else comes from the public virtax release bucket.
+      - name: Check the runner
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error title=No nested KVM::this runner has no /dev/kvm. Run on a GitHub-hosted ubuntu-26.04 runner (runs-on: ubuntu-26.04), which has nested KVM; self-hosted runners need KVM enabled."
+            exit 1
+          fi
+          if [ "$(printf '%s\n' 6.17 "$(uname -r)" | sort -V | head -n 1)" != 6.17 ]; then
+            echo "::error title=Kernel too old::virtax needs Linux 6.17 or later; this runner has $(uname -r). Use runs-on: ubuntu-26.04."
+            exit 1
+          fi
+          echo "runner ok: $(uname -r), $(nproc) cpus, /dev/kvm present"
+
       - name: Make room for the storage pool
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
@@ -87,13 +101,21 @@ jobs:
 
       - name: Build and push the images
         run: |
-          tag=$(uuidgen | tr -d -)
+          # names from this repository and run, so forks never collide; pinned by digest below
+          slug=$(tr 'A-Z/' 'a-z-' <<<"$GITHUB_REPOSITORY")
+          tag=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$(uuidgen | cut -c1-8)
           for target in probe hostsvc; do
-            ref=$REGISTRY/backsight-$target-$tag:4h
-            docker build -f image/Dockerfile --target "$target" -t "$ref" .
-            docker push "$ref"
+            ref=$REGISTRY/$slug-$target-$tag:4h
+            docker build -f image/Dockerfile --target "$target" -t "$ref" . \
+              || { echo "::error title=Image build failed::docker build of the $target image failed (log above)"; exit 1; }
+            pushed=
+            for try in 1 2 3; do
+              if docker push "$ref"; then pushed=1; break; fi
+              sleep $((try * 10))
+            done
+            [ -n "$pushed" ] || { echo "::error title=Registry push failed::$REGISTRY refused the $target image 3 times. It is an anonymous public registry; re-run the job, or set REGISTRY to a public registry you can push to."; exit 1; }
             digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")
-            [[ $digest == *@sha256:* ]] || { echo "no digest for $ref"; exit 1; }
+            [[ $digest == *@sha256:* ]] || { echo "::error title=No image digest::$REGISTRY gave no digest for $ref"; exit 1; }
             echo "${target^^}_IMAGE=$digest" | tee -a "$GITHUB_ENV"
           done
 
@@ -141,7 +163,11 @@ jobs:
 
       - name: Summary
         if: always()
-        run: python3 scripts/summarize.py results/raw --out results/trial/summary.json --strict
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 scripts/summarize.py results/raw --out results/trial/summary.json --strict \
+            --markdown "$GITHUB_STEP_SUMMARY" --probe-check results/trial/probe-check.json --run-url "$RUN_URL"
 
       - name: Logs of virtax and the host service
         if: always()

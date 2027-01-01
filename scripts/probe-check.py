@@ -188,6 +188,10 @@ def main() -> int:
     print(f"disk_read records: {report['disk_reads']}")
     for name, step in report["steps"].items():
         print(f"{name}: machine {step['machine']} kinds {step['kinds']}")
+    if not report["ok"] and os.environ.get("GITHUB_ACTIONS") == "true":
+        why = report["error"] or f"checker {report.get('checker')}"
+        print(f"::error title=Probe path check failed::{why} (results/trial/probe-check.json has each step's records "
+              "and the machine's logs)")
     return 0 if report["ok"] else 1
 
 
