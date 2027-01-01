@@ -5,7 +5,7 @@ The recorder writes `<seed>.jsonl` live; `store/history.py:finalize` turns it in
 Every record has: `src` (driver|event|moving|nemesis|probe|harness), `rt` (recorder receive time, float seconds, recorder clock; stamped by `store/recorder.py` and by nothing else), `id` (unique string, recorder-assigned; a producer's own id is kept as `src_id`).
 Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are float seconds on the recorder clock.
 
-- `src=driver`  : `op` (create|capture|start_from_point|fork|move|back|hibernate|wake|stop|start|remove|pause|resume|grow|plug|unplug), `op_id`, `args` (obj), `t_req`, `t_ack`, `status` (ok|error:<code>), `machine` (id or null), `point` (id or null).
+- `src=driver`  : `op` (create|capture|start_from_point|fork|move|back|hibernate|wake|stop|start|remove|pause|resume|grow|plug|unplug), `op_id`, `args` (obj), `t_req`, `t_ack`, `status` (ok|error:<code>|not_sent), `machine` (id or null), `point` (id or null). `not_sent`: the op names a machine or point an earlier op never made (that op timed out or was refused), so it was not asked of virtax; `args.missing` lists those symbols, `t_req` = `t_ack`, `machine` and `point` are null.
     - `machine` is the machine the op acts on. For create, start_from_point and fork it is the NEW machine (null if none arrived); `args.lineage` is its lineage; for fork `args.parent` is the captured machine and `point` the point taken.
     - create / start_from_point / fork carry `args.addr` (first net address virtax gave the new machine) when it has one.
     - create with `args.echo: true` gives the machine `BACKSIGHT_ECHO` (the driver's echo peer, `driver/echo_peer.py`).

@@ -66,6 +66,28 @@ CANCEL_WAIT_S = 10.0             # how long a cancelled call may take to end aft
 MAKES_MACHINE = ("create", "start_from_point", "fork")
 
 
+def needs(o: dict) -> list:
+    """The symbols an op must find made: its point for start_from_point and point.remove, else its machine (create
+    makes one), and the disk it grows or plugs."""
+    op, a = o["op"], o["args"]
+    if op == "start_from_point" or (op == "remove" and o["machine"] is None):
+        syms = [o["point"]]
+    else:
+        syms = [] if op == "create" else [o["machine"]]
+    if op in ("grow", "plug"):
+        syms.append(a["disk"])
+    return [s for s in syms if s is not None]
+
+
+def makes(o: dict) -> list:
+    """The symbols an op makes: a capture's or fork's point, and the machine of create, start_from_point and fork."""
+    op = o["op"]
+    out = [o["point"]] if op in ("capture", "fork") else []
+    if op in MAKES_MACHINE:
+        out.append(o["args"]["child"] if op == "fork" else o["machine"])
+    return [s for s in out if s is not None]
+
+
 def _virtax():
     import virtax  # imported late: this module must load on machines without the SDK (tests, Windows)
 
@@ -113,6 +135,7 @@ class Driver:
         self.sleep = sleep
         self.ids: dict[str, str] = {}        # symbolic m/p/d/n -> real id
         self.addresses: dict[str, list] = {}  # symbolic machine -> its net addresses, kept after removal (#2979)
+        self.unmade: set[str] = set()  # symbols whose making op ended without one (timeout, refusal, not sent)
         self._lock = threading.Lock()
 
     # --- schedule -----------------------------------------------------------------------------------------------
@@ -152,6 +175,11 @@ class Driver:
         args = o["args"]
         if args.get("after_s") and not skip_wait:
             self.sleep(args["after_s"])
+        missing = [s for s in needs(o) if s not in self.ids]
+        if missing:
+            if not all(self._is_unmade(x) for x in missing):  # never tried: the schedule is wrong, not virtax
+                raise RuntimeError(f"{o['op_id']}: {o['op']} names {missing}, which no earlier op made")
+            return self._not_sent(o, missing)
         for cmd in args.get("exec_before", ()):
             self._exec(client, self.ids[o["machine"]], cmd)
         extra = {}
@@ -188,6 +216,7 @@ class Driver:
         point = point or self.ids.get(o["point"])
         if o["op"] == "grow" and args["disk"].endswith("." + PROBE_DISK) and status == "ok":
             extra["disk_bytes"] = args["size"]  # the probe's `size` record reads this disk (I6b size, row #2821)
+        self.unmade.update(x for x in makes(o) if x not in self.ids)
         if o["op"] in MAKES_MACHINE:
             new = args["child"] if o["op"] == "fork" else o["machine"]
             addr = next(iter(self.addresses.get(new) or ()), None) if machine else None
@@ -198,6 +227,20 @@ class Driver:
         return self.rec.emit({"src": "driver", "op": o["op"], "op_id": o["op_id"],
                               "args": {**args, **extra, "sym": {"machine": o["machine"], "point": o["point"]}},
                               "t_req": t_req, "t_ack": t_ack, "status": status, "machine": machine, "point": point})
+
+    def _is_unmade(self, sym: str) -> bool:
+        """sym, or the machine whose disk it is (d<m>.<name>, phase_model.probe_disk), was never made."""
+        return sym in self.unmade or (sym.startswith("d") and "." in sym and sym[1:].split(".", 1)[0] in self.unmade)
+
+    def _not_sent(self, o: dict, missing: list) -> dict:
+        """An op naming a machine or point an earlier op never made (its capture timed out, say) cannot be asked. That
+        is the earlier op's outcome, already recorded, so the trial goes on: the op is recorded as not sent, with no
+        machine, so no clause reads it as asked of virtax, and what it would have made is unmade in turn."""
+        self.unmade.update(makes(o))
+        t = self.rec.now()
+        return self.rec.emit({"src": "driver", "op": o["op"], "op_id": o["op_id"],
+                              "args": {**o["args"], "missing": missing, "sym": {"machine": o["machine"], "point": o["point"]}},
+                              "t_req": t, "t_ack": t, "status": "not_sent", "machine": None, "point": None})
 
     # --- helpers ------------------------------------------------------------------------------------------------
     def op_bound(self, o: dict) -> float:

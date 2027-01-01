@@ -118,3 +118,31 @@ def test_cleanup_also_removes_a_machine_that_never_got_a_symbol():
     d.cleanup()
     acted = {(r["op"], r["machine"]) for r in rec.records if r["src"] == "driver"}
     assert acted == {("stop", "mch_leak"), ("remove", "mch_leak")}
+
+
+def test_an_op_on_a_point_a_timed_out_capture_never_made_is_not_sent_and_the_trial_goes_on():
+    """#1987 P (run 53160537408): a capture timed out, and the start from its point raised KeyError, voiding the trial."""
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    pm.apply("capture", "m0")
+    pm.apply("start_from_point", point="p0")
+    pm.apply("stop", "m0", force=True)
+
+    def hang(*a, **k):
+        raise TimeoutError("no answer within 30 s")
+    fake.machine.capture = hang
+    d.run({"ops": pm.ops})
+    ops = ops_of(rec)
+    assert ops["o1"]["status"] == "error:timeout"
+    assert ops["o2"]["status"] == "not_sent" and ops["o2"]["args"]["missing"] == ["p0"]
+    assert ops["o2"]["machine"] is None and ops["o2"]["t_req"] == ops["o2"]["t_ack"]
+    assert ops["o3"]["status"] == "ok"  # the machine that was made is still driven
+
+
+def test_an_op_naming_a_symbol_no_op_tried_to_make_is_a_schedule_error():
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    with pytest.raises(RuntimeError, match="no earlier op made"):
+        d.run({"ops": [{"op_id": "o0", "op": "pause", "machine": "m9", "point": None, "args": {}}]})
