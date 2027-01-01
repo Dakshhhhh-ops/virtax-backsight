@@ -102,7 +102,11 @@ jobs:
       - name: Merge, void, tables
         run: |
           shopt -s nullglob
-          SEEDS=$SMOKE_SEEDS bash scripts/collect.sh "$STAGE" artifacts/*/ | tee -a "$GITHUB_STEP_SUMMARY"
+          # download-artifact puts each artifact in its own folder, except when only one matches: then its files
+          # land in artifacts/ itself (a one-block run, such as a top-up of one arm)
+          dirs=(artifacts/*/)
+          [ -d artifacts/raw ] && dirs=(artifacts/)
+          SEEDS=$SMOKE_SEEDS bash scripts/collect.sh "$STAGE" "${dirs[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: campaign-${{ inputs.stage }}${{ inputs.seeds != '' && '-smoke' || '' }}-${{ github.run_id }}

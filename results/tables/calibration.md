@@ -11,7 +11,7 @@
 | #2821 | I6b | 0.1.25 | 10/10 | eligible |
 | #2979 | I6b | 0.1.26 | 0/10 | not eligible (0 hits) |
 | #3073 | I6a' | 0.1.27 | 0/10 | not eligible (0 hits) |
-| #3140 | I4c | 0.1.28 | 0/0 | in progress: 0 valid of 10 |
-| #2017/#2057 | I3a | 0.1.19 | 0/0 | not run yet (calibration pending) |
+| #3140 | I4c | 0.1.28 | 0/10 | not eligible (0 hits) |
+| #2017/#2057 | I3a | 0.1.19 | 0/0 | not run: release-level row, no workload built (docs/limits.md); never counted |
 
-Rule not applied yet: calibration incomplete.
+Rule applied to these counts: #2051, #2980, #2447, #1987

@@ -159,37 +159,26 @@
         "I4c"
       ],
       "extra_max": 10,
-      "extra_used": 0,
+      "extra_used": 10,
       "flagged": 0,
       "n": 10,
-      "next": [
-        16147966391942989249,
-        16624910086034406382,
-        3014876829568703386,
-        16001355513281127803,
-        5997049072615715504,
-        1777058263770017631,
-        13993297089882725878,
-        8951486411584636539,
-        14414906982627935080,
-        1425185351163603970
-      ],
+      "next": [],
       "not_valid": 10,
       "reason": null,
       "release": "0.1.28",
       "row": "3140",
-      "state": "running",
-      "valid": 0
+      "state": "complete",
+      "valid": 10
     }
   ],
   "not_runnable": [],
   "seeds_override": null,
   "step": "CAL",
   "totals": {
-    "complete": 9,
+    "complete": 10,
     "incomplete": 0,
     "pending": 0,
-    "running": 1
+    "running": 0
   },
   "void_due": [],
   "voided_now": []

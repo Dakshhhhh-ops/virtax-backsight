@@ -153,7 +153,9 @@ def build(root):
              "| row | clause | P | hits / trials | note |", "|---|---|---|---|---|"]
     for c, a in arms.items():
         r, (x, n) = gt[c], cal[c]
-        if a["used"] == 0:
+        if a["used"] == 0 and c == "#2017/#2057":
+            note = "not run: release-level row, no workload built (docs/limits.md); never counted"
+        elif a["used"] == 0:
             note = gate_reason(gate, r) or "not run yet (calibration pending)"
         elif a["exhausted"]:
             note = a["reason"]
