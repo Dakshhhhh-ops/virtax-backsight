@@ -126,6 +126,16 @@ class Index:
         for o in self.ops:
             if o["op"] in ("capture", "fork") and ok(o) and o.get("point") is not None:
                 self._capture_by_point.setdefault(o["point"], o)
+        # When each point was first reported ready: its point_ready event, or the ack of an ok start from it (the
+        # driver reads the point ready before it starts a machine from it).
+        self._ready_t = {}
+        for e in self.events:
+            pt = (e.get("raw") or {}).get("point")
+            if e.get("kind") == "point_ready" and pt is not None:
+                self._ready_t[pt] = min(self._ready_t.get(pt, math.inf), e["rt"])
+        for o in self.ops:
+            if o["op"] == "start_from_point" and ok(o) and o.get("point") is not None and o.get("t_ack") is not None:
+                self._ready_t[o["point"]] = min(self._ready_t.get(o["point"], math.inf), o["t_ack"])
 
     # --- time helpers -------------------------------------------------
     def settled(self, t):
@@ -224,6 +234,15 @@ class Index:
         if o["op"] == "fork":
             return o
         return self._capture_by_point.get(o.get("point"))
+
+    def ready_t(self, k):
+        """When capture (or fork) k's point was reported ready, which is when its cut has been taken. A capture the
+        driver waited for (and a fork, which waits) is ready at its ack. One not waited for (args.wait false) is
+        acked at once and the point is cut later, so it is ready at the first report of readiness after the ack: the
+        point_ready event of its point, or the ack of an ok start from it; +inf if neither reached the history."""
+        if (k.get("args") or {}).get("wait", True) is not False or k["op"] == "fork":
+            return k["t_ack"]
+        return max(k["t_ack"], self._ready_t.get(k.get("point"), math.inf))
 
     def g_before(self, L, t):
         s = self.g_rep.get(L)

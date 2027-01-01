@@ -43,3 +43,18 @@ follows, so (a) a forced stop of an already stopped machine, which every cleanup
 machine, acks with no phase event (virtax sends one only when the phase changes) and was reported as a hang on every
 #2726 F trial; (b) a phase event that reached the recorder 1 ms after the next op was asked was reported as a hang;
 (c) a graceful stop is allowed to take its grace, and #3140's stop has a 300 s grace by design.
+
+## 2027-01-01: I2b's window ends at the point's readiness (`checker/i2_memory.py`)
+
+What changed: I2b's window was `[g_before(P, t_req(k)), g_after(P, t_ack(k)) + 256]`; its upper end is now taken at
+`t_ready(k)`, when the point was reported ready: the ack for a capture the driver waited for and for a fork, and for a
+capture issued with `wait: false` the first of its `point_ready` event and the ack of a start from the point (never
+before the ack). `store/history.py:finalize` keeps the `canary_g` reports that answer the query at each `point_ready`
+event, so a finalized history gives the same verdict. Thresholds unchanged.
+
+Why: a capture not waited for is acked in a few ms and the guest is frozen for its cut afterwards, before the point is
+ready. On the #2058 F smoke runs (0.1.21, run 53147306268, 3 of 3 trials) and #1987 F (0.1.20, run 53148837222, 3 of 3)
+every copy started from such a point began after the ack's window end, so a correct virtax was reported under I2b on
+every trial. The clause means "one instant of the parent's memory, taken while the capture was in progress"; a
+capture not waited for is in progress until its point is ready. Regression tests from those histories:
+`tests/test_real_false_alarms.py`.

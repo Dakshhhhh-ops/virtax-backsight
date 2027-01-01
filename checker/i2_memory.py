@@ -10,9 +10,15 @@ I2a  forall canary_read r of lineage L, forall pages (i, l, g) in r:
          l in {L} u ancestors(L)   (unwritten pages: l = None and g = 0).
 I2b  forall canary_read r with before_first_write, of a lineage C whose origin
      is a capture/fork op k of parent P:
-         G(r) != {}  and  G(r) n [g_before(P, t_req(k)), g_after(P, t_ack(k)) + 256] != {}
-     where g_before = largest g reported by P with R < t_req (0 if none) and
-     g_after = first g reported by P with R > t_ack (+inf if none).
+         G(r) != {}  and  G(r) n [g_before(P, t_req(k)), g_after(P, t_ready(k)) + 256] != {}
+     where g_before = largest g reported by P with R < t_req (0 if none),
+     g_after = first g reported by P with R > t_ready (+inf if none), and
+     t_ready(k) = when the point was reported ready, the instant by which its cut
+     was taken: t_ack(k) for a capture the driver waited for and for a fork; for
+     a capture not waited for (args.wait false, acked before the cut is taken),
+     max(t_ack(k), the earliest of R(point_ready event of k's point) and t_ack of
+     an ok start_from_point of it), +inf if neither is recorded
+     (checker._history.Index.ready_t).
 I2c  forall ok move / back / wake op o on machine m, with r = the first
      canary_read of m received after o settled and before the next op on m:
          G(r) != {}  and  max G(r) >= g_before(lineage(r), t_req(o)).
@@ -50,7 +56,7 @@ def i2b(ix):
             out.append(V("I2b", [r, cap], "torn cut: no single g* explains the pages"))
             continue
         lo_w = ix.g_before(P, cap["t_req"])
-        ga = ix.g_after(P, cap["t_ack"])
+        ga = ix.g_after(P, ix.ready_t(cap))
         hi_w = ga + REPORT_EVERY if ga is not None else math.inf
         if max(G[0], lo_w) > min(G[1], hi_w):
             out.append(V("I2b", [r, cap], f"cut g* in {G} outside window [{lo_w}, {hi_w}]"))

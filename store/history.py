@@ -149,9 +149,10 @@ def fix_lineage(records: list[dict]) -> list[dict]:
 
 # --- canary_g compaction ---------------------------------------------------------------------------------------
 # The only reader of canary_g is checker/_history.py: per lineage (after fix_lineage) a series of (rt, g), asked
-# g_before(L, t) = max g with rt < t and g_after(L, t) = min g with rt > t, and only at driver times t (I2b at a
-# capture's t_req and t_ack, I2c at a move/back/wake's t_req). Keeping, for every driver t_req and t_ack and every
-# lineage, one record that attains each of the two answers keeps every answer exactly, so the verdict is the same
+# g_before(L, t) = max g with rt < t and g_after(L, t) = min g with rt > t, and only at driver times t and at the rt
+# of point_ready events (I2b at a capture's t_req and at its point's readiness, which is a driver t_ack or a
+# point_ready event; I2c at a move/back/wake's t_req). Keeping, for every such time and every lineage, one record
+# that attains each of the two answers keeps every answer exactly, so the verdict is the same
 # (tests/test_history_store.py checks it on every model history, every mutant and the real probe's liar runs). The
 # reports dropped between two kept ones of a copy become one `canary_g_span` record that says how many there were
 # and which g, seq and rt they covered; no clause reads it.
@@ -165,6 +166,8 @@ def _plan(records):
         if src == "driver":
             _owner(owner, r)
             times.update(t for t in (r.get("t_req"), r.get("t_ack")) if isinstance(t, (int, float)))
+        elif src == "event" and r.get("kind") == "point_ready" and isinstance(r.get("rt"), (int, float)):
+            times.add(r["rt"])  # I2b asks g_after at a point's readiness (checker/_history.py Index.ready_t)
         elif src == "probe" and r.get("kind") == "canary_g":
             rt, g = r.get("rt"), r.get("g")
             if isinstance(rt, (int, float)) and isinstance(g, (int, float)):  # anything else is kept as it is
