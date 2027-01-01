@@ -133,7 +133,7 @@ mutBtn.addEventListener('click', async () => {
     mutOut.replaceChildren(
       el('p', { class: res.exit === 0 ? 'okbox' : 'errbox' }, el('b', { text: res.exit === 0 ? 'Passed. ' : 'Failed. ' }),
         `${k.caught_right_clause}/${k.applied} killing-mutant histories caught under the expected clause, ${e.flagged}/${e.applied} equivalent-mutant histories flagged, ${res.seconds.toFixed(1)} s.`),
-      el('p', { class: same ? 'okbox' : 'errbox', text: same ? 'The result is identical to the committed results/tables/mutation_score.json.' : 'The result differs from the committed results/tables/mutation_score.json (the file may be out of date with the checker at this commit).' }),
+      el('p', { class: same ? 'okbox' : 'errbox', text: same ? 'The result is identical to results/tables/mutation_score.json in the repository.' : 'The result differs from the repository copy of results/tables/mutation_score.json (the file may be out of date with the checker).' }),
       el('details', {}, el('summary', { text: 'Produced mutation_score.json' }), el('pre', { text: res.produced })));
   } catch (err) {
     mutOut.replaceChildren(el('p', { class: 'errbox', text: err.message }));

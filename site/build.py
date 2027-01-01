@@ -187,15 +187,14 @@ def provenance(path: str, use_api: bool) -> dict | None:
 
 def prov_html(p: dict | None, what: str) -> str:
     if p is None:
-        return f'<p class="prov">{esc(what)}: not committed yet.</p>'
-    bits = [f'<a href="{GH}/commit/{p["sha"]}"><code>{p["short"]}</code></a> ({esc(p["date"])})']
+        return f'<p class="prov">{esc(what)}: not in the repository yet.</p>'
+    bits = []
     for r in p["named_runs"]:
         bits.append(f'from run <a href="{run_url(r)}"><code>{r}</code></a>')
     for r in p["runs"][:1]:
         bits.append(f'CI run <a href="{run_url(r["id"])}"><code>{r["id"]}</code></a> {esc(r["conclusion"] or "")}')
-    dirty = ' <span class="warn">working tree differs from this commit</span>' if p["dirty"] else ""
     return (f'<p class="prov"><span class="k">Source</span> <a href="{blob(p["path"])}"><code>{esc(p["path"])}</code></a>'
-            f' · commit {" · ".join(bits)}{dirty}</p>')
+            + "".join(f" · {b}" for b in bits) + "</p>")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -390,7 +389,7 @@ def samples(out: str, params: dict) -> list[dict]:
             want = json.load(open(committed, encoding="utf-8")).get("violations", [])
             key = lambda vs: sorted(json.dumps(x, sort_keys=True) for x in vs)  # noqa: E731
             if key(want) != key(v):
-                raise SystemExit(f"{recs_path}: the checker no longer gives its committed verdict {committed}")
+                raise SystemExit(f"{recs_path}: the checker no longer gives its recorded verdict {committed}")
             meta["committed_verdict"] = os.path.relpath(committed, ROOT).replace("\\", "/")
         n = sum(1 for _ in H.read_history(dst))
         meta.update({"id": sid, "file": f"data/samples/{sid}{ext}",
@@ -412,7 +411,7 @@ def samples(out: str, params: dict) -> list[dict]:
             put(f"{label}-" + re.sub(r"[^A-Za-z0-9.]+", "-", "-".join(parts[:-1]) + "-" + seed),
                 p, {"group": "Campaign trials" if label == "campaign" else "Quick-stage trials",
                     "kind": "campaign", "title": " ".join(parts[:-1]) + f" seed {seed}", "source": rel,
-                    "description": f"Recorded by matrix/runner.py on a GitHub runner; committed under {base}/.",
+                    "description": f"Recorded by matrix/runner.py on a GitHub runner; kept under {base}/.",
                     "harness_error": (verdict or {}).get("harness_error")})
 
     # 1b. results/samples/: one real finalized trial and one history per liar mode (scripts/make-samples.py)
@@ -432,7 +431,7 @@ def samples(out: str, params: dict) -> list[dict]:
                                f"seed {e['seed']}. virtax {env.get('install', {}).get('module_version', e['release'])} "
                                f"on kernel {env.get('host_kernel', '?')}, {env.get('wall_s', '?')} s wall. Finalized by "
                                "store/history.py (canary_g reports no clause reads are folded into canary_g_span "
-                               "records), and rechecked here against its committed verdict."})
+                               "records), and rechecked here against its recorded verdict."})
         else:
             put(e["id"], hp, {
                 "group": "Liar self-tests", "kind": "liar", "source": rel, "title": e["title"].capitalize(),
@@ -654,7 +653,6 @@ def page(name: str, title: str, desc: str, body: str, build: dict, scripts: tupl
 <footer class="foot">
   <div class="foot-in">
     <p>Backsight: a self-tested history checker for <a href="https://github.com/boxd-sh/virtax">virtax</a>. Source, method and limits in the <a href="{GH}">repository</a>.</p>
-    <p class="prov">Built from commit <a href="{GH}/commit/{b['sha']}"><code>{b['short']}</code></a> ({esc(b['date'])}){run}.</p>
   </div>
 </footer>
 {js}
@@ -725,7 +723,7 @@ def status_block(res, build, ms) -> str:
         found = ('<p class="verdict-line"><span class="chip chip-none">NO CAMPAIGN RESULT YET</span></p>'
                  '<p>No calibration, Stage 1 or release-level trial is recorded under <code>results/raw/</code>, so the site makes '
                  'no detection claim. Each result will appear on the <a href="results.html">Results</a> page, computed from that '
-                 'folder, when the campaign commits it.</p>')
+                 'folder, when the campaign records it.</p>')
     else:
         k = [l for l in res["s1_lines"] if l.startswith("Headline:")]
         found = (f'<p class="verdict-line"><span class="chip chip-live">{trials} TRIALS RECORDED</span></p>'
@@ -910,7 +908,7 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
 <section class="sec" aria-labelledby="h-claim">
   <div class="sec-head"><h2 id="h-claim">The claim, and how it can fail</h2></div>
   <div class="claim">
-    <p>Firing on virtax proves nothing: a checker that always fires would do that. So each ground-truth row pairs a release <b>P</b> that still has a known, since-fixed bug with the release <b>F</b> that fixed it, runs the same seeded schedules on both, and asks whether the row's own clause is flagged significantly more often on P. One-sided Fisher exact per row, Holm over the committed rows, α = 0.05. Rows, thresholds, seeds and the selection rule were committed in <a href="{GH}/tree/{BRANCH}/prereg"><code>prereg/</code></a> before any trial.</p>
+    <p>Firing on virtax proves nothing: a checker that always fires would do that. So each ground-truth row pairs a release <b>P</b> that still has a known, since-fixed bug with the release <b>F</b> that fixed it, runs the same seeded schedules on both, and asks whether the row's own clause is flagged significantly more often on P. One-sided Fisher exact per row, Holm over the preregistered rows, α = 0.05. Rows, thresholds, seeds and the selection rule were fixed in the repository in <a href="{GH}/tree/{BRANCH}/prereg"><code>prereg/</code></a> before any trial.</p>
     <p>At n = {res['n1']} trials per arm and no F-arm hits, a row must reach <b>{' / '.join(map(str, bars))}</b> of {res['n1']} flagged P trials at Holm steps 1 to {len(bars)}. A bug that triggers in fewer than about {q80:.0%} of trials will often be inconclusive, and the tables will say "inconclusive", not "absent". <span class="dim">(Computed by <code>stats/power.py</code> at build.)</span></p>
   </div>
 </section>
@@ -951,7 +949,7 @@ def results_page(res, build, prov) -> str:
     if res["s1"] is None:
         s1 = (f'<div class="pending"><p><b>Stage 1 has not started.</b> {md_inline(res["s1_lines"][0])}</p>'
               f'<p>Stage 1 tests the (at most) 4 calibration-selected rows, P vs F, {n1} valid trials per arm. When <code>prereg/s1.yaml</code> '
-              f'is committed, each row appears here with its P and F trials as squares (one per seed, in seeds.txt order), the '
+              f'is in the repository, each row appears here with its P and F trials as squares (one per seed, in seeds.txt order), the '
               f'Fisher p, the Holm-adjusted p, and the Wilson 95% interval of each arm\'s rate.</p></div>')
     else:
         rows = []
@@ -1015,7 +1013,7 @@ def results_page(res, build, prov) -> str:
                  f'<th scope="col">Where</th><th scope="col">Status</th></tr></thead><tbody>{rrow}</tbody></table></div>')
 
     # ---- gate
-    gate_html = gate_matrix(g) if g else '<p class="pending">results/gate/gate.json is not committed yet.</p>'
+    gate_html = gate_matrix(g) if g else '<p class="pending">results/gate/gate.json is not in the repository yet.</p>'
     why13 = [b for b in md_bullets(md_section(read("docs/limits.md"), "5. virtax and the single-node setup")) if "0.1.11" in b]
     gate_note = f'<p class="gate-why">{md_inline(why13[0])}</p>' if why13 else ""
 
@@ -1038,7 +1036,7 @@ def results_page(res, build, prov) -> str:
                  f'<th scope="col">Full histories</th></tr></thead><tbody>{rrows}</tbody></table></div>'
                  '<p>To recheck a published stage: <code>gh release download campaign-s1 -p \'2058-P.tar\'</code>, '
                  '<code>tar -xf 2058-P.tar -C results/raw</code>, then <code>python3 -m store.history verify results/raw/2058/P</code>: '
-                 'every history must give its committed verdict again.</p>')
+                 'every history must give its recorded verdict again.</p>')
     if real:
         items = "".join(
             f'<li><a href="viewer.html#s=real-{esc(r["id"])}">row #{esc(r["row"])} arm {esc(r["arm"])} on virtax {esc(r["release"])}</a>: '
@@ -1055,14 +1053,14 @@ def results_page(res, build, prov) -> str:
     if ms_:
         cells.append(("Checker self-test", f'{ms_["killing"]["caught_right_clause"]}/{ms_["killing"]["applied"]} caught · {ms_["equivalent"]["flagged"]}/{ms_["equivalent"]["applied"]} false alarms', "#mut"))
     summary = '<ul class="sumstrip">' + "".join(f'<li><a href="{h}"><span class="lab">{esc(k)}</span><b>{esc(v)}</b></a></li>' for k, v, h in cells) + "</ul>"
-    mut = mutation_html(res["mutation"]) if res["mutation"] else '<p class="pending">results/tables/mutation_score.json is not committed yet.</p>'
+    mut = mutation_html(res["mutation"]) if res["mutation"] else '<p class="pending">results/tables/mutation_score.json is not in the repository yet.</p>'
     bars = res["holm_bars"]
     pw = "".join(f'<tr><td class="num">{b}</td><td class="num">{q[0]:.3f}</td><td class="num">{q[1]:.3f}</td></tr>' for b, q in res["power"].items())
     return f"""
 <section class="page-head" aria-labelledby="h1"><p class="lab eyebrow">Results</p><h1 id="h1">What the campaign has shown so far</h1>{head}
 {summary}
 <nav class="toc" aria-label="On this page"><ol><li><a href="#s1">Stage 1</a></li><li><a href="#rl">Release-level row</a></li><li><a href="#cal">Calibration</a></li><li><a href="#rows">All rows</a></li><li><a href="#gate">Release gate</a></li><li><a href="#mut">Mutation score</a></li><li><a href="#hist">Full histories</a></li><li><a href="#design">Design numbers</a></li></ol></nav></section>
-<section class="sec" id="s1" aria-labelledby="h-s1"><div class="sec-head"><h2 id="h-s1">Stage 1: P vs F</h2><p>One-sided Fisher exact per row on x<sub>P</sub>/{n1} against x<sub>F</sub>/{n1}, Holm over exactly the committed rows.</p></div>
+<section class="sec" id="s1" aria-labelledby="h-s1"><div class="sec-head"><h2 id="h-s1">Stage 1: P vs F</h2><p>One-sided Fisher exact per row on x<sub>P</sub>/{n1} against x<sub>F</sub>/{n1}, Holm over exactly the preregistered rows.</p></div>
 {fig(1, 'Stage 1 rows.', s1, prov=prov_html(prov.get('prereg/s1.yaml'), 'prereg/s1.yaml') + prov_html(prov.get('results/raw'), 'results/raw'))}</section>
 <section class="sec" id="rl" aria-labelledby="h-rl"><div class="sec-head"><h2 id="h-rl">Release-level row</h2></div>
 {fig(2, 'Release-level row, one square per trial.', rl_html + legend_html(), prov=prov_html(prov.get('results/raw'), 'results/raw'))}</section>
@@ -1074,7 +1072,7 @@ def results_page(res, build, prov) -> str:
 {fig(5, 'Gate matrix: status, install time and smoke step times per release.', gate_html + gate_note, cls='fig-wide', prov=prov_html(prov.get('results/gate/gate.json'), 'results/gate/gate.json'))}</section>
 <section class="sec" id="mut" aria-labelledby="h-mut"><div class="sec-head"><h2 id="h-mut">Mutation score of the checker</h2><p>A checker that reports nothing passes every F arm. So <code>tests/test_mutation.py</code> edits legal model histories: each killing mutant is one specific lie that must be reported under its own clause; each equivalent mutant is legal but unusual behaviour that must not be flagged at all. <a href="run.html#mutation">Rerun it in your browser.</a></p></div>
 {fig(6, 'Mutants applied, and how many the checker caught under the expected clause.', mut, prov=prov_html(prov.get('results/tables/mutation_score.json'), 'results/tables/mutation_score.json'))}</section>
-<section class="sec" id="hist" aria-labelledby="h-hist"><div class="sec-head"><h2 id="h-hist">Full histories</h2><p>Verdicts are committed under <code>results/raw/</code>; the full histories of a finished stage are published as GitHub Release assets, one tar per row and arm with <code>SHA256SUMS</code>, only after every history gives its committed verdict again (<a href="{blob('scripts/publish-histories.sh')}"><code>scripts/publish-histories.sh</code></a>).</p></div>
+<section class="sec" id="hist" aria-labelledby="h-hist"><div class="sec-head"><h2 id="h-hist">Full histories</h2><p>Verdicts are kept under <code>results/raw/</code>; the full histories of a finished stage are published as GitHub Release assets, one tar per row and arm with <code>SHA256SUMS</code>, only after every history gives its recorded verdict again (<a href="{blob('scripts/publish-histories.sh')}"><code>scripts/publish-histories.sh</code></a>).</p></div>
 {hist_html}</section>
 <section class="sec" id="design" aria-labelledby="h-design"><div class="sec-head"><h2 id="h-design">Design numbers</h2><p>Computed at build by <code>stats/power.py</code>, the same functions behind <code>python -m stats.power</code>.</p></div>
 {fig(7, f'Holm bars at m = 4, n = {n1}, no F-arm hits: {" / ".join(map(str, bars))}. Per-trial rate q a row needs on P for each bar.', f'<table class="rt rt-small"><thead><tr><th scope="col">Bar (hits of {n1})</th><th scope="col">q for 80% power</th><th scope="col">q for 95% power</th></tr></thead><tbody>{pw}</tbody></table>')}</section>
@@ -1237,7 +1235,7 @@ def run_page(build, bundle) -> str:
     ci = "".join(f'<li><code>{esc(t["path"])}</code> <span class="dim">imports {esc(", ".join(t["needs"]))}</span></li>' for t in ci_only)
     return f"""
 <section class="page-head" aria-labelledby="h1"><p class="lab eyebrow">Run it yourself</p><h1 id="h1">The same Python, in your browser</h1>
-<p class="lede">The checker below is the repository's <code>checker/</code> package, copied byte for byte at build (commit <a href="{GH}/commit/{build['sha']}"><code>{build['short']}</code></a>) and run by <a href="https://pyodide.org/">Pyodide</a> {esc(PYODIDE)} (CPython compiled to WebAssembly). Nothing is rewritten in JavaScript. The first run downloads the Python runtime once, about 12 MB.</p>
+<p class="lede">The checker below is the repository's <code>checker/</code> package, copied byte for byte at build and run by <a href="https://pyodide.org/">Pyodide</a> {esc(PYODIDE)} (CPython compiled to WebAssembly). Nothing is rewritten in JavaScript. The first run downloads the Python runtime once, about 12 MB.</p>
 <nav class="toc" aria-label="On this page"><ol><li><a href="#check">Check a history</a></li><li><a href="#tests">Run the tests</a></li><li><a href="#mutation">Reproduce the mutation score</a></li><li><a href="#kvm">Real trials on KVM</a></li></ol></nav></section>
 
 <div class="py-status" data-py-status role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span data-py-text>Python runtime not loaded. It loads when you press a Run button.</span></div>
@@ -1261,7 +1259,7 @@ def run_page(build, bundle) -> str:
   <details class="ci-only"><summary>Test files that run only in CI ({len(ci_only)})</summary><p>These drive a live cluster path (the recorder's TCP server, the driver, the runner) and need modules the browser bundle leaves out. They run in <a href="{GH}/actions/workflows/ci.yml"><code>ci.yml</code></a> on every push.</p><ul>{ci}</ul></details>
 </div></section>
 
-<section class="sec" id="mutation" aria-labelledby="h-mut"><div class="sec-head"><h2 id="h-mut">Reproduce the mutation score</h2><p><code>tests/test_mutation.py</code>: 60 model histories, every killing and equivalent mutant, about a thousand checker runs. It takes a minute or two here. The result is compared with the committed <code>results/tables/mutation_score.json</code>.</p></div>
+<section class="sec" id="mutation" aria-labelledby="h-mut"><div class="sec-head"><h2 id="h-mut">Reproduce the mutation score</h2><p><code>tests/test_mutation.py</code>: 60 model histories, every killing and equivalent mutant, about a thousand checker runs. It takes a minute or two here. The result is compared with the repository's <code>results/tables/mutation_score.json</code>.</p></div>
 <div class="panel"><div class="row"><button type="button" class="btn" data-run-mutation>Run the mutation test</button></div><div data-mut-out class="out" aria-live="polite"></div></div></section>
 
 <section class="sec" id="kvm" aria-labelledby="h-kvm"><div class="sec-head"><h2 id="h-kvm">Real trials need KVM</h2><p>A trial installs a virtax release, boots probe machines and injects faults. That needs <code>/dev/kvm</code>, sudo and Linux 6.17 or later, so it runs on GitHub's hosted <code>ubuntu-26.04</code> runners, which have nested KVM. A fork needs no secrets: images go to the public ttl.sh registry.</p></div>

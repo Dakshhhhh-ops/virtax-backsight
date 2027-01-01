@@ -4,7 +4,7 @@ Every weakness we know of, in the checker, the statistics, the harness and the s
 
 ## 1. Results
 
-- **No campaign has run yet.** `results/raw/` holds no verdicts, `prereg/s1.yaml` is not committed, and every row in `results/tables/rows.md` is "not run". No detection claim is made anywhere in this repository until those files exist. The README's Results section is generated from them and says so.
+- **Stage 1 is the only detection claim.** Calibration (10 trials per candidate on its P release) only picks the Stage 1 rows and never counts toward a result. Until every Stage 1 row has 50 valid trials per arm, the tables say "running" and no verdict is made; the README's Results section and the site are generated from `results/` and say the same.
 - **The thresholds are guesses until calibration.** `prereg/prereg.yaml` marks `epsilon_rt` (0.05 s), `epsilon_t` (0.005 s), `k_inflight` (3), `B` (30 s) and `delta_pool` (64 MiB) as "to be confirmed by calibration on a clean install before sealing". Only `pi` (0.02 s) and `M` (256) are fixed by design. A threshold set too tight makes F-arm false alarms; too loose, it hides P-arm bugs. Either way the P/F comparison catches it (F hits raise the bar, section 5 of [method.md](method.md)), but it costs power.
 - **Bug-level attribution is provisional.** `prereg/fix_map.yaml` says the issues listed in each F release, other than the same-clause co-fixes found by grep, are not yet classified clause by clause. A row counted as bug-level may turn out to be release-level.
 - **Power is limited at n = 50.** A row needs a per-trial detection rate of about 0.176 on P for 80% power at the first Holm bar (0.223 for 95%). Rarer bugs will often be inconclusive, which the tables report as "inconclusive at n=50", not as absent.

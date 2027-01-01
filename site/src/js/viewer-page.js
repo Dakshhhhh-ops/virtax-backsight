@@ -44,7 +44,7 @@ async function init() {
     sel.append(og);
   }
   if (!groups['Campaign trials']) {
-    sel.append(el('optgroup', { label: 'Campaign trials: none committed under results/raw/ yet' }));
+    sel.append(el('optgroup', { label: 'Campaign trials: none recorded yet' }));
   }
   const hp = hashParams();
   let id = hp.get('s');
@@ -188,7 +188,7 @@ function renderVerdict(clause) {
     if (tl.focusViol != null && vs[tl.focusViol]) parts.push(stmt(vs[tl.focusViol].clause, vs[tl.focusViol]));
   }
   const src = cur.verdictSource === 'build'
-    ? [`Computed at build by checker.check on this file (commit `, el('a', { href: `${site.repo}/commit/${site.build.sha}` }, el('code', { text: site.build.short })), '). ']
+    ? ['Computed when the site was built, by checker.check on this file. ']
     : cur.verdictSource === 'browser' ? [`Computed in your browser by the repository's checker (Pyodide) in ${cur.seconds.toFixed(2)} s. `] : [];
   const rerun = el('button', { type: 'button', class: 'act', onclick: rerunInBrowser }, cur.verdictSource === 'browser' ? '[ Run again ]' : '[ Re-run in your browser ]');
   parts.push(el('p', { class: 'verdict-src' }, ...src, rerun));
