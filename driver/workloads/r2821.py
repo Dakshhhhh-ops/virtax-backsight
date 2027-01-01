@@ -1,14 +1,21 @@
 """#2821 (P 0.1.25 / F 0.1.26, I6b size): a disk grown while the link between its vmm and the storage server is down
-keeps its old size in the running machine. Trigger: restart virtax-storage (unit from installer/node/systemd in
-boxd-sh/virtax) and grow the disk of a running machine while it is down. Only whole disks are grown (not ones still
-made from an image) to keep #2847 out of the signature."""
+keeps its old size in the running machine. On rejoin the vmm reads the new capacity but does not tell the guest; F does.
+Trigger: virtax-storage is ended (SIGKILL; the unit's Restart=on-failure brings it back after RestartSec, 2 s) right
+before the grow of a running machine's disk is asked, so the grow lands while the link is down. A `restart` fault would
+not do: `systemctl restart` returns only once the new server is up, before the grow is sent.
+The disk grown is the probe's own (`backsight`), since the probe's `size` record is BLKGETSIZE64 of that disk only; the
+grow's record carries args.disk_bytes (driver.py), which I6b compares with the guest's size at settled instants. It is a
+whole disk, not one still made from an image, which keeps #2847 out of the signature."""
+
+from driver.driver import PROBE_DISK_BYTES
 
 ROW, CLAUSE, P, F = "2821", "I6b", "0.1.25", "0.1.26"
-GiB = 1 << 30
+MiB = 1 << 20
 
 
 def build(rng, pm):
-    pm.apply("create", data_disks=1, disk_size=1 * GiB)
-    grow = pm.apply("grow", disk="d0", size=rng.choice((2, 3, 4)) * GiB, after_s=round(rng.uniform(2, 4), 3))
-    return [{"fault": "restart", "target": "virtax-storage",
+    m = pm.apply("create")["machine"]
+    grow = pm.apply("grow", disk=pm.probe_disk(m), size=PROBE_DISK_BYTES + rng.choice((64, 128, 256)) * MiB,
+                    after_s=round(rng.uniform(2, 4), 3))
+    return [{"fault": "kill", "target": "virtax-storage",
              "trigger": {"on": "op_start", "op_id": grow["op_id"], "delay_s": 0}}]

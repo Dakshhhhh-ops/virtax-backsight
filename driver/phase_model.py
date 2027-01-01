@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import copy
 
+from driver.driver import PROBE_DISK, PROBE_DISK_BYTES
+
 # Contract ops (docs/history-schema.md) plus plug/unplug, which rows #2058 and #2051 need.
 OPS = ("create", "capture", "start_from_point", "fork", "move", "back", "hibernate", "wake", "stop", "start",
        "remove", "pause", "resume", "grow", "plug", "unplug")
@@ -51,7 +53,8 @@ class PhaseModel:
         self.workers = workers
         self.machines: dict[str, dict] = {}  # m -> {phase, lineage, disks: {name: d}, moved: bool}
         self.points: dict[str, dict] = {}    # p -> {of, lineage}
-        self.disks: dict[str, int] = {}      # d -> size bytes
+        self.disks: dict[str, int] = {}      # d -> size bytes (data disks: made by the row, grown by the random walk)
+        self.probe_disks: dict[str, int] = {}  # the probe's disk of every machine (driver.py _devices) -> size bytes
         self.lineage_parent: dict[str, str] = {}
         self.ops: list[dict] = []
         self._n = {"m": 0, "p": 0, "d": 0, "L": 0}
@@ -102,8 +105,14 @@ class PhaseModel:
         self.ops.append(rec)
         return rec
 
-    def _machine(self, parent_lineage: str | None) -> tuple[str, str]:
+    @staticmethod
+    def probe_disk(m: str) -> str:
+        """The driver's symbol for machine m's probe disk (driver.py _devices and _from_point)."""
+        return f"d{m}.{PROBE_DISK}"
+
+    def _machine(self, parent_lineage: str | None, probe_bytes: int = PROBE_DISK_BYTES) -> tuple[str, str]:
         m, lin = self._new("m"), self._new("L")
+        self.probe_disks[self.probe_disk(m)] = probe_bytes  # from a point: a copy of the point's
         if parent_lineage is not None:
             self.lineage_parent[lin] = parent_lineage
         self.machines[m] = {"phase": "running", "lineage": lin, "disks": {}, "moved": False}
@@ -124,17 +133,19 @@ class PhaseModel:
             p = args.pop("point", None) or sorted(self.points)[-1]
             if p not in self.points:
                 raise Illegal(f"no point {p}")
-            m, lin = self._machine(self.points[p]["lineage"])
+            m, lin = self._machine(self.points[p]["lineage"], self.points[p]["probe_bytes"])
             return self._emit(op, m, p, {**args, "lineage": lin})
         if op == "grow":
             d = args.pop("disk", None) or sorted(self.disks)[0]
-            if d not in self.disks:
+            sizes = self.disks if d in self.disks else self.probe_disks
+            if d not in sizes:
                 raise Illegal(f"no disk {d}")
-            size = args.pop("size", self.disks[d] * 2)
-            if size <= self.disks[d]:
+            size = args.pop("size", sizes[d] * 2)
+            if size <= sizes[d]:
                 raise Illegal("grow must enlarge the disk")
-            self.disks[d] = size
-            owner = next((mm for mm, s in self.machines.items() if d in s["disks"].values()), None)
+            sizes[d] = size
+            owner = next((mm for mm, s in self.machines.items()
+                          if d in s["disks"].values() or d == self.probe_disk(mm)), None)
             return self._emit(op, owner, None, {**args, "disk": d, "size": size})
         if op == "remove" and machine is None and "point" in args:  # point.remove
             p = args.pop("point")
@@ -146,14 +157,15 @@ class PhaseModel:
             state = self.machines.get(machine, {}).get("phase", "absent")
             raise Illegal(f"{op} is not legal on {machine} ({state}, workers={self.workers})")
         st = self.machines[machine]
+        probe = self.probe_disks[self.probe_disk(machine)]
         if op == "capture":
             p = self._new("p")
-            self.points[p] = {"of": machine, "lineage": st["lineage"]}
+            self.points[p] = {"of": machine, "lineage": st["lineage"], "probe_bytes": probe}
             return self._emit(op, machine, p, args)
         if op == "fork":  # capture + start from that point, one op in the history
             p = self._new("p")
-            self.points[p] = {"of": machine, "lineage": st["lineage"]}
-            child, lin = self._machine(st["lineage"])
+            self.points[p] = {"of": machine, "lineage": st["lineage"], "probe_bytes": probe}
+            child, lin = self._machine(st["lineage"], self.points[p]["probe_bytes"])
             return self._emit(op, machine, p, {**args, "child": child, "lineage": lin})
         if op == "move":
             st["moved"] = True
@@ -177,7 +189,9 @@ class PhaseModel:
                 st["moved"] = False
         if op == "remove":
             del self.machines[machine]
+            del self.probe_disks[self.probe_disk(machine)]  # removed with it (disks="all")
         return self._emit(op, machine, None, args)
 
     def snapshot(self) -> dict:
-        return copy.deepcopy({"machines": self.machines, "points": self.points, "disks": self.disks})
+        return copy.deepcopy({"machines": self.machines, "points": self.points, "disks": self.disks,
+                              "probe_disks": self.probe_disks})

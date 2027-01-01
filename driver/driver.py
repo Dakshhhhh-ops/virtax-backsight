@@ -178,6 +178,8 @@ class Driver:
         if o["op"] != "fork":  # a fork's machine is its child, or null when no child arrived
             machine = machine or self.ids.get(o["machine"])
         point = point or self.ids.get(o["point"])
+        if o["op"] == "grow" and args["disk"].endswith("." + PROBE_DISK) and status == "ok":
+            extra["disk_bytes"] = args["size"]  # the probe's `size` record reads this disk (I6b size, row #2821)
         if o["op"] in MAKES_MACHINE:
             new = args["child"] if o["op"] == "fork" else o["machine"]
             addr = next(iter(self.addresses.get(new) or ()), None) if machine else None
@@ -438,12 +440,15 @@ class Driver:
     def _grow(self, client, o):
         return client.disk.grow(self.ids[o["args"]["disk"]], o["args"]["size"]), None, None
 
+    def _prep_plug(self, client, o):
+        # the disk is made before t_req, so the plug reaches the worker right after the ops before it (#2058)
+        a = o["args"]
+        return self._disk(client, a.get("disk_size", 1 << 30), a["disk"], f"backsight-{a['disk']}")
+
     def _plug(self, client, o):
         vx = _virtax()
-        a = o["args"]
-        disk = client.disk.create(a.get("disk_size", 1 << 30), name=f"backsight-{a['disk']}", wait=True)
-        self.ids[a["disk"]] = disk.id
-        return client.machine.plug(self.ids[o["machine"]], vx.BlockDevice(disk=disk.id, name=a["name"])), None, None
+        return client.machine.plug(self.ids[o["machine"]], vx.BlockDevice(disk=o["_prep"].id, name=o["args"]["name"])), \
+            None, None
 
     def _unplug(self, client, o):
         return client.machine.unplug(self.ids[o["machine"]], o["args"]["name"]), None, None
