@@ -76,12 +76,16 @@ The probe keeps a canary region of `M = 256` pages. Each copy's writer runs a co
 
 The probe appends `O_DIRECT` records `(L, seq, sha256(payload))` to a disk log and reports `flushed(s)` after `fsync` returns for `seq = s`. A child's log continues its parent's seq space.
 
+The log lives on a dedicated raw block device named `backsight` that every machine gets at create and every copy carries under the same name. virtax's `disk create` formats ext4, so the log cannot assume a blank disk: block 0 holds a header (magic, format version, a random disk id, the lineage and boot that formatted it, `zeroed_to`, sha256), and record `seq = s` sits in block `s`. On first open, a disk with no header and no log record gets blocks `[1, zeroed_to)` zeroed and then the header written; what `disk create` left there is never read as the log's. Only blocks the log zeroed itself, and extents a grow added, are held to "fresh reads zero". The probe never formats over a log: a damaged header, or log records with no header, is reported as `header_lost` and the log stops. Each open in a boot, and each new copy, emits one `disk_format` record: `fresh`, `existing` (with the header fields) or `header_lost`.
+
 - **I3a** For every `disk_read` `r` of lineage `L`, with `b` the latest op `t_req` or fault `t_send` before `R(r)`: `valid(r)` and `prefix_end(r) >= F(L, b)`, where `F(L, t) = max{s : flushed(s) by L with R < t}`, joined with `F(parent(L), min(t, t_req(capture of L)))` for a lineage started from a point. Unflushed records may be missing.
   A write the guest was told is durable (fsync returned) must survive every lifecycle operation and every fault virtax claims to handle.
 - **I3b** For every `disk_read` `r`: `fresh_nonzero(r) = ∅`.
   A new, grown or recycled extent must read as zero or as this lineage's own data, never as someone else's old blocks.
 - **I3c** For every `disk_read` `r` carrying `m_s` (the last flushed seq read from the memory canary header of the same machine): `prefix_end(r) >= m_s(r)`.
   A point's disk must not be older than its memory; otherwise a restored machine remembers writes its disk no longer has (issue #1987).
+- **I3d** Over the `disk_format` records: none is `header_lost`; per machine only the first may be `fresh` (a later `fresh` is a cold restart that found its disk blank, so its log was lost); a copy started from a point is never `fresh` and carries one of its parent's disk ids.
+  A disk the log was written on must stay that disk: losing or swapping it is data loss even when every remaining block reads back consistently.
 
 ### I4 Exactly one running (`checker/i4_one_running.py`)
 
