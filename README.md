@@ -44,7 +44,7 @@ None of the three compares a buggy release against its fixing release with a fix
 - [docs/method.md](docs/method.md): threat model, what a history is, the invariants I1 to I6 with their formal statements, the P/F design, statistics and power, preregistration, mutation testing, liar modes, shrinking.
 - [docs/limits.md](docs/limits.md): every known weakness of the checker, the harness and the single-node setup.
 - [docs/reproduce.md](docs/reproduce.md): exact commands. Everything runs on GitHub Actions runners with nested KVM; nothing needs a local install.
-- [docs/history-schema.md](docs/history-schema.md): the record format.
+- [docs/history-schema.md](docs/history-schema.md): the record format, and where histories live (git holds verdicts; each campaign stage's full histories are assets of the GitHub Release `campaign-<stage>`; `results/samples/` holds a few for the viewer).
 
 ## Layout
 

@@ -99,11 +99,21 @@ The checker is a pure function, so any committed or downloaded history can be re
 python - <<'PY'
 import yaml, checker
 from store import history
-path = "results/raw/2058/P/0.1.20/14502255285767560638.jsonl"  # any history file
+path = "results/samples/2058-P-0.1.20-14502255285767560638.jsonl.gz"  # any history, .jsonl or .jsonl.gz
 params = yaml.safe_load(open("prereg/prereg.yaml"))
 for v in checker.check(history.fix_lineage(history.read_history(path)), history.read_env(path), params):
     print(v["clause"], v["detail"], v["record_ids"])
 PY
 ```
 
-History `.jsonl` files are git-ignored (they are large); they travel as workflow artifacts.
+`python -m store.history verify <dir or file>...` does the same for every history under a path and compares the result with its committed `<seed>.verdict.json` (thresholds from the env stamp's `params`).
+
+History files are git-ignored (they are large). A trial's raw `<seed>.jsonl` becomes `<seed>.jsonl.gz` when finalized (`python -m store.history finalize`: gzip, with the canary_g reports no clause reads folded into spans, which leaves every verdict as it was; [history-schema.md](history-schema.md)). During a campaign they travel as workflow artifacts; once a stage is committed, `scripts/publish-histories.sh <stage>` puts them on the GitHub Release `campaign-<stage>`, one tar per row and arm, after checking that every one gives its committed verdict again. To recheck a stage:
+
+```sh
+gh release download campaign-s1 -R Dakshhhhh-ops/virtax-backsight -p '2058-P.tar' -p SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+tar -xf 2058-P.tar -C results/raw && python -m store.history verify results/raw/2058/P
+```
+
+`results/samples/` (committed) holds a real clean trial and one history per liar mode, finalized, for the site's viewer; each gives its committed verdict again (`tests/test_history_store.py`).
