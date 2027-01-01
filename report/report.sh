@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Regenerate results/tables/*.md from results/ and prereg/, and fail if the committed tables differ.
+# Regenerate results/tables/*.md and README.md's Results section from results/ and prereg/,
+# and fail if what is committed differs.
 #   report/report.sh           check only (CI)
-#   report/report.sh --write   overwrite results/tables with the regenerated tables
+#   report/report.sh --write   overwrite results/tables and README.md's Results section
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PYTHON:-python3}
@@ -11,8 +12,12 @@ if [ "${1:-}" = "--write" ]; then
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-"$PY" -m report.tables --out "$tmp"
+"$PY" -m report.tables --out "$tmp" --readme-out "$tmp/README.full"
 status=0
+if ! diff -u README.md "$tmp/README.full"; then
+  echo "README.md Results section differs from what results/ regenerates" >&2
+  status=1
+fi
 for f in "$tmp"/*.md; do
   name=$(basename "$f")
   if ! diff -u "results/tables/$name" "$f"; then

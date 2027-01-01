@@ -1,0 +1,94 @@
+# Reproduce
+
+Everything runs on GitHub Actions: hosted `ubuntu-26.04` runners have nested KVM and a kernel new enough for virtax, and virtax has no uninstall, so a throwaway runner is the right place to install it. Nothing needs to be installed on your own machine; the only tool used below is the [GitHub CLI](https://cli.github.com/) to start workflows and fetch their artifacts, and the Actions tab in the browser does the same.
+
+Fork or clone `Dakshhhhh-ops/virtax-backsight`, then run the steps in order. Commands are given for the `gh` CLI; replace `-R Dakshhhhh-ops/virtax-backsight` with your fork.
+
+## 1. Unit, property and mutation tests (`ci.yml`)
+
+Runs on every push and pull request, and by hand:
+
+```sh
+gh workflow run ci.yml -R Dakshhhhh-ops/virtax-backsight
+gh run watch -R Dakshhhhh-ops/virtax-backsight
+```
+
+Job `python`: `matrix/gate.py --self-test`, then `pytest` over the whole repository, which includes the checker unit tests, the Hypothesis property test, the mutation test (it rewrites `results/tables/mutation_score.json`), the stats tests, the shrink tests and `report/test_tables.py`. Job `rust`: `cargo test` in `probe/` and `hostsvc/`, which on Linux includes the probe's end-to-end liar-mode test (`probe/tests/e2e_linux.rs`). No KVM and no virtax are needed for this step.
+
+To run the same locally, if you prefer: Python 3 with `pytest`, `pyyaml` and `hypothesis` (`scipy` optional, for the cross-check in `tests/test_stats.py`), then from the repository root:
+
+```sh
+python -m pytest -q
+python -m stats.power
+```
+
+`python -m stats.power` prints the S1 design numbers used in [method.md](method.md) section 5:
+
+```
+S1 m=4 n=50 Holm bars: [7, 6, 6, 5]
+q for 80% power: 0.176  95%: 0.223
+x_F=1 first bar: 9  x_F=2: 11
+p99 needs n >= 299
+```
+
+## 2. Release gate (`gate.yml`)
+
+Installs each virtax release on its own fresh runner and runs the lifecycle smoke (`matrix/smoke.py`: create an OCI machine, capture, start from the point, hibernate, wake, remove). A release is `usable` only if it installed and every smoke step passed.
+
+```sh
+gh workflow run gate.yml -R Dakshhhhh-ops/virtax-backsight
+# or a subset:
+gh workflow run gate.yml -R Dakshhhhh-ops/virtax-backsight -f releases='["0.1.19","0.1.20","0.1.21"]'
+gh run watch -R Dakshhhhh-ops/virtax-backsight
+gh run download -R Dakshhhhh-ops/virtax-backsight -n gate -D results/gate
+```
+
+The default input is every release from 0.1.11 to 0.1.30. The `gate` job writes `results/gate/gate.json` with each release's status (`usable`, `install_failed`, `smoke_failed` or `missing`), kernel, module version, install time, the failed step and the error. Releases 0.1.11 to 0.1.13 fail here: they cannot run control and worker on one host (both bind telemetry port 7402), so gate coverage is 0.1.14 to 0.1.30, 17 of 20 ([limits.md](limits.md) section 5). No preregistered row uses a release before 0.1.19. Commit `results/gate/gate.json`; `python -m matrix.runner step ...` refuses to plan a queue step without it.
+
+## 3. Trials (`trial.yml`)
+
+`trial.yml` runs campaign trials on fresh runners with `matrix/runner.py`, one block per job. It is being added; until it is in `.github/workflows/`, this section describes the commands it wraps, which are the repository's own scripts:
+
+```sh
+# N trials of one row on one arm and release; seeds are the first N lines of prereg/seeds.txt
+scripts/run-row.sh 2058 CAL 0.1.20 10      # calibration: P release, arm CAL, never counted in S1
+scripts/run-row.sh 2058 P   0.1.20 10      # S1 block, P arm
+scripts/run-row.sh 2058 F   0.1.21 10      # S1 block, F arm
+
+# one seed's schedule again, into results/raw/replay/ (never counted)
+scripts/replay.sh <SEED> 0.1.20 2058 P
+```
+
+Each command installs the release first (`matrix/install.sh`; set `NO_INSTALL=1` to skip when the runner already has it), starts the recorder, runs the seeded schedule with its faults, waits the settle time, cleans up, writes `<seed>.jsonl`, `<seed>.env.json` and `<seed>.verdict.json` under `results/raw/<row>/<arm>/<release>/`, and checks the history. These scripts need `/dev/kvm`, passwordless sudo and x86-64 Linux with kernel 6.17 or later, which is why they run on a runner and not on a laptop.
+
+Order of a campaign, as preregistered in `prereg/s1_selection.yaml`:
+
+1. Calibration: 10 `CAL` trials per single-node candidate row on its P release (rows whose P and F passed the gate).
+2. Apply the selection rule: `python -m report.tables` prints the rule's pick in `results/tables/calibration.md`. Commit `prereg/s1.yaml` with those rows and `n: 50` before the first S1 trial.
+3. S1: for each committed row, 50 trials per arm in alternating blocks of 10 (P, F, P, F, ...), each block on a fresh runner.
+
+## 4. Tables and the README Results section
+
+```sh
+report/report.sh --write   # regenerate results/tables/*.md and the README's Results section
+report/report.sh           # check only: fails if what is committed differs from what results/ regenerates
+```
+
+`report/tables.py` reads `prereg/ground_truth.yaml`, `prereg/s1.yaml`, `results/gate/gate.json`, every `results/raw/**/<seed>.verdict.json` and `results/tables/mutation_score.json`. Output has no clocks in it, so the check is a plain diff. A missing input becomes an explicit reason in the tables ("not run (gate not yet run)", "S1 rows not committed yet"), never a blank; with no verdicts at all the README says "No campaign results yet".
+
+## 5. Checking one history by hand
+
+The checker is a pure function, so any committed or downloaded history can be rechecked:
+
+```sh
+python - <<'PY'
+import yaml, checker
+from store import history
+path = "results/raw/2058/P/0.1.20/14502255285767560638.jsonl"  # any history file
+params = yaml.safe_load(open("prereg/prereg.yaml"))
+for v in checker.check(history.fix_lineage(history.read_history(path)), history.read_env(path), params):
+    print(v["clause"], v["detail"], v["record_ids"])
+PY
+```
+
+History `.jsonl` files are git-ignored (they are large); they travel as workflow artifacts.

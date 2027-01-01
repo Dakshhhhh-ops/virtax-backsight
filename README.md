@@ -1,3 +1,76 @@
 # virtax-backsight
 
-A self-tested history checker for virtax lifecycle operations. Work in progress for the virtax holiday hackathon.
+Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 15 classes of injected history corruption under the right clause and stay silent on 5 classes of legal but unusual behaviour, and the in-guest probe has liar modes that each break one invariant. The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph guest["virtax machine (guest)"]
+    probe["probe<br/>probe/ (Rust)<br/>clock, canary pages, O_DIRECT disk log,<br/>heartbeats, getrandom, size"]
+  end
+  subgraph worker["virtax worker (host)"]
+    hostsvc["host service<br/>hostsvc/ (Rust)<br/>WhoIs: peer IP to machine, worker"]
+  end
+  driver["driver<br/>driver/<br/>seeded op schedule"] -->|SDK ops| api[("virtax API")]
+  nemesis["nemesis<br/>nemesis/<br/>kill, restart, netem, pool_fill"] -->|faults| worker
+  probe -->|JSON lines over TCP| hostsvc
+  hostsvc -->|tagged lines| recorder
+  api -->|Cluster events, Machine.Moving| recorder
+  driver -->|op records| recorder
+  nemesis -->|fault records| recorder
+  recorder["recorder<br/>store/recorder.py<br/>one clock: rt"] --> history[("history<br/>results/raw/.../seed.jsonl<br/>+ env.json")]
+  history --> checker["checker<br/>checker/ (pure Python)<br/>I1 to I6"]
+  checker -->|verdict per trial| stats["stats<br/>stats/<br/>Fisher exact + Holm"]
+  stats --> tables["results/tables/"]
+```
+
+The record format every component writes and reads is [docs/history-schema.md](docs/history-schema.md).
+
+## What is new compared with earlier virtax testing
+
+| Project | What it does | How Backsight differs |
+|---|---|---|
+| [maziazi-labs/virtax-restore-drill](https://github.com/maziazi-labs/virtax-restore-drill) | Runs every valid sequence of up to four operations (`write`, `capture`, `plug`, `unplug`, `hibernate`, `pause`) on virtax 0.1.20 in CI, forks from every point, and records the sequences after which a `ready` point does not start. Each sequence is judged once; findings are replayed five times on another runner. Its confirmed findings map to #2058 and #2051. | restore-drill judges one outcome (does the point start). Backsight checks the whole recorded history against formal invariants, compares a buggy release with its fix under a preregistered test instead of reporting raw failures, and tests its own checker by mutation. It reuses restore-drill's install recipe (`matrix/install.sh`), and row #2058 uses the `capture capture plug` sequence restore-drill reported. |
+| [swiftbotlabs/blackout](https://github.com/swiftbotlabs/blackout) | Freezes a database cluster running in virtax machines at one instant, cuts power to every combination of its servers, counts lost confirmed writes and names the file whose flush was missing. It reported seven virtax faults (among them #2009, #2017, #1992 and #2726), all fixed upstream. | blackout asks what a power cut costs a database. Backsight asks whether virtax kept its own lifecycle promises, with a purpose-built guest probe instead of a database, and covers clocks, memory lineage, one-running and entropy as well as disk. Rows #2726, #2009 and #2017/#2057 in `prereg/ground_truth.yaml` are bugs blackout reported. |
+| [devprashant19/TwinCut](https://github.com/devprashant19/TwinCut) | Live TCP failover for virtax machines: when a machine dies, a copy started from its last point is brought up to date from a request log behind a gate, so clients keep their connections. It measures writes lost, doubled and connections broken under kills. | TwinCut builds a recovery mechanism on virtax and measures it. Backsight adds nothing on top of virtax; it is a test oracle for virtax itself. It reuses TwinCut's runner setup (`.github/workflows/gate.yml`, `matrix/install.sh`). |
+
+None of the three compares a buggy release against its fixing release with a fixed statistical test, and none tests its own oracle by mutation.
+
+## Documents
+
+- [docs/method.md](docs/method.md): threat model, what a history is, the invariants I1 to I6 with their formal statements, the P/F design, statistics and power, preregistration, mutation testing, liar modes, shrinking.
+- [docs/limits.md](docs/limits.md): every known weakness of the checker, the harness and the single-node setup.
+- [docs/reproduce.md](docs/reproduce.md): exact commands. Everything runs on GitHub Actions runners with nested KVM; nothing needs a local install.
+- [docs/history-schema.md](docs/history-schema.md): the record format.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `probe/` | In-guest probe (Rust, static musl): emits the `src=probe` records, answers the capture, start-from-point and wake hooks, has liar modes (`probe/src/lie.rs`). |
+| `hostsvc/` | virtax host service (Rust): tags each probe line with the machine and worker virtax says sent it, forwards it to the recorder. |
+| `driver/` | Seeded schedule generator, lifecycle phase model, per-row trigger workloads (`driver/workloads/r<issue>.py`), SDK driver. |
+| `nemesis/` | Faults on virtax's own processes, step-keyed triggers, pid to machine map. |
+| `store/` | Recorder and history files. |
+| `checker/` | The pure checker, one module per invariant; each module docstring is the formal statement. |
+| `stats/` | Fisher exact, Holm, Wilson and Clopper-Pearson intervals, power (`python -m stats.power`). |
+| `shrink/` | ddmin over a violating schedule, and the replay keep rule. |
+| `prereg/` | Ground-truth rows, fix map, selection rule, thresholds, seeds, fixed before the first trial. |
+| `tests/` | Unit, property and mutation tests of the checker; a reference model of documented virtax behaviour. |
+| `matrix/` | Install, smoke, release gate, campaign runner. |
+| `report/` | Regenerates `results/tables/` and the Results section below (`report/report.sh`). |
+
+## Results
+
+<!-- results:begin -->
+_Generated by `python -m report.tables` from `results/`; do not edit by hand._
+
+Release gate: `results/gate/gate.json` is not committed yet.
+
+**No campaign results yet.** No calibration, S1 or release-level trial has been recorded under `results/raw/`, so no detection claim is made.
+
+Checker self-test, not a campaign result: 900/900 killing-mutant histories flagged under the mutant's own clause (15 classes), 0/258 equivalent-mutant histories flagged (5 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
+
+Every ground-truth row and why it has or has not run: [`results/tables/rows.md`](results/tables/rows.md).
+<!-- results:end -->

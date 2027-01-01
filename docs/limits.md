@@ -1,0 +1,48 @@
+# Limits
+
+Every weakness we know of, in the checker, the statistics, the harness and the setup. Where the code marks a limit with a `shortcut:` comment, the file and line are given.
+
+## 1. Results
+
+- **No campaign has run yet.** `results/raw/` holds no verdicts, `prereg/s1.yaml` is not committed, and every row in `results/tables/rows.md` is "not run". No detection claim is made anywhere in this repository until those files exist. The README's Results section is generated from them and says so.
+- **The thresholds are guesses until calibration.** `prereg/prereg.yaml` marks `epsilon_rt` (0.05 s), `epsilon_t` (0.005 s), `k_inflight` (3), `B` (30 s) and `delta_pool` (64 MiB) as "to be confirmed by calibration on a clean install before sealing". Only `pi` (0.02 s) and `M` (256) are fixed by design. A threshold set too tight makes F-arm false alarms; too loose, it hides P-arm bugs. Either way the P/F comparison catches it (F hits raise the bar, section 5 of [method.md](method.md)), but it costs power.
+- **Bug-level attribution is provisional.** `prereg/fix_map.yaml` says the issues listed in each F release, other than the same-clause co-fixes found by grep, are not yet classified clause by clause. A row counted as bug-level may turn out to be release-level.
+- **Power is limited at n = 50.** A row needs a per-trial detection rate of about 0.176 on P for 80% power at the first Holm bar (0.223 for 95%). Rarer bugs will often be inconclusive, which the tables report as "inconclusive at n=50", not as absent.
+- **Selection bias is deliberate and stated.** S1 rows are the ones that triggered most in calibration, so "k of m selected rows" says nothing about the recall of Backsight over all virtax bugs.
+
+## 2. Checker
+
+- **I2d is empty.** `checker/i2_memory.py:i2d` returns nothing. The argument is that I2a to I2c already quantify over every lineage, so every node of a deep fork tree is covered. That is true of the predicate, but no test builds a depth-3 tree on virtax, and no mutant targets a depth-3 node specifically.
+- **I6b is partial.** It checks three directions: guest disk size against the API size, heartbeats after a leave state, and echo addresses against the API holder. It does not check "the API says running but the probe is silent" (module docstring of `checker/i6_settle.py`). Echo records and `args.addr` are read when present; they are not in the core schema.
+- **I2b relies on a latency assumption.** The window is `[g_before(P, t_req), g_after(P, t_ack) + 256]`. It is correct only if a `canary_g` report reaches the recorder faster than a capture is acknowledged; `tests/reference_model.py` models this as at most 0.5 ms against at least 4 ms. If a real report is delayed past the capture ack (a congested host service, a queued TCP write), a legal cut can fall outside the window and I2b reports a false violation. The F arm would show it.
+- **I2c reads only the first read after an op.** If that read is missing (the probe had no time before the next op), the op is not checked.
+- **I4 cannot see short overlaps.** A double-running window shorter than `pi` (20 ms) sends no heartbeat from the second copy and is not seen. I4b's matching of worker changes to SWITCHING_OVER steps is greedy.
+- **I5 sees only kernel randomness.** It compares the first 32 bytes of `getrandom()` after start or wake. In-process PRNG state is copied into forks by design and is out of scope.
+- **I6a' over-attributes faults.** A vmm's socket is named by the wall clock (issue #3073), so `nemesis/pidmap.py` maps every pid in the target unit's cgroup to every machine on that worker. This can only hide an I6a' violation after a fault, never invent one.
+- **Schema reading choices.** Where the schema leaves a choice open, the checker's reading is listed in `checker/__init__.py` ("Reading of the schema"). In particular `event_id` is synthesised as `kind:subject` because virtax events carry no id, so two distinct events of one kind and subject with the same `at` would be deduplicated into one.
+- **I1b assumes one clock domain.** The guest's `CLOCK_REALTIME` is compared to the recorder's clock on the same runner. This holds on one host; on a rig the recorder and workers would need a common time source.
+
+## 3. Checker self-tests
+
+- **Mutants run on model histories, not recordings.** All 1158 mutated histories in `results/tables/mutation_score.json` come from `tests/reference_model.py`, a model of documented virtax behaviour. The file says so in its `source` field. A real recording can contain behaviour the model lacks, and an equivalent behaviour the model does not produce cannot be tested as an equivalent mutant.
+- **Not every clause has a killing mutant.** The 15 killing mutants cover I1a, I2a, I2b, I2c, I3a, I3b, I3c, I4a, I4c, I5, I6a, I6a', I6b (twice) and I6c. There is none for I1b, I1c, I1d and I4b (I4b is tripped as a side effect of M8, and I1c of M1 twice), and none for I2d, which has no predicate. These clauses are covered only by the hand-written cases in `tests/test_checker_unit.py` (two or three per clause).
+- **Liar modes stop at the probe.** `probe/tests/e2e_linux.rs` runs the real probe binary against a stand-in host service and asserts that each lie shows up in the records. It does not feed those records through the Python checker, and no liar run on real virtax has been recorded. Eight lies exist (I1a, I2a, I2b, I3a, I4a, I5, I6a', I6b); there are none for I1b to I1d, I2c, I3b, I3c, I4b, I4c, I6a or I6c.
+- **The scipy cross-check is optional.** `tests/test_stats.py` compares the Fisher test and the intervals with scipy only when scipy is installed, and skips otherwise.
+
+## 4. Harness
+
+- **Host service buffering** (`hostsvc/src/main.rs:211`, `shortcut:`): a line is dropped from the host service's queue once the kernel accepts it, so a recorder that dies with unread socket data loses those lines. The recorder does not acknowledge lines. The comment says to add recorder acks if the recorder ever restarts mid-trial.
+- **Probe outbox cap** (`probe/src/report.rs:66`, `shortcut:`): when the host service stays away past `cap` records, the probe drops the oldest unacknowledged record (counted, logged to stderr). A lost record can hide a violation (a missing `canary_read` skips I2c) and, for I2b, a missing `canary_g` report can widen or shift the window. The comment says to add a spill file if real runs hit the cap.
+- **A crashed trial restarts from nothing.** In `matrix/runner.py:run_trial`, a trial cut off by a crash is renamed `*.crashed-<time>` and rerun; the partial history is kept but not checked.
+- **Shrinking is not wired to virtax yet.** `shrink/` takes an injected `replay` function and is tested against a synthetic stand-in (`tests/test_shrink.py`). `scripts/replay.sh` replays one seed on a release, but no driver connects ddmin to those replays.
+- **Faults need sudo on the runner.** `nemesis/faults.py` kills and restarts virtax units with sudo on the same host. Rig mode over ssh exists in the code but has not run.
+
+## 5. virtax and the single-node setup
+
+- **One server cannot move a machine.** A one-server install has one worker "for good"; "a machine has nowhere to move (a live migration) to" ([Try Virtax on one server](https://docs.virtax.dev/setup/install/one-server.md)). So on GitHub runners no move or back runs: I1c is exercised only across pause and hibernate, I2c only after wake, and I4b never sees a second worker. The 10 rows marked `rig` in `prereg/ground_truth.yaml` (live-move write loss, #2842, #3108, #2966 and its regression, #2009, #2859, #2225, #3025, #2889) need a two-worker nested Linux Intel KVM rig and are reported as "not run: needs 2-worker rig".
+- **Up to 2 GiB of unpushed writes per disk can be lost.** "A worker that loses power without warning can lose what it hadn't pushed. That is at most 2 GiB per disk" ([Storage internals](https://docs.virtax.dev/internals/storage.md)). I3a therefore only requires flushed records to survive lifecycle operations and the faults virtax claims to handle; it accepts loss of unflushed records, and the `drop_unflushed` equivalent mutant checks that it does.
+- **One copy of every disk.** On one server the pool is a file on the server's own disk ([one-server docs](https://docs.virtax.dev/setup/install/one-server.md)). Faults on pool storage hardware are not tested.
+- **No uninstall.** `virtax-install` has no command that removes virtax, so every block needs a fresh GitHub runner (`matrix/install.sh`). Between-block effects are avoided by construction, but a block cannot be re-run on the same machine.
+- **Releases 0.1.11 to 0.1.13 cannot run on one host.** They install their config but cannot run control and worker on one host: both bind telemetry port 7402 on the same address. This was seen in gate runs [53133080867](https://github.com/Dakshhhhh-ops/virtax-backsight/actions/runs/53133080867) and [53133831911](https://github.com/Dakshhhhh-ops/virtax-backsight/actions/runs/53133831911); one-host support arrived in 0.1.14 (`installer/src/one_host.rs` in boxd-sh/virtax). Gate coverage is therefore 17 of the 20 releases 0.1.11 to 0.1.30, namely 0.1.14 to 0.1.30; the per-release outcome is in `results/gate/gate.json` once committed. No preregistered row uses a release before 0.1.19, so this affects no result.
+- **Nested KVM on shared runners.** Timing on a GitHub-hosted runner is noisier than on bare metal, which is one reason the timing thresholds need calibration there and not elsewhere. A result on runners says nothing about timing on a production cluster.
+- **x86-64 Linux only, kernel 6.17 or later.** `matrix/install.sh` refuses anything else, following virtax's own requirements.

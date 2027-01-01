@@ -1,0 +1,223 @@
+# Method
+
+This document states what Backsight checks, how it decides that a virtax release has a bug, and how the checker itself is tested. The code is the authority: every clause below is copied from the docstring of its module in `checker/`, and every number is produced by code in this repository (the command is given next to it).
+
+## 1. Threat model
+
+The system under test is virtax: its control plane, workers, storage servers and the vmm. Backsight assumes virtax can be wrong in any way a lifecycle bug can make it wrong: lose flushed writes, restore a point whose memory and disk come from different instants, run two copies of one machine, hand two forks the same kernel randomness, report a state the machine is not in, or leave an operation hanging.
+
+What Backsight trusts, and why:
+
+| Component | Trusted for | Why that is reasonable |
+|---|---|---|
+| Recorder (`store/recorder.py`) | Its own receive time `rt`, one clock for every record in a trial | It runs on the runner host, outside virtax, and stamps every record on arrival. Ordering claims use only `rt`, never guest time against host time, except in I1b, which is exactly the check that they agree. |
+| Driver (`driver/driver.py`) | What it asked for and what virtax answered (`t_req`, `t_ack`, `status`) | It is the client; these are its own observations. |
+| Probe (`probe/`) | Honest reporting of what the guest sees, except in liar modes | It is our code running inside the guest. Liar modes exist to show that the rest of the pipeline notices when this trust is broken (section 8). |
+| Host service (`hostsvc/`) | Which machine and worker sent a probe line | The attribution is virtax's own answer to `virtax.cluster.Hosted/WhoIs` for the peer IPv4 address. A probe's claim about its worker is ignored unless the host service is started with `trust_worker_claim` (liar self-test clusters only). |
+| GitHub runner | A fresh, single-node virtax install per block | virtax has no uninstall, so every block starts on a new runner (`matrix/install.sh`). |
+
+Out of scope: a hostile guest, security of the virtax API, performance, and anything that needs more than one worker (section 4 of [limits.md](limits.md)).
+
+## 2. What a history is
+
+One trial produces one history: a JSONL file `results/raw/<row>/<arm>/<release>/<seed>.jsonl` plus `env.json` (format in [history-schema.md](history-schema.md)). Each record has `src`, `rt` (recorder receive time) and a unique `id`. Six sources are merged on the recorder's clock:
+
+- `driver`: each SDK operation with `t_req`, `t_ack`, `status`, the machine and point it names;
+- `event`: the virtax Cluster events stream, deduplicated on (`at`, `event_id`) because a resumed stream resends events;
+- `moving`: Machine.Moving steps of a move (PREPARING, COPYING_MEMORY, SWITCHING_OVER, DONE, FAILED);
+- `nemesis`: each fault with its send time and a pid to machine map taken just before it fired;
+- `probe`: what the guest saw: clock samples, timer lateness, canary counter reports and page reads, disk log flushes and readbacks, heartbeats, entropy samples, disk size;
+- `harness`: trial start and end, the `settled` marker, void markers.
+
+A copy is a pair (machine, lineage). The driver assigns a lineage `L` at create, fork and start from point; `env.json` carries the parent map `lineage_parent`. A machine started from a point inherits its parent's guest environment and so reports the parent's lineage; `store/history.py:fix_lineage` rewrites the probe's `lineage` from the driver's record for that machine id before the checker runs.
+
+The checker is a pure function, `checker.check(history, env, params) -> [Violation]`, with no I/O, no clock and no randomness. Running it twice on the same file gives the same answer, so any verdict can be recomputed from the committed history.
+
+### Notation
+
+- `R(r)`: recorder receive time of record `r`.
+- `B`, `pi`, `epsilon_rt`, `epsilon_t`, `k_inflight`, `delta_pool`, `M`: the thresholds in `prereg/prereg.yaml` (seconds unless noted; `pi = 0.02`, `B = 30.0`, `M = 256`).
+- `W(o) = [t_req(o), min(t_req(o) + B, t_req(next op on the same machine))]`: the window in which op `o` must finish. The driver serialises operations per machine.
+- `settled(t)`: a harness `settled` marker precedes `t` and no op `t_req` or fault `t_send` lies between the marker and `t`.
+- `ancestors(L)`: the chain of parents of lineage `L` in `lineage_parent`.
+
+## 3. The invariants
+
+Six invariants, split into 18 clauses. Each clause is a predicate over one history; a violation names the clause and the record ids that break it.
+
+### I1 Clocks (`checker/i1_clocks.py`)
+
+Let `S_c` be the `clock` samples of copy `c`, ordered by probe `seq`.
+
+- **I1a** For every copy `c` and consecutive `s_i, s_{i+1}` in `S_c`: `mono(s_{i+1}) >= mono(s_i)`.
+  A guest whose `CLOCK_MONOTONIC` goes backwards breaks every timeout, lease and rate limiter inside it.
+- **I1b** For every clock sample `r` with `settled(R(r))`: `|real(r)/1e9 - R(r)| <= epsilon_rt + rtt(r)/2` (`rtt = 0` when not recorded).
+  After things settle, a restored or woken machine's wall clock must be right, or TLS, logs and token expiry go wrong.
+- **I1c** For consecutive `s_i, s_{i+1}` of a copy on machine `m` that straddle a suspension instant `u` of `m` (the `t_req` of a pause, hibernate, move or back, or the `R` of a SWITCHING_OVER step), that is `R(s_i) <= u <= R(s_{i+1})`: `mono(s_{i+1}) - mono(s_i) <= pi + epsilon_t`.
+  virtax 0.1.25 and later promise the guest clock stands still while the machine is suspended; a jump means timers fire early after every pause or move.
+- **I1d** For every `timer` record: `0 <= t1 - (t0 + d) <= epsilon_t`.
+  A timer must never fire before its deadline, and not much after it.
+
+### I2 Memory lineage and snapshot consistency (`checker/i2_memory.py`)
+
+The probe keeps a canary region of `M = 256` pages. Each copy's writer runs a counter `g = 1, 2, ...` that lives in guest memory (so forks and points inherit it), writes page `g mod M` with the tag `(L, g)`, and reports `g` every 256 writes. For a page read, `G(read)` is the set of counters `g*` such that every page `i` read holds the last write `g' <= g*` with `g' = i (mod M)`. `G` is an interval `[lo, hi]` or empty (`checker/_history.py:cut_interval`). Empty means no single instant explains the pages: a torn cut.
+
+- **I2a** For every `canary_read` `r` of lineage `L` and every page `(i, l, g)` in `r`: `l ∈ {L} ∪ ancestors(L)` (an unwritten page has `l = None` and `g = 0`).
+  A machine must never see memory written by a sibling or a stranger; that would be one customer's memory in another's machine.
+- **I2b** For every `canary_read` `r` with `before_first_write`, of a lineage `C` whose origin is a capture or fork `k` of parent `P`: `G(r) ≠ ∅` and `G(r) ∩ [g_before(P, t_req(k)), g_after(P, t_ack(k)) + 256] ≠ ∅`, where `g_before` is the largest `g` that `P` reported with `R < t_req` (0 if none) and `g_after` the first `g` `P` reported with `R > t_ack` (`+∞` if none).
+  A point must be one instant of the parent's memory, taken between the request and the acknowledgement, not a mix of pages from different moments.
+- **I2c** For every ok move, back or wake `o` on machine `m`, with `r` the first `canary_read` of `m` after `o` finished and before the next op on `m`: `G(r) ≠ ∅` and `max G(r) >= g_before(lineage(r), t_req(o))`.
+  A machine that moves or wakes must keep every memory write it made before, or applications silently lose state.
+- **I2d** I2a to I2c for every node of a fork tree of depth 3 or more. This is not a separate predicate: I2a to I2c quantify over every lineage in the history, so every node is already covered, and `i2d` returns nothing. It is listed so the coverage claim is explicit ([limits.md](limits.md)).
+
+### I3 Disk (`checker/i3_disk.py`)
+
+The probe appends `O_DIRECT` records `(L, seq, sha256(payload))` to a disk log and reports `flushed(s)` after `fsync` returns for `seq = s`. A child's log continues its parent's seq space.
+
+- **I3a** For every `disk_read` `r` of lineage `L`, with `b` the latest op `t_req` or fault `t_send` before `R(r)`: `valid(r)` and `prefix_end(r) >= F(L, b)`, where `F(L, t) = max{s : flushed(s) by L with R < t}`, joined with `F(parent(L), min(t, t_req(capture of L)))` for a lineage started from a point. Unflushed records may be missing.
+  A write the guest was told is durable (fsync returned) must survive every lifecycle operation and every fault virtax claims to handle.
+- **I3b** For every `disk_read` `r`: `fresh_nonzero(r) = ∅`.
+  A new, grown or recycled extent must read as zero or as this lineage's own data, never as someone else's old blocks.
+- **I3c** For every `disk_read` `r` carrying `m_s` (the last flushed seq read from the memory canary header of the same machine): `prefix_end(r) >= m_s(r)`.
+  A point's disk must not be older than its memory; otherwise a restored machine remembers writes its disk no longer has (issue #1987).
+
+### I4 Exactly one running (`checker/i4_one_running.py`)
+
+Heartbeats carry a strictly increasing `seq` kept in guest memory.
+
+- **I4a** No `seq` value of machine `m` is received from two different workers.
+  Two workers sending the same heartbeat means two copies of one machine ran at once: split brain.
+- **I4b** Ordered by `R`, `m`'s heartbeat stream changes worker at most once per completed (ok) move or back on `m`, and each change comes after a distinct SWITCHING_OVER of such an op (matched greedily, earliest first, which is optimal for this one-sided matching).
+  A machine may change worker only through a move that virtax reported.
+- **I4c** For each ok stop or hibernate `o` on `m` whose stopped or hibernated event `e` arrived, with `t_settle = max(t_ack(o), R(e))`, over heartbeats `h` of `m` with `t_settle < R(h) < t_req(next op on m)`: `count <= k_inflight` and every `R(h) <= t_settle + 2·pi`.
+  When virtax says a machine is stopped, it must be stopped, apart from a few heartbeats already in flight.
+
+Detection floor: a double-running window shorter than `pi` (20 ms) is not seen.
+
+### I5 Fork entropy (`checker/i5_entropy.py`)
+
+For an `entropy` record `r` of machine `m`, `origin(r)` is the latest ok fork, start from point or wake on `m` with `t_req <= R(r)`; only the first entropy record per `(m, origin)` counts, and origins with no point are skipped.
+
+- **I5** For distinct machines `m1 ≠ m2` whose origins name the same point `P`: `sample(m1) ≠ sample(m2)`, where a sample is the first 32 bytes of `getrandom()` in the after-start or after-wake hook. The false-positive probability is `2^-256` per pair.
+  Two machines cloned from one point that draw the same kernel random bytes generate the same keys, nonces and UUIDs. In-process PRNG state is out of scope: the virtax docs say it is not reseeded.
+
+### I6 Settles and agrees (`checker/i6_settle.py`)
+
+- **I6a** (liveness) Every ok op with a terminal state in `checker/_history.py:TERMINAL` has a deduplicated event of its machine in that state, or `error`/`failed`, or for move and back a Moving DONE or FAILED, with `R` in `W(o)`. Every other op (synchronous ops, and errors) has `t_ack(o) <= t_req(o) + B`.
+  An operation virtax accepted must finish or fail within `B`; a hang is a bug (issues #2058, #2051, #2726).
+- **I6a'** (no exit without cause) For every event `e` of machine `m` in a leave state (`paused, hibernated, stopped, removed, exited, error, failed`): some op on `m` has `t_req ∈ [R(e) - B, R(e)]`, or some fault `f` with `t_send ∈ [R(e) - B, R(e)]` has a `pid_map` that names `m`.
+  A machine must not stop, pause or die on its own (issue #3073).
+- **I6b** (record agrees with guest, at settled instants) A `size` record's `disk_bytes` equals the size from the latest ok create, fork, start from point or grow on `m`; no heartbeat of `m` arrives later than `t_settle(e) + 2·pi` when `m`'s latest event is a leave state; an `echo` to address `X` is answered by the machine that holds `X` (latest ok create, fork or start from point with `args.addr = X`, not removed since).
+  What the API reports (size, state, address) must match what the guest experiences (issues #2821, #2979). Only these three directions are checked; see [limits.md](limits.md).
+- **I6c** (hygiene) If every created machine has an ok remove, with `t_rm` the last remove ack: some harness record carrying `pool_used` with `R ∈ [t_rm, t_rm + B]` has `|pool_used - pool_baseline| <= delta_pool`. With no `pool_used` record there is nothing to judge.
+  Removing everything must give the storage pool back, or a long-running cluster fills up.
+
+## 4. The P/F design
+
+The question is never "does the checker fire on virtax", which would say nothing: a checker that always fires would pass it. The question is whether it fires on a release that has a known bug and stays silent on the release that fixed it.
+
+`prereg/ground_truth.yaml` lists 21 rows, each a closed virtax issue (or a merged group) with:
+
+- `P`, the release the row tests, with `P_evidence` saying why the bug is taken to be present there;
+- `F`, the first release whose notes list the full fix (`prereg/fix_map.yaml` quotes the release-note lines verbatim);
+- the clause the bug violates, and a trigger workload (`driver/workloads/r<issue>.py`);
+- `where`: `single_node` (10 rows), `release_level` (1 row, #2017/#2057, reported in its own column and never counted), or `rig` (10 rows that need two workers and are not run; [limits.md](limits.md)).
+
+A row is bug-level only if exactly one fix between P and F matches its clause and signature (`fix_map.yaml` rule, taken from K2.3 of the design). Otherwise its hits are attributed to the release, not the bug. `fix_map.yaml` states that the other issues listed in each F are not yet classified clause by clause, so every bug-level attribution is provisional.
+
+For a row, P and F run the same schedules: trial `j` of every arm uses line `j` of `prereg/seeds.txt`, the schedule depends only on (row, seed, workers), never on the arm, and the runner asserts one `schedule_hash` per seed across the whole campaign (`matrix/runner.py:check_hash`). The only difference between arms is the virtax release. Arms alternate in blocks of 10 trials (P, F, P, F, ...), each block on a fresh runner install, so a slow or broken runner affects both arms rather than one. A block with more than 10% harness errors is voided, moved to `results/raw/void/` and run again (at most twice); void trials never count.
+
+The verdict of a trial for a row is: the checker reported the row's own clause. Violations of other clauses are kept in the verdict file but do not count for that row.
+
+## 5. Statistics
+
+Stage 1 (S1) tests `m` rows, at most 4, chosen by the rule in section 6. Each row is a one-sided Fisher exact test of `x_P/50` against `x_F/50` (H1: the P rate is greater), computed exactly with integer arithmetic (`stats/fisher.py`, checked against `scipy.stats.fisher_exact` in `tests/test_stats.py` when scipy is installed; the test is skipped otherwise). The family-wise error rate is held at `alpha = 0.05` with Holm's step-down over exactly the `m` committed rows (`stats/holm.py`). A committed row that cannot finish for a reason other than its outcome is reported as "not run", enters Holm with `p = 1`, and `m` stays as committed, which can only make the other rows harder to reject.
+
+Numbers from `python -m stats.power` and the functions it uses, with `x_F = 0`:
+
+| Holm step | threshold | smallest `x_P` of 50 with Fisher `p` below it | `p` at that `x_P` |
+|---|---|---|---|
+| 1 | 0.05/4 = 0.0125 | 7 | 0.00624 |
+| 2 | 0.05/3 = 0.0167 | 6 | 0.01333 |
+| 3 | 0.05/2 = 0.025 | 6 | 0.01333 |
+| 4 | 0.05 | 5 | 0.02814 |
+
+So at `m = 4` the bars are 7, 6, 6, 5 of 50. (6 of 50 gives `p = 0.01333`, just above 0.0125, which is why the first bar is 7.) With smaller families: `m = 3` gives 6, 6, 5; `m = 2` gives 6, 5; `m = 1` gives 5. If the F arm has one hit, the first bar rises to 9 of 50; with two hits, to 11.
+
+Power is `P(Bin(50, q) >= bar)`: the chance that a row whose true per-trial detection rate on P is `q` clears its bar, assuming no F-arm hits (`stats/power.py:min_q`):
+
+| bar | `q` for 80% power | `q` for 95% power |
+|---|---|---|
+| 7 (first Holm step) | 0.176 | 0.223 |
+| 6 | 0.154 | 0.199 |
+| 5 | 0.131 | 0.174 |
+
+The headline power figures, 80% at `q ≈ 0.176` and 95% at `q ≈ 0.223`, are for the strictest bar, so they are conservative for later steps. A row whose bug triggers in fewer than about one trial in six will often be inconclusive at `n = 50`; the tables then say "inconclusive at n=50", not "not present".
+
+For the F arm, 0 hits in 50 trials bounds the per-trial false-alarm rate at 0.071 (Clopper-Pearson 95% upper limit, `stats/intervals.py`; the rule of three gives 0.06). Per-row detection rates are reported with Wilson 95% intervals.
+
+The headline is always "k of m selected rows detected", never a recall figure, because the rows were selected, not sampled.
+
+## 6. Preregistration
+
+Everything that could be tuned after seeing data is fixed in `prereg/` before the first trial that counts:
+
+- `prereg/ground_truth.yaml` and `prereg/fix_map.yaml`: the rows, P, F, clauses, and the attribution rule;
+- `prereg/prereg.yaml`: the thresholds `epsilon_rt`, `epsilon_t`, `pi`, `k_inflight`, `B`, `delta_pool`, `M`;
+- `prereg/seeds.txt`: 1000 seeds, `seed_i` = first 8 bytes (big-endian) of `sha256('backsight-seed-' + i)`, so nobody chose them;
+- `prereg/s1_selection.yaml`: the S1 selection rule, verbatim. On gated P releases, run 10 P-arm calibration trials per single-node candidate. S1 rows are the 4 candidates with the most calibration hits; ties break by a fixed order (#2058, #2051, #2980, #2447, #1987, #2726, #2821, #2979, #3073, #3140); 0 of 10 is not eligible; `m` is the number eligible if fewer than 4. `m` and the rows are committed to `prereg/s1.yaml` before the first S1 trial. Calibration trials never enter S1 or S2 counts.
+
+Why this prevents p-hacking: the freedoms that usually inflate a false-positive rate are which rows to test, how many trials to run, which threshold counts as a violation, which seeds to keep, and which correction to apply. Each is fixed in a committed file whose git history shows it predates the data. Selection uses separate calibration trials, so the rows chosen are biased towards bugs that trigger, but the test itself runs on fresh trials only and its error rate is untouched. Holm runs over the committed rows, never over the rows that happened to finish. `report/tables.py` recomputes the selection from the calibration counts and prints a warning if `prereg/s1.yaml` does not match the rule's pick, and `report/report.sh` fails CI if the committed tables differ from what the raw results regenerate.
+
+## 7. Mutation testing of the checker
+
+A checker that reports nothing passes every F arm. To show it can see each kind of bug, `tests/test_mutation.py` generates 60 legal histories from `tests/reference_model.py` (a model of documented virtax behaviour: clocks that stand still while suspended, the canary and disk log, moves, in-flight heartbeats, duplicated events, kills), asserts the checker reports nothing on each, and then applies two kinds of mutants (`tests/mutants.py`):
+
+Killing mutants, each a specific lie that must be reported under its own clause:
+
+| Mutant | Change | Must report |
+|---|---|---|
+| M1 | one clock sample 1 ns below the one before | I1a |
+| M2 | one canary page tagged with a sibling lineage | I2a |
+| M3 | one page of a fork's first read rolled back one sweep | I2b |
+| M4 | one page of the first read after a move, back or wake rolled back | I2c |
+| M5 | disk prefix after a move ends one below the last flushed seq | I3a |
+| M6 | a child's disk prefix ends below its memory's `m_s` | I3c |
+| M7 | a non-zero fresh block | I3b |
+| M8 | a heartbeat repeated from another worker | I4a |
+| M9 | a heartbeat `3·pi` after a stop or hibernate settled | I4c |
+| M10 | two machines from one point given the same entropy sample | I5 |
+| M11 | an op's terminal events removed | I6a |
+| M12 | an `exited` event with no op or fault | I6a' |
+| M13 | guest disk size 4096 bytes off the API size | I6b |
+| M14 | an echo answered by another machine | I6b |
+| M15 | pool usage above baseline + `delta_pool` after remove-all | I6c |
+
+Equivalent mutants, legal behaviour that must not be flagged at all: a point losing more of its unflushed disk tail (`drop_unflushed`), events sharing one `at` arriving in another order (`reorder_same_at`), resent duplicate events (`duplicate_events`), up to `k_inflight` extra heartbeats within `2·pi` of a stop (`add_k_inflight_heartbeats`), clock records delayed within `epsilon_rt/2` (`delay_within_epsilon`).
+
+Result, from `results/tables/mutation_score.json` (written by the test): 1158 mutated histories; 900 of 900 killing-mutant histories reported under the expected clause (score 1.0); 0 of 258 equivalent-mutant histories flagged. Some killing mutants also trip a related clause, which the file records: M5 and M6 each trip both I3a and I3c (60 of 60), M8 trips I4b (60), M9 trips I6b (60), M11 trips I6b (6), M1 trips I1c (2).
+
+These are model histories, not recordings of virtax, and some clauses have no dedicated killing mutant; [limits.md](limits.md) says which. Every clause also has hand-written positive and negative cases in `tests/test_checker_unit.py`, and `tests/test_property.py` checks with Hypothesis that legal model histories stay clean.
+
+## 8. Liar modes
+
+Mutants test the checker on edited files. Liar modes test the probe end to end: `backsight-probe run --lie NAME` makes the real probe binary break exactly one invariant, armed by the first hook it handles (before capture, after start from point, after wake), so a shrunk schedule ends at the op that set it off (`probe/src/lie.rs`):
+
+| Lie | Effect | Clause |
+|---|---|---|
+| `clock-back` | one monotonic sample 1 ns below the previous | I1a |
+| `foreign-tag` | the newest canary page gets a lineage no ancestor has, same `g` | I2a |
+| `torn-cut` | one mid-window page rolled back one sweep of `M` writes | I2b |
+| `drop-flushed` | the last flushed disk record zeroed after `flushed(s)` went out | I3a |
+| `dup-heartbeat` | a second heartbeat stream claiming a forged worker, repeating real seqs | I4a |
+| `fixed-entropy` | every entropy sample is 32 bytes of `0x42` | I5 |
+| `fake-exit` | the probe exits at the hook | I6a' |
+| `fake-size` | the guest reports 1 MiB more disk than `BLKGETSIZE64` | I6b |
+
+`probe/tests/e2e_linux.rs` runs the real binary against a stand-in host service on loopback with a file-backed `O_DIRECT` disk: the honest run keeps every property it can see, and the liar run shows each lie's effect in the records. The forged worker of `dup-heartbeat` only reaches a history if the host service runs with `trust_worker_claim`, so the normal attribution path cannot be spoofed by a guest.
+
+## 9. Shrinking
+
+When a trial violates its row's clause, `shrink/` reduces the schedule to a core. `shrink/ddmin.py` is Zeller's ddmin over the ordered list of steps (ops, faults, timing offsets); the result is 1-minimal: removing any single step makes it stop reproducing. Each candidate is replayed on fresh machines; because the bugs are timing-dependent, a candidate is kept if it reproduces in at least 1 of up to 20 replays (`shrink/replay.py:reproduces`). The final core is then replayed exactly 20 times and reported as `k/20` with a Wilson 95% interval.
+
+Shrinking is never a detection test. Detection is decided only by the pure checker on the recorded campaign histories; a shrunk core explains a detection, it does not make one. Replays write under `results/raw/replay/` and never mix into campaign counts.
