@@ -38,7 +38,9 @@ async function init() {
   const order = ['Campaign trials', 'Quick-stage trials', 'Real runner records', 'Liar self-tests', 'Synthetic'];
   for (const g of Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b))) {
     const og = el('optgroup', { label: g === 'Synthetic' ? 'Synthetic (made by the repository\'s test builders)' : g === 'Liar self-tests' ? 'Liar self-tests (real probe binary, stand-in host)' : g });
-    for (const s of groups[g]) og.append(el('option', { value: s.id, text: `${s.title} · ${s.records.toLocaleString('en')} records` }));
+    // narrow screens: the title only (the description under the bar gives the record count)
+    const narrow = matchMedia('(max-width: 500px)').matches;
+    for (const s of groups[g]) og.append(el('option', { value: s.id, text: narrow ? s.title : `${s.title} · ${s.records.toLocaleString('en')} records` }));
     sel.append(og);
   }
   if (!groups['Campaign trials']) {

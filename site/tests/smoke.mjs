@@ -32,6 +32,19 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 
 const problems = [];
 const fail = (where, what) => { problems.push(`${where}: ${what}`); console.log(`  FAIL ${where}: ${what}`); };
+
+// the viewer's detail formatter on the checker's known string forms
+{
+  const { fmtDetail } = await import(new URL('../src/js/detail.js', import.meta.url));
+  for (const [raw, want] of [
+    ["copy ('mA', 'L0', '18f6a7906d58259e'): mono went back 1 ns", 'copy mA · L0 · 18f6a790…: mono went back 1 ns'],
+    ["mB received the reply to ['mA']'s echo request", "mB received the reply to mA's echo request"],
+    ['fresh blocks not zero: [22, 23]', 'fresh blocks not zero: 22, 23'],
+    ['machine mA switched w0->w1 with no completed move', 'machine mA switched w0 → w1 with no completed move'],
+    ['pool usage 8657043457 not within 67108864.0 of baseline', 'pool usage 8657043457 not within 67108864 of baseline'],
+    ['guest clock ran 0.204986 s across a suspension', 'guest clock ran 0.204986 s across a suspension'],
+  ]) if (fmtDetail(raw) !== want) fail('fmtDetail', `${raw} -> ${fmtDetail(raw)}`);
+}
 const browser = await chromium.launch();
 
 async function newPage(opts = {}) {

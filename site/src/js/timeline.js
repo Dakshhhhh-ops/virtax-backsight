@@ -614,7 +614,7 @@ export class Timeline {
 
   ticks() {
     const span = this.v1 - this.v0;
-    const target = Math.max(2, Math.floor(this.plotW / 110));
+    const target = Math.max(3, Math.floor(this.plotW / (this.plotW < 420 ? 64 : 110)));  // three labels even at 360 px
     const raw = span / target;
     const p = Math.pow(10, Math.floor(Math.log10(raw)));
     const step = [1, 2, 5, 10].map(m => m * p).find(s => s >= raw) || p * 10;

@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import types
+import urllib.parse
 import urllib.request
 
 SITE = os.path.dirname(os.path.abspath(__file__))
@@ -451,7 +452,7 @@ def samples(out: str, params: dict) -> list[dict]:
     except Exception as e:  # noqa: BLE001 - a builder broken upstream drops its samples, it must not block the site
         print(f"WARNING: contract samples skipped: {type(e).__name__}: {e}")
     try:
-        _model_samples(put, tmp, params)
+        _model_samples(put, tmp, params, made)
     except Exception as e:  # noqa: BLE001
         print(f"WARNING: model samples skipped: {type(e).__name__}: {e}")
     finally:
@@ -477,7 +478,7 @@ def _contract_samples(put, tmp):
              "source": "tests/test_contract_e2e.py"})
 
 
-def _model_samples(put, tmp, params):
+def _model_samples(put, tmp, params, made):
     # 4. the reference model, and two of the mutation test's own mutants applied to it
     from reference_model import full_history
     import mutants
@@ -490,9 +491,19 @@ def _model_samples(put, tmp, params):
                                             "machines from one point, move and back, pause, hibernate and wake, grow, stop, "
                                             "a vmm kill, netem and duplicated events. The mutation test starts from "
                                             "histories like this one.", "source": "tests/reference_model.py"})
-    for name in ("M5", "M8", "M10"):
+    # M5, M8, M10, then one mutant for every clause no other sample fires, so each clause can be seen firing
+    covered = {v["clause"] for x in made for v in x["violations"]}
+    names = ["M5", "M8", "M10"]
+    for n, (_, w) in mutants.KILLING.items():
+        if w not in covered and n not in names and all(mutants.KILLING[k][1] != w for k in names):
+            names.append(n)
+    for name in names:
         fn, want = mutants.KILLING[name]
-        m = fn(h, env, params, random.Random(1))
+        m, seed = None, 0
+        for seed in range(8):  # the first model history the mutant applies to
+            m = fn(*((h, env) if seed == 0 else full_history(seed, params)), params, random.Random(1))
+            if m is not None:
+                break
         if m is None:
             continue
         mp = os.path.join(tmp, "model", f"{name}.jsonl")
@@ -501,7 +512,8 @@ def _model_samples(put, tmp, params):
         why = (fn.__doc__ or "").strip() or mutant_text().get(name, "")
         put(f"model-{name.lower()}", mp,
             {"group": "Synthetic", "kind": "synthetic", "title": f"Reference model + mutant {name} (must report {want})",
-             "description": f"The history above with killing mutant {name} from tests/mutants.py applied: {why}",
+             "description": (f"The history above" if seed == 0 else f"tests/reference_model.py full_history(seed {seed})")
+                            + f" with killing mutant {name} from tests/mutants.py applied: {why}",
              "source": "tests/mutants.py", "expect": want})
 
     sh_, se = stress_history(params)
@@ -747,11 +759,24 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
     groups = {}
     for cid, c in docs.items():
         groups.setdefault(c["group"], []).append(c)
+    # for every clause, the history that shows it firing: a real-probe liar run first, then a model mutant
+    rank = {"liar": 0, "synthetic": 1}
+    fire = {}
+    for smp in sorted(samples_meta, key=lambda x: rank.get(x["kind"], 2)):
+        for k, v in enumerate(smp["violations"]):
+            fire.setdefault(v["clause"], (smp, k))
+
+    def fire_link(cid):
+        if cid not in fire:
+            return '<span class="fire none">no sample history fires it</span>'
+        smp, k = fire[cid]
+        return (f'<a class="fire" href="viewer.html#s={urllib.parse.quote(smp["id"])}&amp;x={k}" '
+                f'title="{esc(smp["title"])}">[ see it fire ]</a>')
     inv = []
     for gname, cl in groups.items():
         items = "".join(
-            f'<li><a class="cid" href="viewer.html#clause={esc(c["id"])}" title="{esc(c["id"])}">{esc(c["id"])}</a>'
-            f'<span>{md_inline(why.get(c["id"], "")) or esc(c["text"].split(chr(10))[0][len(c["id"]):].strip())}</span></li>' for c in cl)
+            f'<li><a class="cid" href="viewer.html#clause={urllib.parse.quote(c["id"])}" title="{esc(c["id"])}">{esc(c["id"])}</a>'
+            f'<span>{md_inline(why.get(c["id"], "")) or esc(c["text"].split(chr(10))[0][len(c["id"]):].strip())} {fire_link(c["id"])}</span></li>' for c in cl)
         mod = cl[0]["module"]
         inv.append(f'<div class="inv"><h3><span class="lab">{esc(gname.split(" ")[0])}</span> {esc(" ".join(gname.split(" ")[1:]).capitalize())}</h3>'
                    f'<ul>{items}</ul><p class="src"><a href="{blob(mod)}"><code>{esc(mod)}</code></a></p></div>')

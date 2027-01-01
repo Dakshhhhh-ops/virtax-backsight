@@ -516,3 +516,6 @@ main [id] { scroll-margin-top: 72px; }
 .rel { list-style: none; padding: 0; margin: 0 0 12px; font: 400 13px/1.6 var(--mono); }
 .tree .via { display: inline-block; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .tree .via { margin-left: .6ch; }
+.inv .fire { font: 500 11.5px var(--mono); letter-spacing: .02em; white-space: nowrap; }
+.inv .fire.none { color: var(--ink-3); font-weight: 400; }
+.insp .act + .act { margin-left: 1ch; }
