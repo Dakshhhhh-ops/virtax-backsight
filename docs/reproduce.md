@@ -68,6 +68,18 @@ Order of a campaign, as preregistered in `prereg/s1_selection.yaml`:
 2. Apply the selection rule: `python -m report.tables` prints the rule's pick in `results/tables/calibration.md`. Commit `prereg/s1.yaml` with those rows and `n: 50` before the first S1 trial.
 3. S1: for each committed row, 50 trials per arm in alternating blocks of 10 (P, F, P, F, ...), each block on a fresh runner.
 
+### The whole campaign (`campaign.yml`)
+
+Actions > campaign > Run workflow with `stage` `cal` (calibration) or `s1` (after `prereg/s1.yaml` is committed) and `max-parallel` (1 to 20). The `plan` job runs `python -m matrix.plan plan <stage>`: the blocks of the queue step in `matrix/run.yaml`, in the runner's order, minus those `results/raw/` already holds. Each `block` job is `trial.yml` (called as a reusable workflow) for one block: a fresh runner, `row`/`arm`/`release`, 10 seeds starting at seeds.txt line `first`. The `collect` job merges every block artifact into `results/raw/` (`scripts/collect.sh`: a file already there is never overwritten), moves any block with more than `void_fraction` harness errors or missing verdicts to `results/raw/void/`, writes `results/raw/<STEP>-campaign.json` (every block's state and void count), regenerates the tables and uploads the artifact `campaign-<stage>-<run id>`. It never pushes. Inspect the artifact, then merge it locally and commit:
+
+```sh
+gh run download <RUN_ID> -n campaign-cal-<RUN_ID> -D ../campaign
+scripts/collect.sh cal ../campaign          # same merge, void pass and tables as the collect job
+python -m matrix.plan status cal            # done / pending / not run, voids per block
+```
+
+Dispatch again to run what is still pending (never-run blocks and voided ones). A block voided three times (`runner.MAX_RERUNS` + 1) is reported `not_run` and not scheduled again. The `seeds` input (the first K seeds of every block) is only for smoke-testing the machinery; its artifact is named `campaign-<stage>-smoke-<run id>` and must not be committed as results.
+
 ## 4. Tables and the README Results section
 
 ```sh

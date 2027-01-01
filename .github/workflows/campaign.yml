@@ -1,0 +1,108 @@
+# The preregistered experiment as one run: calibration (stage cal) or Stage 1 (stage s1), one job per block.
+# plan:    matrix/plan.py reads prereg/ and matrix/run.yaml and lists the blocks results/raw does not hold yet, in
+#          the runner's order (per row, arms alternate P, F, P, F ...), so jobs started in order interleave the arms.
+# block:   trial.yml (workflow_call), the same steps a single trial run uses, on a fresh runner per block.
+# collect: merges every block's artifact into results/raw (scripts/collect.sh: never overwrites, voids blocks over
+#          void_fraction into results/raw/void/ so the next campaign re-runs them), regenerates the tables, and
+#          uploads one campaign artifact. Nothing is pushed: results are committed by hand after inspection.
+# Limits: a block is 10 trials (prereg/s1_selection.yaml, ~20 min plus ~4 min setup) and S1 is at most 40 blocks,
+# far from GitHub's 256 jobs per matrix and 6 h per job; max-parallel stays within the 20 concurrent jobs of a
+# free public repo.
+name: campaign
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: cal (calibration) or s1 (Stage 1; needs prereg/s1.yaml)
+        type: choice
+        options: [cal, s1]
+        default: cal
+      max-parallel:
+        description: blocks running at once (1-20)
+        type: number
+        default: 10
+      seeds:
+        description: smoke run only - the first K seeds of every block (empty = the preregistered block)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campaign
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  STAGE: ${{ inputs.stage }}
+  SMOKE_SEEDS: ${{ inputs.seeds }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --user --quiet -r requirements.txt
+      - name: Plan
+        id: plan
+        env:
+          MAX_PARALLEL: ${{ inputs.max-parallel }}
+        run: |
+          [[ $MAX_PARALLEL =~ ^[0-9]+$ ]] && (( MAX_PARALLEL >= 1 && MAX_PARALLEL <= 20 )) || { echo "max-parallel must be 1-20"; exit 1; }
+          [[ -z $SMOKE_SEEDS || $SMOKE_SEEDS =~ ^[1-9][0-9]*$ ]] || { echo "seeds must be empty or a count"; exit 1; }
+          python3 -m matrix.plan plan "$STAGE" ${SMOKE_SEEDS:+--seeds "$SMOKE_SEEDS"} --github-output "$GITHUB_OUTPUT" \
+            2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2)
+
+  block:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    name: block ${{ matrix.block }} ${{ matrix.row }} ${{ matrix.arm }} ${{ matrix.release }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.max-parallel }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/trial.yml
+    with:
+      row: ${{ matrix.row }}
+      arm: ${{ matrix.arm }}
+      release: ${{ matrix.release }}
+      seeds: ${{ matrix.seeds }}
+      first: ${{ matrix.first }}
+
+  collect:
+    needs: [plan, block]
+    # also after failed blocks: their histories and harness errors are what voiding reads
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --user --quiet -r requirements.txt
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: trial-*
+          path: artifacts
+      - name: Merge, void, tables
+        run: |
+          shopt -s nullglob
+          SEEDS=$SMOKE_SEEDS bash scripts/collect.sh "$STAGE" artifacts/*/ | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: campaign-${{ inputs.stage }}${{ inputs.seeds != '' && '-smoke' || '' }}-${{ github.run_id }}
+          path: |
+            results/raw/
+            results/tables/
+            README.md
+          if-no-files-found: error

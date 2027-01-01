@@ -2,6 +2,7 @@
 # release with Backsight's guest and host service wired into cluster.toml (scripts/services.toml), check the probe
 # path end to end (scripts/probe-check.py), then run N seeds of one row through matrix/runner.py and upload the
 # histories, env stamps and verdicts under results/raw/<row>/<arm>/<release>/.
+# campaign.yml calls this same workflow once per block (workflow_call), with `first`: the block's first seed line.
 #
 # Images go to ttl.sh, an anonymous public registry whose images expire (here after 4 h), and are named by digest.
 # A virtax worker fetches an image only from a public address or from a registry the cluster holds a credential
@@ -25,6 +26,24 @@ on:
       seeds:
         description: how many seeds (the first N of prereg/seeds.txt)
         default: "3"
+  workflow_call:
+    inputs:
+      row:
+        type: string
+        required: true
+      arm:
+        type: string
+        required: true
+      release:
+        type: string
+        required: true
+      seeds:
+        type: string
+        required: true
+      first:
+        description: 0-based line of prereg/seeds.txt the seeds start at
+        type: string
+        default: "0"
 
 permissions:
   contents: read
@@ -53,11 +72,13 @@ jobs:
           ARM: ${{ inputs.arm }}
           RELEASE: ${{ inputs.release }}
           SEEDS: ${{ inputs.seeds }}
+          FIRST: ${{ inputs.first || '0' }}
         run: |
           [[ $ROW =~ ^[0-9]+$ && -f driver/workloads/r$ROW.py ]] || { echo "no workload for row '$ROW'"; exit 1; }
           [[ $ARM =~ ^(P|F|A0|AU|CAL)$ ]] || { echo "arm must be P, F, A0, AU or CAL"; exit 1; }
           [[ ${RELEASE#v} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release must look like 0.1.20"; exit 1; }
           [[ $SEEDS =~ ^[1-9][0-9]*$ ]] || { echo "seeds must be a count"; exit 1; }
+          [[ $FIRST =~ ^(0|[1-9][0-9]*)$ ]] || { echo "first must be a seed line number"; exit 1; }
 
       - name: Make room for the storage pool
         run: |
@@ -110,6 +131,7 @@ jobs:
           ROW: ${{ inputs.row }}
           ARM: ${{ inputs.arm }}
           SEEDS: ${{ inputs.seeds }}
+          FIRST: ${{ inputs.first || '0' }}
         run: |
           source .virtax/env
           echo "::add-mask::$VIRTAX_API_KEY"
@@ -132,7 +154,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: trial-${{ inputs.row }}-${{ inputs.arm }}-${{ inputs.release }}
+          name: trial-${{ inputs.row }}-${{ inputs.arm }}-${{ inputs.release }}${{ (inputs.first && inputs.first != '0') && format('-from{0}', inputs.first) || '' }}
           path: |
             results/raw/
             results/trial/

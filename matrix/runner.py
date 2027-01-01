@@ -270,9 +270,9 @@ def run_block(cfg: dict, step: str, blk: dict, do_install: bool) -> dict:
     return {"harness_errors": errors, "void": frac > float(cfg.get("void_fraction", 0.10))}
 
 
-def void_block(blk: dict) -> str:
-    src = history.trial_dir(RAW, blk["row"], blk["arm"], blk["release"])
-    dst = os.path.join(RAW, "void", f"{blk['row']}-{blk['arm']}-{blk['release']}-b{blk['block']}-{int(time.time())}")
+def void_block(blk: dict, root: str = RAW) -> str:
+    src = history.trial_dir(root, blk["row"], blk["arm"], blk["release"])
+    dst = os.path.join(root, "void", f"{blk['row']}-{blk['arm']}-{blk['release']}-b{blk['block']}-{int(time.time())}")
     os.makedirs(dst, exist_ok=True)
     for seed in blk["seeds"]:
         for suffix in (".jsonl", ".env.json", ".verdict.json"):
