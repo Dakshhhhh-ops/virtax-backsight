@@ -74,6 +74,52 @@ sudo iptables -C FORWARD -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLIS
 
 # One-server cluster, copied from virtax-up.sh (proven on 0.1.20). Older/newer releases may want other keys:
 # if virtax-install rejects this file, its error names the key, and install.json is never written.
+# Releases before 0.1.14 (no installer/src/cluster_part.rs) have no cluster-level ssh/at or
+# [cluster.worker]: each node names its own ssh/at and the worker its outside card
+# (installer/src/spec.rs at v0.1.12, deny_unknown_fields).
+patch=${VERSION##*.}
+if [ "${VERSION%.*}" = "0.1" ] && [ "$patch" -lt 14 ]; then
+cat >cluster.toml <<TOML
+[release]
+url = "$releases"
+version = "$VERSION"
+
+[cluster]
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["$address/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[[cluster.ranges]]
+name = "hosts"
+use = "hosts"
+blocks = ["$address/32"]
+
+[[control]]
+name = "ctl-0"
+ssh = "$USER@$address"
+at = "$address"
+
+[[worker]]
+name = "worker-0"
+ssh = "$USER@$address"
+at = "$address"
+outside = "$card"
+
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "$POOL_SIZE"
+
+[[ingress]]
+name = "ingress-0"
+ssh = "$USER@$address"
+at = "$address"
+addresses = ["$address"]
+TOML
+else
 cat >cluster.toml <<TOML
 [release]
 url = "$releases"
@@ -112,6 +158,7 @@ size = "$POOL_SIZE"
 name = "ingress-0"
 addresses = ["$address"]
 TOML
+fi
 
 # The installer builds and loads virtax_host.ko from the release's virtax-host-dkms package
 # (docs.virtax.dev/internals/host-module); we do not install the .deb by hand.
