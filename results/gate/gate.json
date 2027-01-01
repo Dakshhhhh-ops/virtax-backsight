@@ -1,0 +1,347 @@
+{
+  "releases": [
+    {
+      "release": "0.1.11",
+      "status": "missing",
+      "kernel": null,
+      "module_version": null,
+      "install_s": null,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {}
+    },
+    {
+      "release": "0.1.12",
+      "status": "missing",
+      "kernel": null,
+      "module_version": null,
+      "install_s": null,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {}
+    },
+    {
+      "release": "0.1.13",
+      "status": "missing",
+      "kernel": null,
+      "module_version": null,
+      "install_s": null,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {}
+    },
+    {
+      "release": "0.1.14",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.14",
+      "install_s": 87,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.609,
+        "capture": 0.825,
+        "start_from_point": 0.068,
+        "hibernate": 0.19,
+        "wake": 0.072,
+        "remove": 0.259
+      }
+    },
+    {
+      "release": "0.1.15",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.15",
+      "install_s": 88,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 2.669,
+        "capture": 0.732,
+        "start_from_point": 0.066,
+        "hibernate": 0.185,
+        "wake": 0.05,
+        "remove": 0.196
+      }
+    },
+    {
+      "release": "0.1.16",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.16",
+      "install_s": 91,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.925,
+        "capture": 0.165,
+        "start_from_point": 0.081,
+        "hibernate": 0.168,
+        "wake": 0.082,
+        "remove": 0.194
+      }
+    },
+    {
+      "release": "0.1.17",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.17",
+      "install_s": 76,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.207,
+        "capture": 0.963,
+        "start_from_point": 0.063,
+        "hibernate": 0.204,
+        "wake": 0.056,
+        "remove": 0.46
+      }
+    },
+    {
+      "release": "0.1.18",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.18",
+      "install_s": 76,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.657,
+        "capture": 0.159,
+        "start_from_point": 0.072,
+        "hibernate": 0.15,
+        "wake": 0.064,
+        "remove": 0.194
+      }
+    },
+    {
+      "release": "0.1.19",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.19",
+      "install_s": 82,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 4.109,
+        "capture": 0.199,
+        "start_from_point": 0.1,
+        "hibernate": 0.182,
+        "wake": 0.08,
+        "remove": 0.22
+      }
+    },
+    {
+      "release": "0.1.20",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.20",
+      "install_s": 75,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 2.809,
+        "capture": 0.159,
+        "start_from_point": 0.068,
+        "hibernate": 0.145,
+        "wake": 0.066,
+        "remove": 0.189
+      }
+    },
+    {
+      "release": "0.1.21",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.21",
+      "install_s": 77,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 2.907,
+        "capture": 0.734,
+        "start_from_point": 0.074,
+        "hibernate": 0.177,
+        "wake": 0.054,
+        "remove": 0.195
+      }
+    },
+    {
+      "release": "0.1.22",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.22",
+      "install_s": 125,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 2.825,
+        "capture": 0.782,
+        "start_from_point": 0.064,
+        "hibernate": 0.202,
+        "wake": 0.056,
+        "remove": 0.177
+      }
+    },
+    {
+      "release": "0.1.23",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.23",
+      "install_s": 85,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.281,
+        "capture": 0.546,
+        "start_from_point": 0.059,
+        "hibernate": 0.158,
+        "wake": 0.057,
+        "remove": 0.193
+      }
+    },
+    {
+      "release": "0.1.24",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.24",
+      "install_s": 85,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.351,
+        "capture": 0.642,
+        "start_from_point": 0.05,
+        "hibernate": 0.162,
+        "wake": 0.045,
+        "remove": 0.175
+      }
+    },
+    {
+      "release": "0.1.25",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.25",
+      "install_s": 84,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.526,
+        "capture": 0.585,
+        "start_from_point": 0.06,
+        "hibernate": 0.165,
+        "wake": 0.053,
+        "remove": 0.178
+      }
+    },
+    {
+      "release": "0.1.26",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.26",
+      "install_s": 106,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.178,
+        "capture": 0.704,
+        "start_from_point": 0.057,
+        "hibernate": 0.173,
+        "wake": 0.046,
+        "remove": 0.171
+      }
+    },
+    {
+      "release": "0.1.27",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.27",
+      "install_s": 82,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.837,
+        "capture": 0.962,
+        "start_from_point": 0.144,
+        "hibernate": 0.181,
+        "wake": 0.059,
+        "remove": 0.187
+      }
+    },
+    {
+      "release": "0.1.28",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.28",
+      "install_s": 97,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 3.59,
+        "capture": 0.806,
+        "start_from_point": 0.127,
+        "hibernate": 0.198,
+        "wake": 0.067,
+        "remove": 0.22
+      }
+    },
+    {
+      "release": "0.1.29",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.29",
+      "install_s": 106,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 2.911,
+        "capture": 0.637,
+        "start_from_point": 0.122,
+        "hibernate": 0.184,
+        "wake": 0.057,
+        "remove": 0.208
+      }
+    },
+    {
+      "release": "0.1.30",
+      "status": "usable",
+      "kernel": "7.0.0-1024-azure",
+      "module_version": "0.1.30",
+      "install_s": 87,
+      "failed_step": null,
+      "error": null,
+      "timings_s": {
+        "create": 2.816,
+        "capture": 0.167,
+        "start_from_point": 0.141,
+        "hibernate": 0.137,
+        "wake": 0.067,
+        "remove": 0.198
+      }
+    }
+  ],
+  "usable": [
+    "0.1.14",
+    "0.1.15",
+    "0.1.16",
+    "0.1.17",
+    "0.1.18",
+    "0.1.19",
+    "0.1.20",
+    "0.1.21",
+    "0.1.22",
+    "0.1.23",
+    "0.1.24",
+    "0.1.25",
+    "0.1.26",
+    "0.1.27",
+    "0.1.28",
+    "0.1.29",
+    "0.1.30"
+  ],
+  "not_usable": [
+    "0.1.11",
+    "0.1.12",
+    "0.1.13"
+  ]
+}
