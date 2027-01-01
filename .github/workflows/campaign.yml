@@ -73,7 +73,7 @@ jobs:
     name: Block ${{ matrix.block }} - row ${{ matrix.row }} arm ${{ matrix.arm }} virtax ${{ matrix.release }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ inputs.max-parallel }}
+      max-parallel: ${{ fromJSON(inputs.max-parallel) }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     uses: ./.github/workflows/trial.yml
     with:
