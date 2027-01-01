@@ -448,7 +448,7 @@ fn disk(sh: &Shared, o: &Opts) {
             };
             h = Some(head);
             if let Ok(true) = lie::drop_flushed(&sh.lies, &mut d, s) {
-                eprintln!("backsight liar: dropped flushed record {s}");
+                eprintln!("backsight liar: dropped flushed records up to {s}");
             }
             if let Ok(true) = lie::dirty_fresh(&sh.lies, &mut d, s, h.as_ref().map_or(0, |x| x.zeroed_to)) {
                 eprintln!("backsight liar: foreign record in fresh block {}", s + 2);

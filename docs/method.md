@@ -218,20 +218,30 @@ These are model histories, not recordings of virtax, and some clauses have no de
 
 ## 8. Liar modes
 
-Mutants test the checker on edited files. Liar modes test the probe end to end: `backsight-probe run --lie NAME` makes the real probe binary break exactly one invariant, armed by the first hook it handles (before capture, after start from point, after wake), so a shrunk schedule ends at the op that set it off (`probe/src/lie.rs`):
+Mutants test the checker on edited files. Liar modes test the pipeline from the guest: `backsight-probe run --lie NAME` makes the real probe binary report a false observation aimed at one clause, armed by the first hook it handles (before capture, after start from point, after wake), so a shrunk schedule ends at the op that set it off (`probe/src/lie.rs`):
 
 | Lie | Effect | Clause |
 |---|---|---|
 | `clock-back` | one monotonic sample 1 ns below the previous | I1a |
+| `real-skew` | `CLOCK_REALTIME` reported 5 s ahead from arming on | I1b |
+| `clock-fast` | the monotonic clock reported running 10x fast from arming on, as if it ran through a suspension | I1c |
+| `late-timer` | one timer reported firing 1 s after its deadline | I1d |
 | `foreign-tag` | the newest canary page gets a lineage no ancestor has, same `g` | I2a |
-| `torn-cut` | one mid-window page rolled back one sweep of `M` writes | I2b |
-| `drop-flushed` | the last flushed disk record zeroed after `flushed(s)` went out | I3a |
-| `dup-heartbeat` | a second heartbeat stream claiming a forged worker, repeating real seqs | I4a |
+| `torn-cut` | one mid-window page of the copy's first read rolled back one sweep of `M` writes | I2b |
+| `torn-region` | the same tear in the first periodic read after a wake | I2c |
+| `drop-flushed` | the last two flushed disk records zeroed after `flushed(s)` went out | I3a (+ I3c) |
+| `dirty-fresh` | another lineage's valid record planted in the zeroed window past the log | I3b |
+| `memory-ahead` | the readback reports memory one seq ahead of what fsync confirmed | I3c |
+| `dup-heartbeat` | a second heartbeat stream claiming a forged worker, repeating real seqs | I4a (+ I4b) |
+| `claim-worker` | every heartbeat claims a forged worker from arming on (one stream, no seq repeated) | I4b |
 | `fixed-entropy` | every entropy sample is 32 bytes of `0x42` | I5 |
 | `fake-exit` | the probe exits at the hook | I6a' |
 | `fake-size` | the guest reports 1 MiB more disk than `BLKGETSIZE64` | I6b |
+| `echo-stale` | the new copy claims a reply to the echo request its parent copy made | I6b |
 
-`probe/tests/e2e_linux.rs` runs the real binary against a stand-in host service on loopback with a file-backed `O_DIRECT` disk: the honest run keeps every property it can see, and the liar run shows each lie's effect in the records. The forged worker of `dup-heartbeat` only reaches a history if the host service runs with `trust_worker_claim`, so the normal attribution path cannot be spoofed by a guest.
+`tests/test_liars_e2e.py` runs the real binary once per lie on loopback, with a file-backed `O_DIRECT` disk, its hooks written by its own `hook` subcommand, a real echo peer, and a stand-in for the host service that tags lines by the same rules as `hostsvc/src/main.rs` (WhoIs replaced by the test knowing which machine a connection is). The lines go through the live `store/recorder.py` Recorder; the ops, events and settled markers around them record what the test did to the probe (create, hibernate and wake, capture and start from a point, pause and resume). `checker.check` must then report exactly the lie's clauses, and the honest probe under the same three schedules must give no violation. Two lies imply a second clause by construction, shown in brackets: zeroing flushed records leaves the copy's memory ahead of its disk (I3c), and a second stream from another worker is also a worker change with no move (I4b). A fourth run gives two copies one address while the peer keeps answering the first copy's flow, which is #2979 in miniature: only I6b fires, on the second copy's `echo` of the first copy's token. The thresholds are `prereg/prereg.yaml` with `epsilon_rt` and `epsilon_t` loosened to 0.25 s and 0.05 s, because a CI runner is not a calibrated guest; every lie is at least four times its loosened threshold. The test runs in the `liars` job of `.github/workflows/ci.yml` on every push.
+
+Clauses no probe lie can reach: I4c and I6b's heartbeat part need heartbeats after virtax has settled a stop or hibernate, that is a guest running while virtax says it is not; lines held back by the probe go out only after a wake, which is the next op and closes the window, so only virtax (or a network queue longer than `2·pi`) can produce them. I6a, I6c and I2d read no probe record. I6a' reads virtax events: `fake-exit` makes the probe exit at the hook (`probe/tests/e2e_linux.rs` checks that it does), and only virtax can turn that into an event, so that lie is judged only on a real cluster. The forged worker of `dup-heartbeat` and `claim-worker` reaches a history only if the host service runs with `trust_worker_claim`, so the normal attribution path cannot be spoofed by a guest.
 
 ## 9. Shrinking
 

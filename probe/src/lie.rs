@@ -190,13 +190,19 @@ pub fn disk_size(lies: &Lies, real: u64) -> u64 {
     }
 }
 
-/// I3a: after flushed(s) went out, zero record s on the disk, as a lost fsync would.
+/// I3a: after flushed(s) went out, zero the last DROP_FLUSHED records (s - 1 and s), as lost
+/// fsyncs would. Two, not one: flushed(s) itself may reach the recorder only after the op that
+/// bounds the readback, and flushed(s - 1) is then still a promise the disk broke.
+pub const DROP_FLUSHED: u64 = 2;
+
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn drop_flushed<D: crate::disklog::Dev>(lies: &Lies, d: &mut D, last_flushed: u64) -> std::io::Result<bool> {
-    if last_flushed == 0 || !lies.take(Lie::DropFlushed) {
+    if last_flushed < DROP_FLUSHED || !lies.take(Lie::DropFlushed) {
         return Ok(false);
     }
-    d.write(last_flushed, &vec![0u8; crate::disklog::BLOCK])?; // record s lives in block s
+    for b in last_flushed + 1 - DROP_FLUSHED..=last_flushed {
+        d.write(b, &vec![0u8; crate::disklog::BLOCK])?; // record s lives in block s
+    }
     d.sync()?;
     Ok(true)
 }
@@ -342,7 +348,7 @@ mod tests {
 
     #[test]
     fn drop_flushed_shortens_prefix_below_reported() {
-        // Mirrors what the disk thread does on DropFlushed: zero the last flushed record's block.
+        // Mirrors what the disk thread does on DropFlushed: zero the last flushed records' blocks.
         let x = armed(Lie::DropFlushed);
         let mut d = MemDev(vec![0u8; 64 * BLOCK]);
         let mut b = vec![0u8; BLOCK];
@@ -353,7 +359,7 @@ mod tests {
         assert!(drop_flushed(&x, &mut d, 8).unwrap());
         assert!(!drop_flushed(&x, &mut d, 8).unwrap());
         let r = readback(&mut d, "L", 8, 17, 8, None).unwrap();
-        assert_eq!(r.prefix_end, 7);
+        assert_eq!((r.prefix_end, r.valid), (8 - DROP_FLUSHED, true));
     }
 
     #[test]
