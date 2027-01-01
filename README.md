@@ -86,7 +86,7 @@ None of the three compares a buggy release against its fixing release with a fix
 | `store/` | Recorder and history files. |
 | `checker/` | The pure checker, one module per invariant; each module docstring is the formal statement. |
 | `stats/` | Fisher exact, Holm, Wilson and Clopper-Pearson intervals, power (`python -m stats.power`). |
-| `shrink/` | ddmin over a violating schedule, and the replay keep rule. |
+| `shrink/` | ddmin over a violating schedule, the replay keep rule, and `shrink/real.py`, which replays each candidate as a real virtax trial (`.github/workflows/shrink.yml`; run 53172452146 cut a #2058 schedule from 6 ops to 5, and the core fired I6a in 10 of 10 fresh trials). |
 | `prereg/` | Ground-truth rows, fix map, selection rule, thresholds, seeds, fixed before the first trial. |
 | `tests/` | Unit, property and mutation tests of the checker; a reference model of documented virtax behaviour. |
 | `matrix/` | Install, smoke, release gate, campaign runner. |
