@@ -33,9 +33,10 @@ echo "$(grep -c ': verdict reproduced$' <<<"$out") histories give their committe
 
 rm -rf "$dist"
 mkdir -p "$dist"
-pack() {  # pack NAME DIR: every trial file under RAW/DIR into dist/NAME.tar, paths relative to RAW
-  local name=$1 dir=$2
-  (cd "$raw" && find "$dir" -type f \( -name '*.jsonl.gz' -o -name '*.env.json' -o -name '*.verdict.json' \) | sort) \
+pack() {  # pack NAME DIR...: every trial file under RAW/DIR... into dist/NAME.tar, paths relative to RAW
+  local name=$1
+  shift
+  (cd "$raw" && find "$@" -type f \( -name '*.jsonl.gz' -o -name '*.env.json' -o -name '*.verdict.json' \) | sort) \
     >"$dist/$name.list"
   [ -s "$dist/$name.list" ] || { rm "$dist/$name.list"; return 0; }
   tar -cf "$dist/$name.tar" -C "$raw" -T "$dist/$name.list"  # not compressed again: the histories are gzip
@@ -45,13 +46,21 @@ pack() {  # pack NAME DIR: every trial file under RAW/DIR into dist/NAME.tar, pa
   [ "$size" -lt "$limit" ] || { echo "$name.tar is $size bytes, over the 2 GiB asset limit: split it by release" >&2; exit 1; }
   echo "$name.tar $size bytes"
 }
+# only this stage's arms: an s1 tree also holds the calibration files, which release campaign-cal carries
+case $stage in cal) arms='CAL' ;; s1) arms='P|F' ;; *) arms='[^/]+' ;; esac
 for d in "$raw"/*/*/; do
   rel=${d#"$raw"/}
   rel=${rel%/}
   case $rel in void/* | replay/*) continue ;; esac
+  [[ ${rel#*/} =~ ^($arms)$ ]] || continue
   pack "${rel//\//-}" "$rel"
 done
-[ -d "$raw/void" ] && pack void void
+voids=()
+for d in "$raw"/void/*/; do  # a voided block is void/<row>-<arm>-<release>-b<k>-<id>
+  b=$(basename "$d")
+  [[ $b =~ ^[^-]+-($arms)- ]] && voids+=("void/$b")
+done
+[ ${#voids[@]} -gt 0 ] && pack void "${voids[@]}"
 (cd "$dist" && sha256sum -- *.tar >SHA256SUMS)
 ls "$dist"/*.tar >/dev/null 2>&1 || { echo "no histories under $raw" >&2; exit 1; }
 
