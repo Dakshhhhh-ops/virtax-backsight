@@ -109,18 +109,15 @@
       ],
       "extra_max": 50,
       "extra_used": 0,
-      "flagged": 29,
+      "flagged": 31,
       "n": 50,
-      "next": [
-        1425185351163603970,
-        4063001451984376309
-      ],
+      "next": [],
       "not_valid": 0,
       "reason": null,
       "release": "0.1.19",
       "row": "1987",
-      "state": "running",
-      "valid": 48
+      "state": "complete",
+      "valid": 50
     },
     {
       "arm": "F",
@@ -131,34 +128,23 @@
       "extra_used": 0,
       "flagged": 0,
       "n": 50,
-      "next": [
-        5733444183426731529,
-        11564172973757642915,
-        5006432955133262059,
-        579162557739984805,
-        17103479962887578594,
-        8965593748049904776,
-        4964482603928186180,
-        5540542941382672774,
-        3226080453349587188,
-        4063001451984376309
-      ],
+      "next": [],
       "not_valid": 0,
       "reason": null,
       "release": "0.1.20",
       "row": "1987",
-      "state": "running",
-      "valid": 40
+      "state": "complete",
+      "valid": 50
     }
   ],
   "not_runnable": [],
   "seeds_override": null,
   "step": "S1",
   "totals": {
-    "complete": 6,
+    "complete": 8,
     "incomplete": 0,
     "pending": 0,
-    "running": 2
+    "running": 0
   },
   "void_due": [],
   "voided_now": []

@@ -5,8 +5,8 @@ Stage 1: each row is a real virtax bug, run 50 times on the release that has it 
 | virtax bug | clause | flagged on P | flagged on F | Holm p | verdict |
 |---|---|---|---|---|---|
 | [#2051](https://github.com/boxd-sh/virtax/issues/2051) A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost | I6a 0.1.20 vs 0.1.22 | 50/50 | 0/50 | 4e-29 | **detected** |
-| [#2980](https://github.com/boxd-sh/virtax/issues/2980) The first random number after a wake can be the same in two machines woken from one point | I5 0.1.26 vs 0.1.27 | 47/50 | 45/50 | 0.71 | fires on the fixed release too |
+| [#2980](https://github.com/boxd-sh/virtax/issues/2980) The first random number after a wake can be the same in two machines woken from one point | I5 0.1.26 vs 0.1.27 | 47/50 | 45/50 | 0.36 | fires on the fixed release too |
 | [#2447](https://github.com/boxd-sh/virtax/issues/2447) The guest's monotonic clock goes on during a pause, but not during a hibernation | I1c 0.1.24 vs 0.1.25 | 50/50 | 0/50 | 4e-29 | **detected** |
-| [#1987](https://github.com/boxd-sh/virtax/issues/1987) A capture can become ready with memory newer than its disk, and committed writes are lost | I3c | 29/48 | 0/40 | - | running |
+| [#1987](https://github.com/boxd-sh/virtax/issues/1987) A capture can become ready with memory newer than its disk, and committed writes are lost | I3c 0.1.19 vs 0.1.20 | 31/50 | 0/50 | 9.2e-13 | **detected** |
 
 Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](results/tables/calibration.md)).
