@@ -38,7 +38,7 @@ for l in json.loads((V / "narration.json").read_text(encoding="utf-8")):
         l["caption"] = fill[m.group(1)]
         l["spoken"] = spoken(l["caption"])
     # the voice says "virtax" as "vertex" unless it is respelled
-    l["spoken"] = re.sub(r"(?i)virtax", "Vir-tax", l["spoken"])
+    l["spoken"] = re.sub(r"(?i)virtax", "Vir-tax", l["spoken"]).replace("Backsight", "Back-sight")
     # calm, deliberate read for an audience of engineers (the built-in voice runs fast at its defaults)
     l.setdefault("exaggeration", 0.45)
     l.setdefault("cfg", 0.3)
