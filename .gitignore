@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 .venv/
 results/raw/**/*.jsonl
+results/raw/**/*.jsonl.gz
+dist/
 !results/raw/.keep
 .env
 site/_site/

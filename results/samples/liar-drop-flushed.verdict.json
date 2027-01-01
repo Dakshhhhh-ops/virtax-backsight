@@ -1,0 +1,19 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3a",
+      "detail": "prefix ends at 18 < flushed 20",
+      "record_ids": [
+        "r263"
+      ]
+    },
+    {
+      "clause": "I3c",
+      "detail": "disk prefix 18 older than memory m_s 20",
+      "record_ids": [
+        "r263"
+      ]
+    }
+  ]
+}

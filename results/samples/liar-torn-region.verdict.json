@@ -1,0 +1,13 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2c",
+      "detail": "torn region after wake: a page lost a write",
+      "record_ids": [
+        "r247",
+        "r260"
+      ]
+    }
+  ]
+}
