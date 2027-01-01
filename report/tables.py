@@ -127,6 +127,20 @@ def select_s1(cal):
     return sorted(eligible, key=lambda c: (-cal[c][0], CANDIDATES.index(c)))[:4]
 
 
+def tie_note(cal) -> str:
+    """Why a tied candidate was left out: the rule breaks ties at the cut by the fixed candidate order."""
+    pick = select_s1(cal)
+    if len(pick) < 4:
+        return ""
+    cut = cal[pick[-1]][0]
+    tied = [c for c in CANDIDATES if cal.get(c, (0, 0))[0] == cut]
+    out = [c for c in tied if c not in pick]
+    if not out:
+        return ""
+    return (f" (top 4 by hits; {len(tied)} tied at {cut}/{cal[pick[-1]][1]}, and the fixed candidate order in prereg/s1_selection.yaml "
+            f"left out {', '.join(out)})")
+
+
 def calibration_arms(root, gt):
     """Each candidate's CAL arm counts, and whether calibration is finished for the rule (every candidate complete or
     exhausted; an exhausted one counts with the hits it has)."""
@@ -165,7 +179,7 @@ def build(root):
         else:
             note = "release-level, own column" if c == "#2017/#2057" else ("not eligible (0 hits)" if x == 0 else "eligible")
         lines.append(f"| {c} | {r['clause']} | {r['P']} | {x}/{n} | {note} |")
-    lines += ["", f"Rule applied to these counts: {', '.join(select_s1(cal)) or 'none eligible'}" if done
+    lines += ["", f"Rule applied to these counts: {', '.join(select_s1(cal)) or 'none eligible'}{tie_note(cal)}" if done
               else "Rule not applied yet: calibration incomplete."]
     if s1 is not None and done and select_s1(cal) != s1_rows:
         lines.append(f"WARNING: prereg/s1.yaml rows {s1_rows} differ from the rule's pick.")

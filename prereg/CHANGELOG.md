@@ -4,6 +4,18 @@ Every change to `prereg/` after the first commit of a file there, with its date 
 trial had been recorded under `results/raw/` when any change below was made, except the calibration review at the
 top, which changes nothing; `git log -- prereg/` is the record.
 
+## 2027-01-02: after Stage 1, changes outside `prereg/` that touch no counted result
+
+What changed in `prereg/`: nothing; this entry records code changed after the Stage 1 trials, so none of it is read as
+tuning. The checker (`checker/`) is unchanged since before calibration. The thresholds in `prereg.yaml` are the
+preregistered values, kept by the calibration review below; no run confirmed them on a clean install.
+- `driver/driver.py`: an op placed `on: same_as:<m>` is recorded `not_sent` when m was never made. Only #3073 and
+  #3140 (calibration, never counted) place that way; no Stage 1 row does.
+- `matrix/plan.py` merge skips unfinished attempts (a history with no verdict) and refuses a plain history beside a
+  gzipped one; `scripts/publish-histories.sh` packs only the stage's own arms. Both change how results are
+  collected, not what they are: the recheck workflow (run 53200103093) verified all 500 published histories against
+  their committed verdicts.
+
 ## 2027-01-01: calibration review of I5 and `epsilon_rt` (run 53165732850): no change
 
 What changed: nothing. `epsilon_rt` stays 0.05 s, I5 and its probe drawer stay as they are, and all 90 calibration

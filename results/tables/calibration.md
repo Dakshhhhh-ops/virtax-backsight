@@ -14,4 +14,4 @@
 | #3140 | I4c | 0.1.28 | 0/10 | not eligible (0 hits) |
 | #2017/#2057 | I3a | 0.1.19 | 0/0 | not run: release-level row, no workload built (docs/limits.md); never counted |
 
-Rule applied to these counts: #2051, #2980, #2447, #1987
+Rule applied to these counts: #2051, #2980, #2447, #1987 (top 4 by hits; 6 tied at 10/10, and the fixed candidate order in prereg/s1_selection.yaml left out #2726, #2821)

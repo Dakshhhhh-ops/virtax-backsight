@@ -42,3 +42,18 @@ def test_a_valid_trial_without_its_history_is_refused(root):
     _trial(root, 1, ["ok"], True, history=False)
     with pytest.raises(SystemExit, match="no history"):
         baseline.build(root)
+
+
+def test_a_row_whose_fixed_release_fires_too_is_also_left_out_of_the_silent_count(root):
+    _trial(root, 1, ["ok"], True)
+    _trial(root, 2, ["ok"], True)
+    _trial(root, 3, ["ok"], False)
+    _trial(root, 4, ["ok"], True)
+    _trial(root, 5, ["ok"], False)
+    with open(os.path.join(root, "prereg", "s1.yaml"), "w") as f:
+        f.write("rows: ['#2980']\nn: 50\n")
+    for d in ("P/0.1.26", "F/0.1.27"):
+        src = os.path.join(root, "results", "raw", "2980", "CAL", "0.1.26")
+        shutil.copytree(src, os.path.join(root, "results", "raw", "2980", *d.split("/")))
+    last = baseline.build(root).splitlines()[-1]
+    assert "Without #2980, whose fixed release fires too: 0 of 0 flagged trials silent." in last

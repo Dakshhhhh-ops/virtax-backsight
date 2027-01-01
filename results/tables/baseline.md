@@ -23,4 +23,4 @@ Per valid trial: did any op get an answer other than ok from the virtax API (err
 | #1987 | I3c | P | 0.1.19 | 50 | 17 | 31 | 30 |
 | #1987 | I3c | F | 0.1.20 | 50 | 0 | 0 | 0 |
 
-On the releases that have the bug: 244 trials flagged, 167 of them while every API answer was ok; for 4 of the 7 bugs flagged, every flagged trial was silent.
+On the releases that have the bug: 244 trials flagged, 167 of them while every API answer was ok; for 4 of the 7 bugs flagged, every flagged trial was silent. Without #2980, whose fixed release fires too: 110 of 187 flagged trials silent.

@@ -2,6 +2,69 @@
   "budget_bytes": 20971520,
   "samples": [
     {
+      "arm": "P",
+      "bytes": 2017391,
+      "clauses": [
+        "I1b",
+        "I3a",
+        "I3b",
+        "I3c"
+      ],
+      "env": "1987-P-0.1.19-12106734324640482451.env.json",
+      "history": "1987-P-0.1.19-12106734324640482451.jsonl.gz",
+      "id": "1987-P-0.1.19-12106734324640482451",
+      "kind": "campaign",
+      "records": 34907,
+      "release": "0.1.19",
+      "row": "1987",
+      "seed": 12106734324640482451,
+      "shrunk": false,
+      "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
+      "title": "row #1987, arm P, virtax 0.1.19, seed 12106734324640482451",
+      "verdict": "1987-P-0.1.19-12106734324640482451.verdict.json",
+      "violations": 503
+    },
+    {
+      "arm": "P",
+      "bytes": 22854,
+      "clauses": [
+        "I6a"
+      ],
+      "env": "2051-P-0.1.20-8951486411584636539.env.json",
+      "history": "2051-P-0.1.20-8951486411584636539.jsonl.gz",
+      "id": "2051-P-0.1.20-8951486411584636539",
+      "kind": "campaign",
+      "records": 401,
+      "release": "0.1.20",
+      "row": "2051",
+      "seed": 8951486411584636539,
+      "shrunk": false,
+      "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
+      "title": "row #2051, arm P, virtax 0.1.20, seed 8951486411584636539",
+      "verdict": "2051-P-0.1.20-8951486411584636539.verdict.json",
+      "violations": 1
+    },
+    {
+      "arm": "P",
+      "bytes": 231170,
+      "clauses": [
+        "I1c"
+      ],
+      "env": "2447-P-0.1.24-17088781229182145466.env.json",
+      "history": "2447-P-0.1.24-17088781229182145466.jsonl.gz",
+      "id": "2447-P-0.1.24-17088781229182145466",
+      "kind": "campaign",
+      "records": 4052,
+      "release": "0.1.24",
+      "row": "2447",
+      "seed": 17088781229182145466,
+      "shrunk": false,
+      "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
+      "title": "row #2447, arm P, virtax 0.1.24, seed 17088781229182145466",
+      "verdict": "2447-P-0.1.24-17088781229182145466.verdict.json",
+      "violations": 2
+    },
+    {
       "arm": "CAL",
       "bytes": 5192180,
       "clauses": [

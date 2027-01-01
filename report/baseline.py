@@ -69,11 +69,16 @@ def build(root: str = ROOT) -> str:
              "| row | bug's clause | arm | release | valid trials | API reported an error | Backsight flagged the bug | "
              "silent (API all ok) |", "|---|---|---|---|---|---|---|---|"]
     missing, flagged, silent, bugs, silent_bugs = [], 0, 0, set(), set()
+    per_row, fires_on_fix = {}, set()  # a row whose fixed release fires too is not evidence the API misses *that bug*
     for row, arm, rel, _ in arms:
         c = count(root, row, arm, rel, T.clauses_of(gt[row]))
         missing += c["missing"]
+        if arm == "F" and c["ours"]:
+            fires_on_fix.add(row)
         if arm != "F":  # the arms that have the bug
             flagged, silent = flagged + c["ours"], silent + c["silent"]
+            f0, s0 = per_row.get(row, (0, 0))
+            per_row[row] = (f0 + c["ours"], s0 + c["silent"])
             bugs |= {row} if c["ours"] else set()
             silent_bugs |= {row} if c["ours"] and c["silent"] == c["ours"] else set()
         if c["n"]:
@@ -84,6 +89,11 @@ def build(root: str = ROOT) -> str:
                          "download the campaign release assets first")
     lines += ["", f"On the releases that have the bug: {flagged} trials flagged, {silent} of them while every API answer "
               f"was ok; for {len(silent_bugs)} of the {len(bugs)} bugs flagged, every flagged trial was silent."]
+    if fires_on_fix:
+        kf = sum(per_row[r][0] for r in per_row if r not in fires_on_fix)
+        ks = sum(per_row[r][1] for r in per_row if r not in fires_on_fix)
+        lines[-1] += (f" Without {', '.join(sorted(fires_on_fix))}, whose fixed release fires too: {ks} of {kf} flagged "
+                      "trials silent.")
     return "\n".join(lines) + "\n"
 
 

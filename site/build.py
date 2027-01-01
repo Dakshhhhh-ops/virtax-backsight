@@ -319,11 +319,12 @@ def results_data() -> dict:
             "power": {b: (min_q(int(n1), b, 0.8), min_q(int(n1), b, 0.95)) for b in sorted(set(holm_bars(4, int(n1))), reverse=True)}}
 
 
-def trials_recorded(res) -> int:
-    n = sum(c["arm"]["used"] for c in res["cal"])
-    n += sum(r["armP"]["used"] + r["armF"]["used"] for r in res["s1_rows"])
-    n += res["release_level"]["armP"]["used"] + res["release_level"]["armF"]["used"]
-    return n
+def trials_recorded(res) -> str:
+    """'500 VALID TRIALS' as the README counts them, plus how many ran when a voided block ran more (#3140)."""
+    arms = [c["arm"] for c in res["cal"]] + [a for r in res["s1_rows"] for a in (r["armP"], r["armF"])]
+    arms += [res["release_level"]["armP"], res["release_level"]["armF"]]
+    valid, used = sum(a["n"] for a in arms), sum(a["used"] for a in arms)
+    return f"{valid} VALID TRIALS" + (f" · {used} RUN" if used != valid else "")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -726,7 +727,7 @@ def status_block(res, build, ms) -> str:
                  'folder, when the campaign records it.</p>')
     else:
         k = [l for l in res["s1_lines"] if l.startswith("Headline:")]
-        found = (f'<p class="verdict-line"><span class="chip chip-live">{trials} TRIALS RECORDED</span></p>'
+        found = (f'<p class="verdict-line"><span class="chip chip-live">{trials}</span></p>'
                  f'<p>{md_inline(k[0]) if k else "Stage 1 not finished; see Results."}</p>')
     mt = ""
     if ms:
@@ -774,7 +775,7 @@ def cal_review() -> dict:
             "I1b": pick("one constant offset", "started from a point")}
 
 
-def found_html(res) -> str:
+def found_html(res, samples_meta=()) -> str:
     """The home page's first screen: the README's Stage 1 table (report/tables.py headline()), each arm's progress."""
     md = res["tables"]["headline.md"]
     rows = {re.match(r"\[([^\]]+)\]", r["virtax bug"]).group(1): r for r in md_table(md)}
@@ -785,6 +786,13 @@ def found_html(res) -> str:
         left = (f'<span class="prog">{a["n"]} of {a["need"]} trials in</span>' if not a["complete"] else "")
         lab = f'{name} arm, virtax {rel}: {a["n"]} of {a["need"]} valid trials, {a["x"]} flagged'
         return f'<td class="num"><b>{esc(flag)}</b>{left}{waffle(a["cells"], n1, lab)}</td>'
+    def trial_link(r):  # a committed P-arm history where the row's own clause fired, opened at that violation
+        smp = next((x for x in samples_meta if x["id"].startswith(f'real-{r["row"].lstrip("#")}-P-')
+                    and any(v["clause"] == r["clause"] for v in x["violations"])), None)
+        if not smp:
+            return ""
+        k = next(i for i, v in enumerate(smp["violations"]) if v["clause"] == r["clause"])
+        return (f'<a class="sub" href="viewer.html#s={urllib.parse.quote(smp["id"])}&amp;x={k}">open a flagged trial</a>')
     body = []
     for r in res["s1_rows"]:
         m = rows[r["row"]]
@@ -793,7 +801,7 @@ def found_html(res) -> str:
         body.append(f'<tr><th scope="row"><a href="{esc(r["url"])}">{esc(r["row"])}</a><span class="sub">{esc(r["title"])}</span></th>'
                     f'<td><code>{esc(r["clause"])}</code><span class="sub">{esc(r["P"])} vs {esc(r["F"])}</span></td>'
                     + arm_cell(m["flagged on P"], r["armP"], "P", r["P"]) + arm_cell(m["flagged on F"], r["armF"], "F", r["F"])
-                    + f'<td class="num">{esc(m["Holm p"])}</td><td><span class="chip {chip}">{md_inline(v)}</span></td></tr>')
+                    + f'<td class="num">{esc(m["Holm p"])}</td><td><span class="chip {chip}">{md_inline(v)}</span>{trial_link(r)}</td></tr>')
     table = ('<div class="tscroll"><table class="rt rt-found"><thead><tr><th scope="col">virtax bug</th><th scope="col">Clause, P vs F</th>'
              '<th scope="col">Flagged on P</th><th scope="col">Flagged on F</th><th scope="col">Holm p</th><th scope="col">Verdict</th>'
              f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>') if body else ""
@@ -888,7 +896,7 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
 <section class="found" aria-labelledby="h1">
   <p class="lab eyebrow">A history checker for virtax</p>
   <h1 id="h1">What Backsight found</h1>
-  {found_html(res)}
+  {found_html(res, samples_meta)}
 </section>
 {fixes_html(res, samples_meta)}
 <section class="hero sec" aria-labelledby="h-what">
@@ -946,7 +954,7 @@ def results_page(res, build, prov) -> str:
                 'what is pending instead of showing a number. The gate and the checker self-test are real and shown in full.</p>')
     else:
         hl = [l for l in res["s1_lines"] if l.startswith("Headline:")]
-        head = f'<p class="verdict-line"><span class="chip chip-live">{trials} TRIALS RECORDED</span></p><p class="lede">{md_inline(hl[0]) if hl else "Stage 1 has not finished; partial counts below."}</p>'
+        head = f'<p class="verdict-line"><span class="chip chip-live">{trials}</span></p><p class="lede">{md_inline(hl[0]) if hl else "Stage 1 has not finished; partial counts below."}</p>'
 
     # ---- S1
     n1 = res["n1"]

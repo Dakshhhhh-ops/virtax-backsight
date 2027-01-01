@@ -1,6 +1,6 @@
 # virtax-backsight
 
-Site: **[dakshhhhh-ops.github.io/virtax-backsight](https://dakshhhhh-ops.github.io/virtax-backsight/)**: results generated from `results/`, a history viewer, and the checker and its tests running in your browser.
+Site: **[dakshhhhh-ops.github.io/virtax-backsight](https://dakshhhhh-ops.github.io/virtax-backsight/)**: results generated from `results/`, a history viewer, and the checker and its tests running in your browser. Start with the [results](https://dakshhhhh-ops.github.io/virtax-backsight/results.html), then open a flagged trial below.
 
 Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 20 classes of injected history corruption under the right clause and stay silent on 12 classes of legal but unusual behaviour, and the in-guest probe has 16 liar modes, each a false observation that, fed through the recorder, the checker must flag under its own clause (15 run on every push; `fake-exit` needs a real cluster, see [docs/limits.md](docs/limits.md)). The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
 
@@ -19,7 +19,9 @@ Stage 1: each row is a real virtax bug, run 50 times on the release that has it 
 Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](results/tables/calibration.md)).
 <!-- headline:end -->
 
-Against the API's own word ([results/tables/baseline.md](results/tables/baseline.md)): on the releases that have the bug, 167 of the 244 flagged trials had every virtax answer ok. #2447 was flagged in 50 of 50 Stage 1 trials and the API reported an error in none; #1987 in 31, 30 of them silent. A harness that trusts the API's answers sees neither bug; only the guest's view does.
+Open one flagged Stage 1 trial of each detected bug in the viewer, at the violation: [#2051 I6a](https://dakshhhhh-ops.github.io/virtax-backsight/viewer.html#s=real-2051-P-0.1.20-8951486411584636539&x=0), [#2447 I1c](https://dakshhhhh-ops.github.io/virtax-backsight/viewer.html#s=real-2447-P-0.1.24-17088781229182145466&x=0), [#1987 I3c](https://dakshhhhh-ops.github.io/virtax-backsight/viewer.html#s=real-1987-P-0.1.19-12106734324640482451&x=502). #2980 was picked by the preregistered rule although calibration had already shown its fix incomplete (the I5 review in [prereg/CHANGELOG.md](prereg/CHANGELOG.md)); it is reported as it came out.
+
+Against the API's own word ([results/tables/baseline.md](results/tables/baseline.md)): on the releases that have the bug, 167 of the 244 flagged trials had every virtax answer ok (110 of 187 without #2980, whose fixed release fires too). #2447 was flagged in 50 of 50 Stage 1 trials and the API reported an error in none; #1987 in 31, 30 of them silent. A harness that trusts the API's answers sees neither bug; only the guest's view does.
 
 Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and a restored guest's wall clock left up to 0.3 s behind for good (I1b). Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
@@ -134,7 +136,7 @@ Headline: 3 of 4 selected rows detected; 45 violations in 200 F-arm trials of co
 | #3140 | I4c | 0.1.28 | 0/10 | not eligible (0 hits) |
 | #2017/#2057 | I3a | 0.1.19 | 0/0 | not run: release-level row, no workload built (docs/limits.md); never counted |
 
-Rule applied to these counts: #2051, #2980, #2447, #1987
+Rule applied to these counts: #2051, #2980, #2447, #1987 (top 4 by hits; 6 tied at 10/10, and the fixed candidate order in prereg/s1_selection.yaml left out #2726, #2821)
 
 Checker self-test, not a campaign result: 1200/1200 killing-mutant histories flagged under the mutant's own clause (20 classes), 0/687 equivalent-mutant histories flagged (12 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
 
