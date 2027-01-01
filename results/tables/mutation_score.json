@@ -1,0 +1,145 @@
+{
+  "base_histories": 60,
+  "equivalent": {
+    "applied": 258,
+    "flagged": 0,
+    "per_mutant": {
+      "add_k_inflight_heartbeats": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "delay_within_epsilon": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "drop_unflushed": {
+        "applied": 18,
+        "clauses": {},
+        "flagged": 0
+      },
+      "duplicate_events": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "reorder_same_at": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      }
+    }
+  },
+  "killing": {
+    "applied": 900,
+    "caught_right_clause": 900,
+    "per_mutant": {
+      "M1": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I1a",
+        "other_clauses_seen": {
+          "I1c": 2
+        }
+      },
+      "M10": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I5",
+        "other_clauses_seen": {}
+      },
+      "M11": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6a",
+        "other_clauses_seen": {
+          "I6b": 6
+        }
+      },
+      "M12": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6a'",
+        "other_clauses_seen": {}
+      },
+      "M13": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6b",
+        "other_clauses_seen": {}
+      },
+      "M14": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6b",
+        "other_clauses_seen": {}
+      },
+      "M15": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6c",
+        "other_clauses_seen": {}
+      },
+      "M2": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I2a",
+        "other_clauses_seen": {}
+      },
+      "M3": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I2b",
+        "other_clauses_seen": {}
+      },
+      "M4": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I2c",
+        "other_clauses_seen": {}
+      },
+      "M5": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I3a",
+        "other_clauses_seen": {
+          "I3c": 60
+        }
+      },
+      "M6": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I3c",
+        "other_clauses_seen": {
+          "I3a": 60
+        }
+      },
+      "M7": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I3b",
+        "other_clauses_seen": {}
+      },
+      "M8": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I4a",
+        "other_clauses_seen": {
+          "I4b": 60
+        }
+      },
+      "M9": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I4c",
+        "other_clauses_seen": {
+          "I6b": 60
+        }
+      }
+    },
+    "score": 1.0
+  },
+  "mutated_histories": 1158,
+  "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)"
+}

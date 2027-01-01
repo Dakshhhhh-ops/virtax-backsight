@@ -1,0 +1,114 @@
+"""I6 settles and agrees.
+
+Windows: W(o) = [t_req(o), min(t_req(o) + B, t_req(next op on the same machine))].
+
+I6a   Liveness. forall ops o: an ok op with a terminal state in
+      checker._history.TERMINAL has a (deduplicated) event of o's machine in
+      that state or error/failed, or for move/back a Moving DONE/FAILED, with
+      R in W(o); every other op (sync ops, and errors) has
+      t_ack(o) <= t_req(o) + B.
+I6a'  No exit without cause. forall events e of machine m with state in
+      {paused, hibernated, stopped, removed, exited, error, failed}: there is an
+      op on m with t_req in [R(e) - B, R(e)], or a fault f with t_send in
+      [R(e) - B, R(e)] whose pid_map names m (its vmm, worker or host).
+I6b   Record agrees with guest, over settled instants t:
+      - a `size` record's disk_bytes equals the API size (args.disk_bytes of
+        the latest ok create / fork / start_from_point / grow op on m);
+      - no heartbeat of m arrives later than t_settle(e) + 2*pi, where e is
+        m's latest event and its state is a leave-running state;
+      - an `echo` record for address X is answered by the machine that holds X
+        (the latest ok create / fork / start_from_point with args.addr = X,
+        not removed since).
+      Not checked: "API says running but the probe is silent".
+I6c   Hygiene. If every created machine has an ok remove, with t_rm = the
+      last remove ack: some harness record carrying pool_used with R in
+      [t_rm, t_rm + B] has |pool_used - env.pool_baseline| <= delta_pool.
+      (No pool_used record at all: nothing to judge.)
+"""
+from collections import defaultdict
+from ._history import LEAVE_STATES, TERMINAL, V, ok
+
+_HOLD_OPS = ("create", "fork", "start_from_point")
+
+
+def i6a(ix):
+    out = []
+    for o in ix.ops:
+        if ok(o) and o["op"] in TERMINAL:
+            if ix.terminal_record(o) is None:
+                out.append(V("I6a", [o], f"{o['op']} on {o.get('machine')} reached no terminal event within B"))
+        elif o.get("t_ack") is None or o["t_ack"] > o["t_req"] + ix.B:
+            out.append(V("I6a", [o], f"{o['op']} not acked within B"))
+    return out
+
+
+def i6a_prime(ix):
+    out = []
+    for e in ix.events:
+        if e.get("state") not in LEAVE_STATES:
+            continue
+        m, lo, hi = e.get("machine"), e["rt"] - ix.B, e["rt"]
+        if any(lo <= o["t_req"] <= hi for o in ix.ops_on[m]):
+            continue
+        if any(lo <= f["t_send"] <= hi and any(m in ms for ms in (f.get("pid_map") or {}).values())
+               for f in ix.faults):
+            continue
+        out.append(V("I6a'", [e], f"{m} went {e.get('state')} with no op or fault on it"))
+    return out
+
+
+def i6b(ix):
+    out = []
+    for r in ix.probe["size"]:
+        if not ix.settled(r["rt"]):
+            continue
+        api = [o for o in ix.ops_on[r.get("machine")]
+               if ok(o) and o["t_req"] <= r["rt"] and "disk_bytes" in (o.get("args") or {})]
+        if api and api[-1]["args"]["disk_bytes"] != r["disk_bytes"]:
+            out.append(V("I6b", [r, api[-1]], f"guest disk {r['disk_bytes']} != API {api[-1]['args']['disk_bytes']}"))
+
+    for h in ix.probe["heartbeat"]:
+        if not ix.settled(h["rt"]):
+            continue
+        ev = [e for e in ix.events_on[h.get("machine")] if e["rt"] <= h["rt"]]
+        if ev and ev[-1].get("state") in LEAVE_STATES and h["rt"] > ix.leave_settle_t(ev[-1]) + 2 * ix.pi:
+            out.append(V("I6b", [ev[-1], h], f"API says {ev[-1].get('state')} but the guest heartbeats"))
+
+    holds, removed = defaultdict(list), {}
+    for o in ix.ops:
+        if ok(o) and o["op"] in _HOLD_OPS and (o.get("args") or {}).get("addr") is not None:
+            holds[o["args"]["addr"]].append(o)
+        if ok(o) and o["op"] == "remove":
+            removed.setdefault(o.get("machine"), o.get("t_ack") or o["t_req"])
+    for r in ix.probe["echo"]:
+        if not ix.settled(r["rt"]):
+            continue
+        h = [o for o in holds.get(r.get("addr"), []) if o["t_req"] <= r["rt"]]
+        holder = h[-1].get("machine") if h else None
+        if holder is not None and removed.get(holder, float("inf")) < r["rt"]:
+            holder = None
+        if holder != r.get("machine"):
+            out.append(V("I6b", [r], f"echo to {r.get('addr')} answered by {r.get('machine')}, API holder {holder}"))
+    return out
+
+
+def i6c(ix):
+    base = ix.env.get("pool_baseline")
+    made = {o.get("machine") for o in ix.ops if ok(o) and o["op"] in _HOLD_OPS}
+    rm = {}
+    for o in ix.ops:
+        if ok(o) and o["op"] == "remove":
+            rm[o.get("machine")] = o.get("t_ack") or o["t_req"]
+    if base is None or not made or not made <= rm.keys():
+        return []
+    t_rm = max(rm[m] for m in made)
+    recs = [h for h in ix.harness if "pool_used" in h and h["rt"] >= t_rm]
+    if not recs:
+        return []
+    d = float(ix.p["delta_pool"])
+    if any(h["rt"] <= t_rm + ix.B and abs(h["pool_used"] - base) <= d for h in recs):
+        return []
+    return [V("I6c", recs, f"pool usage {recs[-1]['pool_used']} not within {d} of baseline {base} by B")]
+
+
+CLAUSES = [i6a, i6a_prime, i6b, i6c]

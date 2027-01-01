@@ -12,7 +12,8 @@ SRCS = ("driver", "event", "moving", "nemesis", "probe", "harness")
 
 
 def trial_dir(root: str, row: str, arm: str, release: str) -> str:
-    return os.path.join(root, row.lstrip("#"), arm, release.lstrip("v"))
+    # a joint row such as '#2017/#2057' must stay one folder: 2017+2057
+    return os.path.join(root, row.replace("#", "").replace("/", "+"), arm, release.lstrip("v"))
 
 
 def history_path(root: str, row: str, arm: str, release: str, seed: int) -> str:

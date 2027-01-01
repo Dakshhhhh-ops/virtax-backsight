@@ -1,0 +1,38 @@
+"""Backsight checker: offline invariant checks over one recorded history.
+
+    check(history, env, params) -> list[Violation]
+    Violation = {"clause": "I1a", "record_ids": [...], "detail": str}
+
+Pure: no I/O, no clock, no randomness. One function per clause, in
+i1_clocks .. i6_settle; each module docstring gives the formal statement.
+Clause ids: I1a-d, I2a-d, I3a-c, I4a-c, I5, I6a, I6a', I6b, I6c.
+Params (seconds unless noted) come from prereg/prereg.yaml.
+
+Reading of the schema (docs/history-schema.md), where it leaves a choice open:
+- Records are ordered by recorder receive time `rt`; events are deduplicated on
+  (at, event_id), keeping the first one received.
+- A copy is (machine, lineage). A driver op's `machine` is the machine it acts
+  on; for fork and start_from_point it is the new machine, and `args.lineage`
+  is the new lineage (`args.parent` the parent machine for fork).
+- The driver serialises ops per machine, so an op's terminal event must come
+  before the next op on that machine (and within B).
+- Event `state` uses: running, paused, hibernated, stopped, removed, exited,
+  error, failed.
+- Not in the schema, read when present: probe `disk_read.m_s` (I3c), probe
+  kind `echo` with `addr` (I6b), driver `args.disk_bytes` / `args.addr` (I6b),
+  harness records carrying `pool_used` and env `pool_baseline` (I6c),
+  probe `rtt` (I1b, 0 when absent).
+"""
+from ._history import Index
+from . import i1_clocks, i2_memory, i3_disk, i4_one_running, i5_entropy, i6_settle
+
+CLAUSES = (i1_clocks.CLAUSES + i2_memory.CLAUSES + i3_disk.CLAUSES
+           + i4_one_running.CLAUSES + i5_entropy.CLAUSES + i6_settle.CLAUSES)
+
+
+def check(history, env, params):
+    ix = Index(history, env, params)
+    out = []
+    for clause in CLAUSES:
+        out.extend(clause(ix))
+    return out
