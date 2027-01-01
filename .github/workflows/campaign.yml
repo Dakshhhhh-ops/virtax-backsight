@@ -1,4 +1,6 @@
-# The preregistered experiment as one run: calibration (stage cal) or Stage 1 (stage s1), one job per block.
+# The preregistered experiment as one run: calibration (stage cal) or Stage 1 (stage s1), one job per block; stage
+# quick runs row #2058 with 2 seeds on its P and on its F release (~15 min) to show the whole pipeline on a fork.
+# Needs no secrets and no repository settings: images go to ttl.sh (see trial.yml), results to artifacts.
 # plan:    matrix/plan.py reads prereg/ and matrix/run.yaml and lists the blocks results/raw does not hold yet, in
 #          the runner's order (per row, arms alternate P, F, P, F ...), so jobs started in order interleave the arms.
 # block:   trial.yml (workflow_call), the same steps a single trial run uses, on a fresh runner per block.
@@ -14,10 +16,10 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: cal (calibration) or s1 (Stage 1; needs prereg/s1.yaml)
+        description: quick (2 trials per arm, ~15 min), cal (calibration) or s1 (Stage 1; needs prereg/s1.yaml)
         type: choice
-        options: [cal, s1]
-        default: cal
+        options: [quick, cal, s1]
+        default: quick
       max-parallel:
         description: blocks running at once (1-20)
         type: number
@@ -43,6 +45,7 @@ env:
 
 jobs:
   plan:
+    name: Plan the blocks
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
@@ -66,7 +69,7 @@ jobs:
   block:
     needs: plan
     if: needs.plan.outputs.count != '0'
-    name: block ${{ matrix.block }} ${{ matrix.row }} ${{ matrix.arm }} ${{ matrix.release }}
+    name: Block ${{ matrix.block }} - row ${{ matrix.row }} arm ${{ matrix.arm }} virtax ${{ matrix.release }}
     strategy:
       fail-fast: false
       max-parallel: ${{ inputs.max-parallel }}
@@ -80,6 +83,7 @@ jobs:
       first: ${{ matrix.first }}
 
   collect:
+    name: Collect results
     needs: [plan, block]
     # also after failed blocks: their histories and harness errors are what voiding reads
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
@@ -104,5 +108,6 @@ jobs:
           path: |
             results/raw/
             results/tables/
+            results/quick/
             README.md
           if-no-files-found: error

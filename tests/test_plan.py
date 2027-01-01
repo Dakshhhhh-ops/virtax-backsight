@@ -185,3 +185,17 @@ def test_campaign_blocks_call_trial_with_inputs_it_declares():
     trials = next(s for s in trial["jobs"]["trial"]["steps"] if s.get("name") == "Trials")
     assert "FIRST" in trials["env"] and "scripts/run-row.sh" in trials["run"]
     assert "push" not in campaign[True] and campaign["permissions"] == {"contents": "read"}
+
+
+def test_quick_stage_is_one_row_two_seeds_per_arm_outside_results_raw(tmp_path):
+    cfg, p = blocks_of("QUICK")
+    assert [(b["row"], b["arm"], len(b["seeds"])) for b in p["blocks"]] == [("2058", "P", 2), ("2058", "F", 2)]
+    assert plan.QUICK_RAW != runner.RAW and os.path.commonpath([plan.QUICK_RAW, runner.RAW]) != runner.RAW
+    d = os.path.join(str(tmp_path), "2058", "P", p["blocks"][0]["release"])
+    write_block(str(tmp_path), p["blocks"][0])
+    json.dump({"harness_error": None, "violations": [{"clause": "I6a"}]},
+              open(os.path.join(d, f"{p['blocks'][0]['seeds'][1]}.verdict.json"), "w"))
+    st = plan.status(cfg, p, str(tmp_path))
+    assert (st["blocks"][0]["flagged"], st["blocks"][0]["clauses"]) == (1, ["I6a"])
+    md = plan.markdown(st)
+    assert md.startswith("## Quick check") and "1 of 2 valid trials flagged (I6a)" in md

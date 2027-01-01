@@ -1,9 +1,11 @@
 """Campaign plan: one GitHub Actions job per block of a measurement-queue step, and the merge of their results.
 
-    python -m matrix.plan plan cal|s1 [--seeds K] [--github-output FILE]   blocks still to run, as a job matrix
-    python -m matrix.plan status cal|s1 [--seeds K]                        every block's state and void count
-    python -m matrix.plan collect cal|s1 [--seeds K] DIR...               merge block artifacts into results/raw,
-                                                                           void, write results/raw/<STEP>-campaign.json
+    python -m matrix.plan plan STAGE [--seeds K] [--github-output FILE]   blocks still to run, as a job matrix
+    python -m matrix.plan status STAGE [--seeds K]                        every block's state and void count
+    python -m matrix.plan collect STAGE [--seeds K] DIR...               merge block artifacts into results/raw,
+                                                                          void, write results/raw/<STEP>-campaign.json
+STAGE is cal (calibration), s1 (Stage 1) or quick: row #2058, 2 seeds on each of its P and F releases, a look at the
+whole pipeline that never touches the experiment (its results go to results/quick/raw, which no table reads).
 
 The blocks are matrix/runner.py:plan's, in its order: per row, arms alternate block by block (P, F, P, F ...), so jobs
 started in matrix order interleave the arms in time and a drifting runner pool hits both. Each block is one job on a
@@ -30,12 +32,17 @@ import sys
 from matrix import runner
 from store import history
 
-STEPS = {"cal": "CAL", "s1": "S1"}
+STEPS = {"cal": "CAL", "s1": "S1", "quick": "QUICK"}
+TITLES = {"CAL": "Calibration", "S1": "Stage 1", "QUICK": "Quick check"}
+QUICK = {"rows": ["2058"], "arms": ["P", "F"], "n": 2, "block": 2}  # one P and one F job, ~10 min each
+QUICK_RAW = os.path.join(runner.ROOT, "results", "quick", "raw")
 TRIAL_FILES = (".jsonl", ".env.json", ".verdict.json")
 
 
 def load(step: str, seeds: int | None, prereg: str, run: str) -> dict:
     cfg = runner.load_config(prereg, run)
+    if step == "QUICK":
+        cfg["queue"]["QUICK"] = dict(QUICK)
     spec = cfg["queue"][step]
     if seeds is not None:
         if not 1 <= seeds <= int(spec["block"]):
@@ -67,13 +74,16 @@ def assess(cfg: dict, blk: dict, raw: str) -> dict:
     """What results/raw holds for one block: trials present, harness errors, voids so far, and its state."""
     here = _files(history.trial_dir(raw, blk["row"], blk["arm"], blk["release"]))
     present = [s for s in blk["seeds"] if any(f"{s}{x}" in here for x in TRIAL_FILES)]
-    errors = 0
+    errors, flagged, clauses = 0, 0, set()
     for s in blk["seeds"]:
         try:
             with open(os.path.join(history.trial_dir(raw, blk["row"], blk["arm"], blk["release"]), f"{s}.verdict.json"),
                       encoding="utf-8") as f:
                 v = json.load(f)
             errors += bool(v.get("harness_error") or v.get("void"))
+            found = {str(x.get("clause")) for x in v.get("violations") or []}
+            flagged += bool(found) and not v.get("harness_error")
+            clauses |= found
         except FileNotFoundError:
             errors += 1  # no verdict: the trial never finished (job killed, runner lost), a harness error
     void_root = os.path.join(raw, "void")
@@ -84,11 +94,11 @@ def assess(cfg: dict, blk: dict, raw: str) -> dict:
     if present:
         state = "void_due" if errors / len(blk["seeds"]) > float(cfg.get("void_fraction", 0.10)) else "done"
     else:
-        errors = 0
+        errors, flagged, clauses = 0, 0, set()
         state = "not_run" if voids > runner.MAX_RERUNS else "pending"
     return {"block": blk["block"], "row": blk["row"], "arm": blk["arm"], "release": blk["release"],
             "first": blk["first"], "seeds": len(blk["seeds"]), "present": len(present), "harness_errors": errors,
-            "voids": voids, "state": state}
+            "flagged": flagged, "clauses": sorted(clauses), "voids": voids, "state": state}
 
 
 def strays(p: dict, raw: str) -> list[str]:
@@ -123,16 +133,28 @@ def check_clean(st: dict) -> None:
 
 
 def markdown(st: dict) -> str:
-    t = st["totals"]
-    out = [f"### Campaign {st['step']}: {t['done']} done, {t['pending']} pending, {t['not_run']} not run, "
-           f"{t['voided_blocks']} voided block runs", "",
-           "| block | row | arm | release | seeds | present | harness errors | voids | state |",
-           "|---:|---|---|---|---|---:|---:|---:|---|"]
-    for r in st["blocks"]:
-        out.append(f"| {r['block']} | #{r['row']} | {r['arm']} | {r['release']} | {r['first']}..{r['first'] + r['seeds'] - 1}"
-                   f" | {r['present']} | {r['harness_errors']} | {r['voids']} | {r['state']} |")
+    """The step summary: plain sentences first, then one line per block."""
+    t, rows = st["totals"], st["blocks"]
+    words = {"done": "finished", "pending": "still to run", "not_run": "not run (voided too often)",
+             "void_due": "over the harness-error limit, not yet voided"}
+    out = [f"## {TITLES.get(st['step'], st['step'])}", "",
+           f"{t['done']} of {len(rows)} blocks finished, {t['pending']} still to run, {t['not_run']} not run; "
+           f"{t['voided_blocks']} block runs were voided (more than the allowed share of harness errors) and "
+           "are run again on a fresh runner.", ""]
+    for r in rows:
+        if r["present"]:
+            valid = r["seeds"] - r["harness_errors"]  # a missing verdict counts as a harness error
+            out.append(f"- Row #{r['row']}, arm {r['arm']} (virtax {r['release']}), seeds {r['first']}-"
+                       f"{r['first'] + r['seeds'] - 1}: {r['flagged']} of {valid} valid trials flagged"
+                       + (f" ({', '.join(r['clauses'])})" if r["clauses"] else "")
+                       + f", {r['harness_errors']} harness errors; {words[r['state']]}.")
     for r in st["not_runnable"]:
-        out.append(f"\nRow #{r['row']} not run: releases {', '.join(r['not_usable'])} did not pass the gate.")
+        out.append(f"- Row #{r['row']} not run: release {', '.join(r['not_usable'])} did not pass the install gate.")
+    out += ["", "| block | row | arm | release | seeds | present | harness errors | flagged | voids | state |",
+            "|---:|---|---|---|---|---:|---:|---:|---:|---|"]
+    for r in rows:
+        out.append(f"| {r['block']} | #{r['row']} | {r['arm']} | {r['release']} | {r['first']}..{r['first'] + r['seeds'] - 1}"
+                   f" | {r['present']} | {r['harness_errors']} | {r['flagged']} | {r['voids']} | {r['state']} |")
     return "\n".join(out) + "\n"
 
 
@@ -200,12 +222,13 @@ def main(argv=None) -> int:
     ap.add_argument("--prereg", default=os.path.join(runner.ROOT, "prereg", "prereg.yaml"))
     ap.add_argument("--run", default=os.path.join(runner.ROOT, "matrix", "run.yaml"))
     ap.add_argument("--gate", default=os.path.join(runner.ROOT, "results", "gate", "gate.json"))
-    ap.add_argument("--raw", default=runner.RAW)
+    ap.add_argument("--raw", help="results tree (default results/raw, results/quick/raw for quick)")
     ap.add_argument("--github-output", help="plan: append matrix= and count= to this file")
     a = ap.parse_args(argv)
     if a.dirs and a.cmd != "collect":
         ap.error("directories are only for collect")
     step = STEPS[a.stage]
+    a.raw = a.raw or (QUICK_RAW if step == "QUICK" else runner.RAW)
     cfg = load(step, a.seeds, a.prereg, a.run)
     gate = runner.load_json(a.gate)
     if gate is None:
@@ -237,4 +260,9 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as e:
+        if isinstance(e.code, str) and os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title=matrix/plan.py::{e.code.splitlines()[0]}")  # shown on the run page, not only the log
+        raise
