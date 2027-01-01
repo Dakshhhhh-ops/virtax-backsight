@@ -23,11 +23,10 @@ jobs:
           persist-credentials: false
       - name: Install test deps
         run: |
-          python3 -m pip install --user pytest
-          if [ -f requirements.txt ]; then python3 -m pip install --user -r requirements.txt; fi
+          python3 -m pip install --user -r requirements.txt
       - run: python3 matrix/gate.py --self-test
-      # pytest exits 5 when it collects nothing; that is not a failure while tests/ is still empty.
-      - run: python3 -m pytest -q || [ $? -eq 5 ]
+      - run: python3 -m pytest -q
+      - run: bash report/report.sh
       - run: bash -n matrix/install.sh
 
   rust:
