@@ -146,6 +146,16 @@ class Trial:
         self.rec.emit({"src": "event", "at": self.n, "event_id": f"machine_phase:{machine}:{self.n}",
                        "kind": "machine_phase", "machine": machine, "state": state, "raw": {}}, rt=rt)
 
+    def wait_flushed(self, s, timeout=20.0):
+        """Block until the probe has reported flushed(s): on a slow runner the log can still be below what a disk lie
+        needs (drop-flushed zeroes the last DROP_FLUSHED records, so s must be past it) when a fixed sleep ends."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if any(r.get("kind") == "disk_flushed" and r.get("s", 0) >= s for r in list(self.rec.records)):
+                return
+            time.sleep(0.05)
+        raise AssertionError(f"the probe did not report flushed({s}) within {timeout:g} s")
+
     def settled(self):
         self.rec.emit({"src": "harness", "kind": "settled", "row": "liars", "arm": "self-test", "release": "none",
                        "seed": 0, "schedule_hash": "liars"})
@@ -201,6 +211,7 @@ def wake_trial(tmp, lies=""):
         tr.settled()
         state = tr.probe("a", lambda t: "mA", lies, echo=f"127.0.0.1:{peer.port}")
         time.sleep(1.0)
+        tr.wait_flushed(3)  # past DROP_FLUSHED (probe/src/lie.rs), so drop-flushed always has records to drop
         t1 = tr.now()
         tr.event("mA", "hibernated", t1 + 0.001)
         tr.op("hibernate", "mA", t1, t1 + 0.002, point="H1")
