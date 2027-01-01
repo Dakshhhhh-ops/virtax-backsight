@@ -156,6 +156,17 @@ class Trial:
             time.sleep(0.05)
         raise AssertionError(f"the probe did not report flushed({s}) within {timeout:g} s")
 
+    def wait_read(self, timeout=10.0):
+        """Block until the next canary_read arrives. Reads come every --read-ms (200 ms), so right after one the
+        probe has none in flight: ops recorded now precede, in receive time, every read the probe makes after them."""
+        kind = lambda: sum(r.get("kind") == "canary_read" for r in list(self.rec.records))
+        n, end = kind(), time.monotonic() + timeout
+        while time.monotonic() < end:
+            if kind() > n:
+                return
+            time.sleep(0.002)
+        raise AssertionError(f"no canary_read within {timeout:g} s")
+
     def settled(self):
         self.rec.emit({"src": "harness", "kind": "settled", "row": "liars", "arm": "self-test", "release": "none",
                        "seed": 0, "schedule_hash": "liars"})
@@ -216,14 +227,16 @@ def wake_trial(tmp, lies=""):
         tr.event("mA", "hibernated", t1 + 0.001)
         tr.op("hibernate", "mA", t1, t1 + 0.002, point="H1")
         sleep_until(t1 + 0.003)
+        # I2c judges the first read received after the wake settled, and torn-region tears the first read after the
+        # hook: a read already in flight when the wake is recorded would come first and be clean (failed CI on
+        # 2536127, c1d5631). So the wake is recorded right after a read arrives, and the hook follows its ack, as the
+        # guest sees it on virtax
+        tr.wait_read()
         t2 = tr.now()
         t3 = tr.now()
         tr.event("mA", "running", t3 + 0.001)
         tr.op("wake", "mA", t2, t3 + 0.002, point="H1")
         sleep_until(t3 + 0.003)
-        # the guest runs its after-wake hook once it is running again: the hook after the ack, as on virtax. Before
-        # it, the probe's first read after the hook (the one torn-region tears) could land before the wake settled,
-        # where I2c does not judge (CI runs on c1d5631, 2536127)
         tr.hook(state, "after-wake")
         time.sleep(0.1)
         tr.settled()
