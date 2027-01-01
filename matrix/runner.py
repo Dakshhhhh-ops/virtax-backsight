@@ -198,7 +198,7 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
 def check(path: str, cfg: dict):
     import checker  # checker/: pure checker.check(history, env, params) -> [Violation]
 
-    return checker.check(history.read_history(path), history.read_env(path), cfg.get("params", {}))
+    return checker.check(history.fix_lineage(history.read_history(path)), history.read_env(path), cfg.get("params", {}))
 
 
 # --- blocks --------------------------------------------------------------------------------------------------------

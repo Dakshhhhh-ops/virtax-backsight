@@ -67,3 +67,27 @@ def finished(path: str) -> bool:
     if not os.path.exists(path):
         return False
     return any(r.get("src") == "harness" and r.get("kind") == "trial_end" for r in read_history(path))
+
+
+def fix_lineage(records: list[dict]) -> list[dict]:
+    """Rewrite probe `lineage` from the driver's record of which lineage each machine id belongs to.
+
+    A machine started from a point inherits its parent's guest env, so its probe reports the
+    parent's BACKSIGHT_LINEAGE. The driver knows the truth (args.lineage on create / fork /
+    start_from_point). Probe records for machines the driver never named keep their value and
+    get `lineage_unverified: true`, so the checker can tell them apart. Pure: returns new dicts.
+    """
+    owner: dict[str, str] = {}
+    for r in records:
+        if r.get("src") == "driver" and r.get("machine") and (r.get("args") or {}).get("lineage"):
+            owner[r["machine"]] = r["args"]["lineage"]
+    out = []
+    for r in records:
+        if r.get("src") == "probe":
+            r = dict(r)
+            if r.get("machine") in owner:
+                r["lineage"] = owner[r["machine"]]
+            else:
+                r["lineage_unverified"] = True
+        out.append(r)
+    return out
