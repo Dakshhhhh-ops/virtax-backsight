@@ -1,0 +1,146 @@
+"""Row workloads against their issues' reproductions (driver/workloads/r<row>.py): the op sequence, the waits and the
+fault plan each issue needs, and the driver behaviour they rely on (a plug's disk made before the plug is asked, a grow
+of the probe's disk recorded with its size, a fault keyed to the cleanup's first op still fired after cancel)."""
+import sys
+import types
+
+import pytest
+
+from driver.driver import PROBE_DISK_BYTES, Driver
+from driver.generator import generate
+from driver.workloads import r2051, r2726
+from nemesis.triggers import Triggers
+from store.recorder import Recorder
+from test_contract_e2e import FAKE_SDK, FakeCluster
+
+SEEDS = range(20)
+
+
+@pytest.fixture(autouse=True)
+def fake_sdk(monkeypatch):
+    monkeypatch.setitem(sys.modules, "virtax", FAKE_SDK)
+
+
+class Plugging(FakeCluster):
+    """FakeCluster with plug and grow, logging the order of the calls the driver makes."""
+
+    def __init__(self, clock):
+        super().__init__(clock)
+        self.calls = []
+        create = self.disk.create
+        self.disk.create = lambda size, **kw: (self.calls.append(("disk.create", size)), create(size, **kw))[1]
+        self.disk.grow = lambda d, size: (self._tick(), self.calls.append(("disk.grow", d, size)))[1]
+        self.machine.plug = lambda m, dev: (self._tick(), self.calls.append(("machine.plug", dev.name)))[1]
+        capture = self.machine.capture
+        self.machine.capture = lambda m, *, wait=False, **kw: (self.calls.append(("capture", wait)),
+                                                               capture(m, wait=wait, **kw))[1]
+
+
+def run(fake, ops):
+    rec = Recorder(clock=lambda: fake.T[0])
+    d = Driver(lambda: fake, rec, image="img", bound_s=30.0, sleep=lambda s: fake.T.__setitem__(0, fake.T[0] + s))
+    d.run({"ops": ops})
+    return d, rec, {r["op_id"]: r for r in rec.records if r["src"] == "driver"}
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2058_two_captures_not_waited_for_then_a_plug_at_once(seed):
+    ops = generate(seed, "2058")["ops"]
+    assert [o["op"] for o in ops] == ["create", "capture", "capture", "plug", "start_from_point", "start_from_point"]
+    assert [o["args"].get("wait") for o in ops[1:3]] == [False, False]  # `vx machine capture` does not wait
+    assert ops[3]["args"]["after_s"] <= 0.3 and ops[3]["args"]["name"] == "extra"
+    assert [o["point"] for o in ops[4:]] == ["p1", "p0"]  # P2 first, P1 the issue's control
+
+
+def test_2058_the_plugs_disk_is_made_before_the_plug_is_asked():
+    fake = Plugging([0.0])
+    _, _, o = run(fake, generate(0, "2058")["ops"])
+    assert fake.calls[:4] == [("disk.create", PROBE_DISK_BYTES), ("capture", False), ("capture", False),
+                              ("disk.create", 64 << 20)]
+    assert fake.calls[4] == ("machine.plug", "extra")
+    # the plug's own time is the plug alone: made at once after the second capture's answer
+    assert o["o3"]["t_ack"] - o["o3"]["t_req"] < 0.015 and o["o3"]["status"] == "ok"
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2051_the_held_file_is_let_go_inside_B(seed):
+    ops = generate(seed, "2051")["ops"]
+    unplug = [o for o in ops if o["op"] == "unplug"]
+    assert unplug and all(o["args"]["exec_before"] == [r2051.HOLD_OPEN] for o in unplug)
+    assert "/data/" in r2051.HOLD_OPEN and r2051.HOLD_OPEN.endswith("& sleep 1")  # 1 s before the unplug, as the issue
+    assert 0 < r2051.HOLD_S < 30  # F's hibernation waits for the disk to be let go; it must end inside B
+    for i, o in enumerate(ops):
+        if o["op"] == "unplug":
+            assert ops[i + 1]["op"] == "hibernate" and ops[i + 1]["args"]["after_s"] <= 0.2
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_1987_the_64th_capture_sits_refused_for_20s(seed):
+    ops = generate(seed, "1987")["ops"]
+    removes = [o for o in ops if o["op"] == "remove" and o["machine"] is None]
+    assert len(removes) == 63 and removes[0]["args"]["after_s"] == 20
+    assert all("after_s" not in o["args"] for o in removes[1:])
+    i = ops.index(removes[0])
+    assert ops[i - 1]["op"] == "capture" and ops[i - 1]["args"]["wait"] is False
+
+
+def test_2726_dd_writes_the_data_disk_by_serial_and_storage_is_restarted_before_cleanup():
+    s = generate(0, "2726")
+    assert "/dev/vdb" not in r2726.DD and "grep -lx data0 /sys/block/*/serial" in r2726.DD
+    assert s["ops"][0]["args"]["disks"] == {"data0": "d0"}
+    assert s["faults"] == [{"fault": "restart", "target": "virtax-storage",
+                            "trigger": {"on": "op_start", "op_id": "c0", "delay_s": 0}}]
+
+
+def test_2726_a_fault_keyed_to_the_cleanups_first_op_fires_after_the_trial_is_cancelled():
+    fake = FakeCluster([0.0])
+    rec = Recorder(clock=lambda: fake.T[0])
+    fired = []
+    faults = types.SimpleNamespace(fire=lambda spec, seen: fired.append((spec["target"], seen["op_id"])))
+    trig = Triggers(generate(0, "2726")["faults"], faults, rec)
+    d = Driver(lambda: fake, rec, image="img", bound_s=30.0, sleep=lambda s: None)
+    d.run({"ops": generate(0, "2726")["ops"][:1]})  # the create; the row's stop needs a guest
+    trig.cancel()  # runner.py: the trial's faults end before settled and cleanup
+    assert fired == []
+    d.cleanup()
+    assert fired == [("virtax-storage", "c0")]
+    c0 = next(r for r in rec.records if r.get("op_id") == "c0")
+    assert (c0["op"], c0["args"]["force"], c0["args"]["sym"]["machine"]) == ("stop", True, "m0")
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2821_the_probe_disk_is_grown_as_storage_is_killed(seed):
+    s = generate(seed, "2821")
+    grow = next(o for o in s["ops"] if o["op"] == "grow")
+    assert grow["machine"] == "m0" and grow["args"]["disk"] == "dm0.backsight"
+    assert grow["args"]["size"] > PROBE_DISK_BYTES
+    assert s["faults"] == [{"fault": "kill", "target": "virtax-storage",
+                            "trigger": {"on": "op_start", "op_id": grow["op_id"], "delay_s": 0}}]
+
+
+def test_2821_a_probe_disk_grow_records_its_size_and_a_data_disk_grow_does_not():
+    fake = Plugging([0.0])
+    ops = generate(0, "2821")["ops"]
+    _, _, o = run(fake, ops)
+    grow = next(r for r in o.values() if r["op"] == "grow")
+    assert grow["args"]["disk_bytes"] == grow["args"]["size"] and grow["machine"] == "mch_0"
+    fake2 = Plugging([0.0])
+    from driver.phase_model import PhaseModel
+    pm = PhaseModel(1)
+    pm.apply("create", data_disks=1)
+    pm.apply("grow", disk="d0", size=2 << 30)
+    _, _, o2 = run(fake2, pm.ops)
+    assert "disk_bytes" not in o2["o1"]["args"]
+
+
+def test_a_child_inherits_its_points_probe_disk_size():
+    from driver.phase_model import PhaseModel
+    pm = PhaseModel(1)
+    pm.apply("create")
+    pm.apply("grow", disk=pm.probe_disk("m0"), size=PROBE_DISK_BYTES * 2)
+    pm.apply("capture", "m0")
+    pm.apply("start_from_point", point="p0")
+    assert pm.probe_disks == {"dm0.backsight": PROBE_DISK_BYTES * 2, "dm1.backsight": PROBE_DISK_BYTES * 2}
+    pm.apply("stop", "m1", force=True)
+    pm.apply("remove", "m1")
+    assert "dm1.backsight" not in pm.probe_disks
