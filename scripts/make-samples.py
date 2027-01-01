@@ -2,17 +2,19 @@
 """Build results/samples/: a few finalized histories small enough to commit, for the site's history viewer.
 
     python3 scripts/make-samples.py --raw DIR...   campaign trials (results/raw trees or downloaded trial artifacts)
+    python3 scripts/make-samples.py --smoke RUN DIR  one trial.yml run's downloaded artifacts (`gh run download RUN`), kind smoke
     python3 scripts/make-samples.py --liars        the liar self-tests (Linux, built probe: tests/test_liars_e2e.py)
 
-Both can be given at once; each run rewrites the samples of the sources it is given and keeps the others.
+Any can be given at once; each run rewrites the samples of the sources it is given (for --smoke, of that run) and
+keeps the others.
 Selection from --raw, per row/arm/release: the clean trial with the most probe records, and for each distinct set of
 violated clauses its smallest flagged trial. Harness errors and trials without probe records are not samples.
 Every sample is finalized (store/history.py: compact + gzip) and its verdict recomputed on the finalized file;
 tests/test_history_store.py holds the folder to its budget and every sample to its verdict.
 
 Format (results/samples/):
-    index.json              {"budget_bytes", "samples": [{id, kind (campaign|liar), title, source, row, arm,
-                             release, seed, clauses (sorted violated clause ids), violations, records, bytes,
+    index.json              {"budget_bytes", "samples": [{id, kind (campaign|smoke|liar), title, source, row, arm,
+                             release, seed, run (smoke: the trial.yml run id), clauses (sorted violated clause ids), violations, records, bytes,
                              history, env, verdict, shrunk}]}  (history/env/verdict: file names in this folder)
     <id>.jsonl.gz           the history, one JSON record per line, gzip (docs/history-schema.md)
     <id>.env.json           the env stamp; `params` holds the thresholds the verdict was computed with
@@ -65,7 +67,8 @@ def put(sid, records, env, meta, harness_error=None):
     return meta
 
 
-def from_raw(dirs):
+def from_raw(dirs, run=None):
+    """Campaign trials, or with `run` the trials of one trial.yml smoke run (calibration has not started)."""
     groups = {}
     for p in H.histories(dirs):
         parts = os.path.normpath(p).split(os.sep)
@@ -94,10 +97,13 @@ def from_raw(dirs):
             env = H.read_env(p)
             if "params" not in env:
                 continue  # a stamp without its thresholds cannot reproduce its verdict
-            out.append(put(f"{row}-{arm}-{release}-{seed}", H.read_history(p), env, {
-                "kind": "campaign", "title": f"row #{row}, arm {arm}, virtax {release}, seed {seed}",
-                "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
-                "row": row, "arm": arm, "release": release, "seed": int(seed)},
+            meta = {"kind": "campaign", "title": f"row #{row}, arm {arm}, virtax {release}, seed {seed}",
+                    "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
+                    "row": row, "arm": arm, "release": release, "seed": int(seed)}
+            if run is not None:
+                meta.update(kind="smoke", run=int(run), source=meta["source"] + f", trial.yml smoke run {run}")
+            sid = f"{row}-{arm}-{release}-{seed}" + (f"-r{run}" if run is not None else "")
+            out.append(put(sid, H.read_history(p), env, meta,
                 load(H.verdict_path(p)).get("harness_error")))
     return out
 
@@ -129,22 +135,26 @@ def from_liars():
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--raw", nargs="*", default=[])
+    ap.add_argument("--smoke", nargs=2, action="append", default=[], metavar=("RUN", "DIR"))
     ap.add_argument("--liars", action="store_true")
     a = ap.parse_args(argv)
-    if not a.raw and not a.liars:
-        ap.error("give --raw DIR... and/or --liars")
+    if not a.raw and not a.liars and not a.smoke:
+        ap.error("give --raw DIR..., --smoke RUN DIR and/or --liars")
     os.makedirs(OUT, exist_ok=True)
     ix = os.path.join(OUT, "index.json")
     old = load(ix)["samples"] if os.path.exists(ix) else []
     redo = ({"campaign"} if a.raw else set()) | ({"liar"} if a.liars else set())
+    runs = {int(r) for r, _ in a.smoke}
+    gone = lambda s: s["kind"] in redo or (s["kind"] == "smoke" and s.get("run") in runs)  # noqa: E731
     for s in old:
-        if s["kind"] in redo:
+        if gone(s):
             for k in ("history", "env", "verdict"):
                 if os.path.exists(os.path.join(OUT, s[k])):
                     os.remove(os.path.join(OUT, s[k]))
-    new = (from_raw(a.raw) if a.raw else []) + (from_liars() if a.liars else [])
-    samples = sorted([s for s in old if s["kind"] not in redo] + new,
-                     key=lambda s: (s["kind"] != "campaign", bool(s["clauses"]), s["id"]))
+    new = ((from_raw(a.raw) if a.raw else []) + [s for r, d in a.smoke for s in from_raw([d], r)]
+           + (from_liars() if a.liars else []))
+    samples = sorted([s for s in old if not gone(s)] + new,
+                     key=lambda s: (s["kind"] == "liar", s["kind"] != "campaign", bool(s["clauses"]), s["id"]))
     for s in samples:
         assert re.fullmatch(r"[A-Za-z0-9.+-]+", s["id"]), s["id"]
     total = sum(os.path.getsize(os.path.join(OUT, s[k])) for s in samples for k in ("history", "env", "verdict"))

@@ -79,7 +79,7 @@ function show(c, hp = new URLSearchParams(), clause = null) {
   tl.setModel(model);
   tl.resize();
   const m = c.meta;
-  kindEl.replaceChildren(el('span', { class: 'chip ' + (m.kind === 'real' || m.kind === 'campaign' ? 'chip-live' : 'chip-none'), text: m.kind === 'synthetic' ? 'SYNTHETIC' : m.kind === 'real' ? 'REAL RUNNER' : m.kind === 'campaign' ? 'CAMPAIGN TRIAL' : m.kind === 'liar' ? 'SELF-TEST' : 'YOUR FILE' }));
+  kindEl.replaceChildren(el('span', { class: 'chip ' + (m.kind === 'real' || m.kind === 'campaign' || m.kind === 'smoke' ? 'chip-live' : 'chip-none'), text: m.kind === 'synthetic' ? 'SYNTHETIC' : m.kind === 'real' ? 'REAL RUNNER' : m.kind === 'campaign' ? 'CAMPAIGN TRIAL' : m.kind === 'smoke' ? 'SMOKE TRIAL' : m.kind === 'liar' ? 'SELF-TEST' : 'YOUR FILE' }));
   descEl.replaceChildren(...describe(m, model));
   clampDesc();
   buildFilters(model);

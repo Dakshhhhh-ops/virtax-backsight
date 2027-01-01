@@ -132,7 +132,7 @@ def test_samples_fit_the_budget_and_are_listed():
     idx = _index()
     listed = {"index.json"} | {s[k] for s in idx["samples"] for k in ("history", "env", "verdict")}
     assert set(files) == listed, set(files) ^ listed
-    assert any(s["kind"] == "campaign" and not s["clauses"] for s in idx["samples"]), "no clean real trial"
+    assert any(s["kind"] in ("campaign", "smoke") and not s["clauses"] for s in idx["samples"]), "no clean real trial"
 
 
 @pytest.mark.parametrize("s", _index()["samples"] if os.path.exists(os.path.join(SAMPLES, "index.json")) else [],

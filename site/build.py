@@ -420,12 +420,14 @@ def samples(out: str, params: dict) -> list[dict]:
     for e in (json.load(open(idx, encoding="utf-8"))["samples"] if os.path.exists(idx) else []):
         hp = os.path.join(ROOT, "results", "samples", e["history"])
         rel = os.path.relpath(hp, ROOT).replace("\\", "/")
-        if e["kind"] == "campaign":
+        if e["kind"] in ("campaign", "smoke"):
             env = json.load(open(H.env_path(hp), encoding="utf-8"))
-            run = next((int(m) for m in re.findall(r"-(5\d{10})-", " ".join(env.get("command", [])))), None)
+            run = e.get("run") or next((int(m) for m in re.findall(r"-(5\d{10})-", " ".join(env.get("command", [])))), None)
+            found = (f"the checker names {', '.join(e['clauses'])}" if e["clauses"] else "no violation")
             put("real-" + e["id"], hp, {
-                "group": "Campaign trials", "kind": "campaign", "source": rel, "run": run,
-                "title": f"Real trial: row #{e['row']}, arm {e['arm']}, virtax {e['release']}",
+                "group": "Campaign trials" if e["kind"] == "campaign" else "Smoke trials (before calibration)",
+                "kind": e["kind"], "source": rel, "run": run,
+                "title": f"Real trial: row #{e['row']}, arm {e['arm']}, virtax {e['release']}, {found}",
                 "description": f"Recorded by {e['source']}, "
                                f"seed {e['seed']}. virtax {env.get('install', {}).get('module_version', e['release'])} "
                                f"on kernel {env.get('host_kernel', '?')}, {env.get('wall_s', '?')} s wall. Finalized by "
@@ -783,11 +785,15 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
         mod = cl[0]["module"]
         inv.append(f'<div class="inv"><h3><span class="lab">{esc(gname.split(" ")[0])}</span> {esc(" ".join(gname.split(" ")[1:]).capitalize())}</h3>'
                    f'<ul>{items}</ul><p class="src"><a href="{blob(mod)}"><code>{esc(mod)}</code></a></p></div>')
-    hero_sample = next((s for s in samples_meta if s["id"] == "contract-lost-write"), None)
+    # a real runner history the checker flags, else the synthetic contract sample
+    hero_sample = next((s for s in samples_meta if s["kind"] in ("campaign", "smoke") and s["violations"]),
+                       next((s for s in samples_meta if s["id"] == "contract-lost-write"), None))
+    hero_src = ("real virtax on a GitHub runner" + (f", run {hero_sample['run']}" if hero_sample.get("run") else "")
+                if hero_sample and hero_sample["kind"] in ("campaign", "smoke") else "synthetic")
     hero_v = hero_sample["violations"][0] if hero_sample and hero_sample["violations"] else None
     bars = res["holm_bars"]
     q80 = res["power"][bars[0]][0]
-    hero_fig = fig(1, f'A recorded history, checked. <span class="dim">Sample: {esc(hero_sample["title"]) if hero_sample else ""} (synthetic).</span>',
+    hero_fig = fig(1, f'A recorded history, checked. <span class="dim">Sample: {esc(hero_sample["title"]) if hero_sample else ""} ({esc(hero_src)}).</span>',
                    f'<div class="hero-view" data-hero data-sample="{esc(hero_sample["id"]) if hero_sample else ""}">'
                    f'<canvas aria-hidden="true"></canvas>'
                    f'<div class="hero-call" hidden><span class="chip chip-crit">× {esc(hero_v["clause"]) if hero_v else ""}</span> '
@@ -802,7 +808,7 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
   <div class="hero-text">
     <p class="lab eyebrow">A history checker for virtax</p>
     <h1 id="h1">Backsight checks what a virtax machine actually saw.</h1>
-    <p class="lede">A probe inside the guest records its clocks, memory, disk and heartbeats while the cluster captures, forks, hibernates, wakes and moves it under faults. One recorder puts the driver's operations, virtax's events and the guest's records on one clock. A pure Python checker then tests that history against {len(docs)} clauses of six invariants a virtax user relies on.</p>
+    <p class="lede">A probe inside the guest records its clocks, memory, disk and heartbeats while the cluster captures, forks, hibernates, wakes and moves it under faults. One recorder puts the driver's operations, virtax's events and the guest's records on one clock. A pure Python checker then tests that history against {len(docs) - len(checker.EMPTY)} clauses of six invariants a virtax user relies on ({", ".join(checker.EMPTY)} has no predicate of its own yet).</p>
   </div>
   {status_block(res, build, ms)}
 </section>
@@ -930,7 +936,7 @@ def results_page(res, build, prov) -> str:
     gate_note = f'<p class="gate-why">{md_inline(why13[0])}</p>' if why13 else ""
 
     sidx = os.path.join(ROOT, "results", "samples", "index.json")
-    real = [x for x in json.load(open(sidx, encoding="utf-8"))["samples"] if x["kind"] == "campaign"] if os.path.exists(sidx) else []
+    real = [x for x in json.load(open(sidx, encoding="utf-8"))["samples"] if x["kind"] in ("campaign", "smoke")] if os.path.exists(sidx) else []
     # the stage releases scripts/publish-histories.sh makes; git tags say which exist, the API only adds sizes
     tags = set(sh("git", "tag", "-l", "campaign-*").split())
     api = {r["tag"]: r for r in (prov.get("releases") or [])}
@@ -950,10 +956,14 @@ def results_page(res, build, prov) -> str:
                  '<code>tar -xf 2058-P.tar -C results/raw</code>, then <code>python3 -m store.history verify results/raw/2058/P</code>: '
                  'every history must give its committed verdict again.</p>')
     if real:
-        r0 = real[0]
-        hist_html += (f'<p>Already in the repository: one real finalized trial, row #{esc(r0["row"])} arm {esc(r0["arm"])} on virtax {esc(r0["release"])} '
-                      f'({r0["records"]:,} records), and one history per liar mode of the real probe, under <a href="{GH}/tree/{BRANCH}/results/samples"><code>results/samples/</code></a>. '
-                      f'<a href="viewer.html#s=real-{esc(r0["id"])}">Open the real trial in the viewer</a>.</p>')
+        items = "".join(
+            f'<li><a href="viewer.html#s=real-{esc(r["id"])}">row #{esc(r["row"])} arm {esc(r["arm"])} on virtax {esc(r["release"])}</a>: '
+            f'{r["records"]:,} records, {esc(", ".join(r["clauses"]) + " fires" if r["clauses"] else "no violation")}'
+            + (f' (smoke run <a href="{GH}/actions/runs/{r["run"]}">{r["run"]}</a>)' if r.get("run") else "") + '</li>'
+            for r in real)
+        hist_html += (f'<p>Already in the repository, under <a href="{GH}/tree/{BRANCH}/results/samples"><code>results/samples/</code></a>: '
+                      f'{len(real)} real finalized trial{"s" if len(real) != 1 else ""} from smoke runs before calibration, and one history per liar mode of the real probe.</p>'
+                      f'<ul>{items}</ul>')
     ms_ = res["mutation"]
     s1_state = ("not started" if res["s1"] is None else next((l[len("Headline: "):] for l in res["s1_lines"] if l.startswith("Headline:")), "in progress"))
     cells = [("Stage 1", s1_state, "#s1"),
