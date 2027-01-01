@@ -134,8 +134,9 @@ def test_merge_never_overwrites_and_unions_schedule_hashes(tmp_path):
     for d, h in ((a, {"1": "x"}), (b, {"2": "y"})):
         os.makedirs(os.path.join(d, "2058", "P", "0.1.20"))
         runner.dump_json(os.path.join(d, "2058", "hashes.json"), h)
-        open(os.path.join(d, "2058", "P", "0.1.20", f"{list(h)[0]}.jsonl"), "w").write("{}\n")
-    assert plan.merge(a, raw) == 1 and plan.merge(b, raw) == 1 and plan.merge(a, raw) == 0  # identical: no-op
+        for ext in (".jsonl", ".verdict.json"):
+            open(os.path.join(d, "2058", "P", "0.1.20", f"{list(h)[0]}{ext}"), "w").write("{}\n")
+    assert plan.merge(a, raw) == 2 and plan.merge(b, raw) == 2 and plan.merge(a, raw) == 0  # identical: no-op
     assert runner.load_json(os.path.join(raw, "2058", "hashes.json")) == {"1": "x", "2": "y"}
     open(os.path.join(a, "2058", "P", "0.1.20", "1.jsonl"), "w").write("other\n")
     with pytest.raises(SystemExit, match="refusing to overwrite"):
@@ -143,6 +144,24 @@ def test_merge_never_overwrites_and_unions_schedule_hashes(tmp_path):
     runner.dump_json(os.path.join(b, "2058", "hashes.json"), {"1": "z"})
     with pytest.raises(SystemExit, match="schedule hash differs"):
         plan.merge(b, raw)
+
+
+def test_merge_skips_unfinished_attempts_and_never_pairs_plain_with_gz(tmp_path):
+    # run 53175600801 left an unfinished 1987 P history (no verdict); the top-up reran the seed; merged, finalize
+    # gzipped the stale one over the finished history and its verdict no longer reproduced
+    raw, old, new, bad = (str(tmp_path / x) for x in ("raw", "old", "new", "bad"))
+    t = os.path.join("1987", "P", "0.1.19")
+    for d in (old, new, bad):
+        os.makedirs(os.path.join(d, t))
+    open(os.path.join(old, t, "7.jsonl"), "w").write("stale\n")
+    for f in ("7.jsonl.gz", "7.verdict.json", "7.env.json"):
+        open(os.path.join(new, t, f), "w").write("done\n")
+    assert plan.merge(old, raw) == 0 and plan.merge(new, raw) == 3
+    assert sorted(os.listdir(os.path.join(raw, t))) == ["7.env.json", "7.jsonl.gz", "7.verdict.json"]
+    for f, text in (("7.jsonl", "other\n"), ("7.verdict.json", "done\n")):  # a plain copy of a seed held gzipped
+        open(os.path.join(bad, t, f), "w").write(text)
+    with pytest.raises(SystemExit, match="holds this seed already"):
+        plan.merge(bad, raw)
 
 
 def write_gate(tmp_path, gate):
