@@ -28,7 +28,7 @@ from store.recorder import Recorder, event_record, merge  # noqa: E402
 
 NS = 1_000_000_000
 T0 = datetime.datetime(2027, 1, 1, tzinfo=datetime.timezone.utc)
-PARAMS = ("epsilon_rt", "epsilon_t", "pi", "k_inflight", "B", "delta_pool", "M")
+PARAMS = ("epsilon_rt", "epsilon_t", "pi", "k_inflight", "B", "epsilon_ev", "delta_pool", "M")
 
 
 # --- SDK-shaped events (sdk/python/src/virtax/_types/cluster.py) ---------------------------------------------------

@@ -11,7 +11,7 @@ from checker._history import Index  # noqa: E402
 from checker import i1_clocks as c1, i2_memory as c2, i3_disk as c3  # noqa: E402
 from checker import i4_one_running as c4, i5_entropy as c5, i6_settle as c6  # noqa: E402
 
-P = {"epsilon_rt": 0.05, "epsilon_t": 0.005, "pi": 0.02, "k_inflight": 3, "B": 30.0,
+P = {"epsilon_rt": 0.05, "epsilon_t": 0.005, "pi": 0.02, "k_inflight": 3, "B": 30.0, "epsilon_ev": 2.0,
      "delta_pool": 1000, "M": 256}
 NS = 10**9
 
@@ -277,7 +277,7 @@ def test_i6a():
     h = H(); h.op("capture", "m1", 1.0, 1.0 + P["B"] + 1)
     fails(c6.i6a, "I6a", h)
     h = H(); h.op("stop", "m1", 1.0, 1.004); h.op("start", "m1", 2.0, 2.004); h.ev("m1", "running", 2.003)
-    h.ev("m1", "stopped", 2.5)  # arrives only after the next op on the machine
+    h.ev("m1", "stopped", 1.004 + P["epsilon_ev"] + 0.5)  # arrives later than epsilon_ev after the stop's ack
     fails(c6.i6a, "I6a", h)
 
 

@@ -5,5 +5,6 @@ epsilon_t: 0.005      # timer lateness and clock slack across a suspension; a fe
 pi: 0.02              # probe heartbeat/clock period, pre-declared in the spec (20 ms); also the I4 detection floor.
 k_inflight: 3         # heartbeats already in flight when a stop/hibernate settles; ~2*pi of network queue at pi=20ms. To be confirmed by calibration.
 B: 30.0               # liveness bound for any op to reach a terminal state, and for pool cleanup. To be confirmed by calibration.
+epsilon_ev: 2.0       # added 2027-01-01 (prereg/CHANGELOG.md): how long after an op's ack its terminal phase event may reach the recorder (events stream lag behind the SDK's read). To be confirmed by calibration.
 delta_pool: 67108864  # bytes (64 MiB) of pool usage allowed above the post-install baseline after remove-all. To be confirmed by calibration.
 M: 256                # canary pages (1 MiB at 4 KiB); fixed by final_idea_v4 so the g report period (256 writes) equals one sweep.

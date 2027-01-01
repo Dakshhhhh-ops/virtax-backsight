@@ -19,6 +19,8 @@ TERMINAL = {
     "move": {"running"}, "back": {"running"}, "hibernate": {"hibernated"},
     "stop": {"stopped"}, "remove": {"removed"}, "pause": {"paused"},
 }
+# virtax's default stop grace: "ended when `grace` has passed: 10 seconds unless said" (sdk machine.stop).
+STOP_GRACE_S = 10.0
 # The states store/recorder.py's event_record gives (docs/history-schema.md): a virtax Phase, removed, failed.
 FAIL_STATES = {"failed"}
 LEAVE_STATES = {"paused", "hibernated", "stopped", "removed", "failed"}
@@ -63,6 +65,7 @@ class Index:
         env = env or {}
         self.p = params
         self.B = float(params["B"])
+        self.eps_ev = float(params["epsilon_ev"])
         self.pi = float(params["pi"])
         self.M = int(params.get("M", 256))
         self.env = env
@@ -97,10 +100,11 @@ class Index:
             self.moving_on[s.get("machine")].append(s)
 
         # next op on the same machine (the driver serialises ops per machine)
-        self._next_t = {}
+        self._next_t, self._next_ack = {}, {}
         for lst in self.ops_on.values():
             for a, b in zip(lst, lst[1:]):
                 self._next_t[a["id"]] = b["t_req"]
+                self._next_ack[a["id"]] = b.get("t_ack")
 
         # settled windows: a 'settled' marker, cancelled by any later op or fault
         marks = [(h["rt"], 0) for h in self.harness if h.get("kind") == "settled"]
@@ -135,18 +139,61 @@ class Index:
     def next_op_t(self, op):
         return self._next_t.get(op["id"], math.inf)
 
+    def bound(self, op):
+        """How long `op` may take: B, plus the stop grace for a stop that is not forced (virtax gives a running
+        machine `grace` to shut down before it ends it, default 10 s)."""
+        a = op.get("args") or {}
+        if op["op"] != "stop" or a.get("force"):
+            return self.B
+        return self.B + float(a.get("grace_s", STOP_GRACE_S))
+
     def window_end(self, op):
+        """End of the op's own slot on its machine: min(t_req + B, t_req of the next op on it). I4b matches a
+        move's switch-over inside it."""
         return min(op["t_req"] + self.B, self.next_op_t(op))
 
+    def settle_end(self, op):
+        """End of W(o), the window for the op's terminal event. A waited op's terminal event is the change its ack
+        saw: it may reach the recorder up to epsilon_ev after the ack, even when the next op on the machine was
+        already asked. An op not waited for (args.wait false) has until its bound, or until epsilon_ev after the next
+        op on the machine was acked, since what happens to the machine from then on can be the next op's doing."""
+        a = op.get("args") or {}
+        if a.get("wait", True) is not False and op.get("t_ack") is not None:
+            return op["t_ack"] + self.eps_ev
+        nxt = self._next_ack.get(op["id"])
+        if op["id"] in self._next_t and nxt is None:
+            nxt = self._next_t[op["id"]]  # the next op never acked: its request is the last safe bound
+        return min(op["t_req"] + self.bound(op), math.inf if nxt is None else nxt + self.eps_ev)
+
+    def already_in(self, op):
+        """The machine was already in the op's target state when it was asked: the latest phase event of the machine
+        received before t_req names that state. virtax sends a machine_phase event only when the phase changes
+        (control/bin/src/cluster.rs differences_since, `was.phase != machine.phase`), so such an op has no event of
+        its own and is settled by its ack."""
+        states = TERMINAL.get(op["op"], set())
+        before = [e for e in self.events_on[op.get("machine")] if e["rt"] < op["t_req"] and e.get("state") is not None]
+        return bool(before) and before[-1]["state"] in states
+
+    def _claimed_later(self, op, e):
+        """A later op on the machine, asked before e arrived, whose own change e can be: e is that op's, not op's."""
+        st = e.get("state")
+        return any(o2["t_req"] > op["t_req"] and o2["t_req"] <= e["rt"]
+                   and (st in TERMINAL.get(o2["op"], ()) or st in FAIL_STATES)
+                   for o2 in self.ops_on[op.get("machine")])
+
     def terminal_record(self, op):
-        """First event (or Moving DONE/FAILED) that ends `op`, inside its window."""
+        """The event (or Moving DONE/FAILED) that ends `op` inside W(o), or None. For a waited op an event that a
+        later op on the machine, already asked when it arrived, could have caused is that op's, so a missing change is
+        not covered by the next one's. An op not waited for may be ended by the op that overtakes it."""
         states = TERMINAL.get(op["op"])
         if states is None:
             return None
-        lo, hi = op["t_req"], self.window_end(op)
+        lo, hi = op["t_req"], self.settle_end(op)
         m = op.get("machine")
+        waited = (op.get("args") or {}).get("wait", True) is not False
         cands = [e for e in self.events_on[m]
-                 if lo <= e["rt"] <= hi and e.get("state") in states | FAIL_STATES]
+                 if lo <= e["rt"] <= hi and e.get("state") in states | FAIL_STATES
+                 and not (waited and self._claimed_later(op, e))]
         if op["op"] in ("move", "back"):
             cands += [s for s in self.moving_on[m]
                       if lo <= s["rt"] <= hi and s.get("step") in ("DONE", "FAILED")]

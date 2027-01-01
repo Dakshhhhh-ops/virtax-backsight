@@ -30,3 +30,16 @@ stopping machine is legitimately still running (its grace has not run out), and 
 on P and on F. I4c judges heartbeats after a `stopped` event, and nothing in the bug makes one arrive early or a
 heartbeat arrive after one, so I4c cannot tell P from F on this row. The row stays in the candidate list so the
 preregistered selection rule is applied as written; its calibration is expected to give 0 of 10 (not eligible).
+
+## 2027-01-01: I6a window and the `epsilon_ev` threshold (`prereg.yaml`)
+
+What changed: a new threshold `epsilon_ev = 2.0` s (to be confirmed by calibration), and I6a's window. A waited op's
+terminal event may reach the recorder up to `epsilon_ev` after the op's ack; an op not waited for has until its bound
+or `epsilon_ev` after the next op on the machine was acked. An op whose machine was already in the target state is
+settled by its ack. A stop that is not forced has its grace (default 10 s) on top of B.
+
+Why: the SDK decides that an op arrived from its own reads of the machine, not from the events stream the recorder
+follows, so (a) a forced stop of an already stopped machine, which every cleanup does after a row that stopped its
+machine, acks with no phase event (virtax sends one only when the phase changes) and was reported as a hang on every
+#2726 F trial; (b) a phase event that reached the recorder 1 ms after the next op was asked was reported as a hang;
+(c) a graceful stop is allowed to take its grace, and #3140's stop has a 300 s grace by design.

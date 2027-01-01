@@ -1,12 +1,21 @@
 """I6 settles and agrees.
 
-Windows: W(o) = [t_req(o), min(t_req(o) + B, t_req(next op on the same machine))].
+Bound: bound(o) = B, plus the stop grace (args.grace_s, default 10 s) for a
+stop that is not forced.
+Windows: W(o) = [t_req(o), end(o)], end(o) = t_ack(o) + epsilon_ev for an op
+the driver waited for; for one it did not wait for (args.wait false),
+min(t_req(o) + bound(o), t_ack(next op on the same machine) + epsilon_ev).
 
-I6a   Liveness. forall ops o: an ok op with a terminal state in
-      checker._history.TERMINAL has a (deduplicated) event of o's machine in
-      that state or error/failed, or for move/back a Moving DONE/FAILED, with
-      R in W(o); every other op (sync ops, a point remove, and errors) has
-      t_ack(o) <= t_req(o) + B.
+I6a   Liveness. forall ops o: t_ack(o) <= t_req(o) + bound(o) (the driver
+      gives up at that deadline and records error:timeout, so a hang fails
+      here). And an ok op with a terminal state in checker._history.TERMINAL
+      has a (deduplicated) event of o's machine in that state or failed, or
+      for move/back a Moving DONE/FAILED, with R in W(o), unless the machine
+      was already in that state when o was asked (its latest phase event
+      before t_req(o) names it): virtax sends a phase event only when the
+      phase changes, so such an op is settled by its ack. For a waited op,
+      an event a later op on m could have caused (asked before the event
+      arrived, with that state among its own) is the later op's.
 I6a'  No exit without cause. forall events e of machine m with state in
       {paused, hibernated, stopped, removed, exited, error, failed}: there is an
       op on m with t_req in [R(e) - B, R(e)], or a fault f with t_send in
@@ -45,11 +54,11 @@ _HOLD_OPS = ("create", "fork", "start_from_point")
 def i6a(ix):
     out = []
     for o in ix.ops:
-        if ok(o) and o["op"] in TERMINAL and o.get("machine") is not None:  # a point remove (null machine) is sync
-            if ix.terminal_record(o) is None:
-                out.append(V("I6a", [o], f"{o['op']} on {o.get('machine')} reached no terminal event within B"))
-        elif o.get("t_ack") is None or o["t_ack"] > o["t_req"] + ix.B:
-            out.append(V("I6a", [o], f"{o['op']} not acked within B"))
+        if o.get("t_ack") is None or o["t_ack"] > o["t_req"] + ix.bound(o):
+            out.append(V("I6a", [o], f"{o['op']} not acked within its bound ({ix.bound(o):g} s)"))
+        elif ok(o) and o["op"] in TERMINAL and o.get("machine") is not None:  # a point remove (null machine) is sync
+            if not ix.already_in(o) and ix.terminal_record(o) is None:
+                out.append(V("I6a", [o], f"{o['op']} on {o.get('machine')} reached no terminal event in its window"))
     return out
 
 

@@ -14,8 +14,10 @@ Reading of the schema (docs/history-schema.md), where it leaves a choice open:
 - A copy is (machine, lineage). A driver op's `machine` is the machine it acts
   on; for fork and start_from_point it is the new machine, and `args.lineage`
   is the new lineage (`args.parent` the parent machine for fork).
-- The driver serialises ops per machine, so an op's terminal event must come
-  before the next op on that machine (and within B).
+- The driver serialises ops per machine. A waited op's terminal event may reach
+  the recorder up to epsilon_ev after its ack, even after the next op was asked
+  (the SDK decides arrival from its reads, not from the events stream); see
+  checker/i6_settle.py for the window of an op not waited for.
 - Event `state` uses the recorder's vocabulary: running, paused, hibernated,
   stopped (virtax phases), removed, failed (a called-off op).
 - Optional fields, judged only when present: probe `clock.rtt` (ns, I1b),

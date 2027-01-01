@@ -5,7 +5,7 @@
     python -m matrix.runner replay --seed 7 --release 0.1.20 [--row 2058] [--arm P]
 
 Reads two files and results/gate/gate.json (matrix/gate.py: "usable"):
-    --prereg prereg/prereg.yaml   the checker's thresholds, flat: epsilon_rt, epsilon_t, pi, k_inflight, B,
+    --prereg prereg/prereg.yaml   the checker's thresholds, flat: epsilon_rt, epsilon_t, pi, k_inflight, B, epsilon_ev,
                                   delta_pool, M (committed before the first trial); passed to checker.check as is
     --run matrix/run.yaml         how trials run: image (or --image), workers, wall_s, settle_s, recorder_port,
                                   void_fraction, seeds, rows {"2058": {P: .., F: ..}}, queue {CAL: .., S1: {rows |
@@ -39,7 +39,7 @@ from store import history  # noqa: E402
 
 RAW = os.path.join(ROOT, "results", "raw")
 MAX_RERUNS = 2
-PARAMS = ("epsilon_rt", "epsilon_t", "pi", "k_inflight", "B", "delta_pool", "M")  # what checker.check reads
+PARAMS = ("epsilon_rt", "epsilon_t", "pi", "k_inflight", "B", "epsilon_ev", "delta_pool", "M")  # what checker.check reads
 RUN_KEYS = ("image", "workers", "wall_s", "settle_s", "recorder_port", "void_fraction", "seeds", "rows", "queue")
 
 

@@ -41,7 +41,7 @@ Lineage: `L` is assigned by the generator at create/fork/start_from_point and pa
 
 Checker API (Python): `checker.check(history: list[dict], env: dict, params: dict) -> list[Violation]`,
 `Violation = {"clause": "I1a", "record_ids": [...], "detail": str}`. Pure: no I/O, no clock, no randomness. Input is `fix_lineage(read_history(path))`.
-Params (epsilon_rt, epsilon_t, pi, k_inflight, B, delta_pool, M=256) come from `prereg/prereg.yaml`.
+Params (epsilon_rt, epsilon_t, pi, k_inflight, B, epsilon_ev, delta_pool, M=256) come from `prereg/prereg.yaml`.
 A copy is (`machine`, `lineage`, `boot`) for the per-copy clock clauses (I1a, I1c); I4a keys heartbeats by (`boot`, `seq`).
 
 ## Weakened clauses (a producer cannot give the value today)

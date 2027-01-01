@@ -36,8 +36,9 @@ The checker is a pure function, `checker.check(history, env, params) -> [Violati
 ### Notation
 
 - `R(r)`: recorder receive time of record `r`.
-- `B`, `pi`, `epsilon_rt`, `epsilon_t`, `k_inflight`, `delta_pool`, `M`: the thresholds in `prereg/prereg.yaml` (seconds unless noted; `pi = 0.02`, `B = 30.0`, `M = 256`).
-- `W(o) = [t_req(o), min(t_req(o) + B, t_req(next op on the same machine))]`: the window in which op `o` must finish. The driver serialises operations per machine.
+- `B`, `pi`, `epsilon_rt`, `epsilon_t`, `k_inflight`, `epsilon_ev`, `delta_pool`, `M`: the thresholds in `prereg/prereg.yaml` (seconds unless noted; `pi = 0.02`, `B = 30.0`, `epsilon_ev = 2.0`, `M = 256`).
+- `bound(o)`: `B`, plus the stop grace (`args.grace_s`, virtax's default 10 s) for a stop that is not forced, since virtax gives a running machine that long to shut down before ending it.
+- `W(o) = [t_req(o), end(o)]`: the window in which op `o`'s terminal event must reach the recorder. For an op the driver waited for, `end(o) = t_ack(o) + epsilon_ev`: the SDK decides arrival from its own reads of the machine, and the events stream can deliver the same phase change a little later, even after the next op on the machine was asked. For an op not waited for (`args.wait` false), `end(o) = min(t_req(o) + bound(o), t_ack(next op on the same machine) + epsilon_ev)`: once the next op was answered, what happens to the machine can be its doing. The driver serialises operations per machine.
 - `settled(t)`: a harness `settled` marker precedes `t` and no op `t_req` or fault `t_send` lies between the marker and `t`.
 - `ancestors(L)`: the chain of parents of lineage `L` in `lineage_parent`.
 
@@ -105,7 +106,7 @@ For an `entropy` record `r` of machine `m`, `origin(r)` is the latest ok fork, s
 
 ### I6 Settles and agrees (`checker/i6_settle.py`)
 
-- **I6a** (liveness) Every ok op with a terminal state in `checker/_history.py:TERMINAL` has a deduplicated event of its machine in that state, or `error`/`failed`, or for move and back a Moving DONE or FAILED, with `R` in `W(o)`. Every other op (synchronous ops, and errors) has `t_ack(o) <= t_req(o) + B`.
+- **I6a** (liveness) Every op has `t_ack(o) <= t_req(o) + bound(o)`; the driver gives up at that deadline and records `error:timeout`, so a hang fails here. Every ok op with a terminal state in `checker/_history.py:TERMINAL` also has a deduplicated event of its machine in that state, or `failed`, or for move and back a Moving DONE or FAILED, with `R` in `W(o)`, unless the machine was already in that state when the op was asked (its latest phase event before `t_req(o)` names it). virtax sends a phase event only when the phase changes (`control/bin/src/cluster.rs`, `differences_since`, at v0.1.20), so a forced stop of a stopped machine has no event of its own and is settled by its ack. For a waited op, an event that a later op on the machine (already asked when the event arrived) could have caused is credited to that later op, so a lost change is not covered by the next op's; an op not waited for may be ended by the op that overtakes it.
   An operation virtax accepted must finish or fail within `B`; a hang is a bug (issues #2058, #2051, #2726).
 - **I6a'** (no exit without cause) For every event `e` of machine `m` in a leave state (`paused, hibernated, stopped, removed, exited, error, failed`): some op on `m` has `t_req ∈ [R(e) - B, R(e)]`, or some fault `f` with `t_send ∈ [R(e) - B, R(e)]` has a `pid_map` that names `m`.
   A machine must not stop, pause or die on its own (issue #3073).
