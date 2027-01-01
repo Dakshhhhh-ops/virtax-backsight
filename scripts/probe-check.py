@@ -13,7 +13,10 @@ VIRTAX_API_KEY (source .virtax/env). With the vx CLI (as matrix/smoke.py, docs.v
   2. captures A (hook before-capture), copies the point's boot disk and starts B from the point, and waits until
      the recorder holds an entropy record and a canary_read with before_first_write=true tagged with B's id
      (hook after-start-from-point, then the probe's reconnect as a new copy);
-  3. removes everything it made.
+  3. removes everything it made;
+  4. runs the checker (checker.check, prereg/prereg.yaml params) on what the recorder took, so a field the probe,
+     the host service and the checker name differently fails here, on real guest records. There are no driver
+     records in this history, so the checker's verdict is reported, not judged.
 
 Writes OUT.jsonl (every record the recorder took) and OUT.json (what was seen, per step). Exit 0 only if every step
 passed. This checks the wiring only; it judges nothing of virtax (that is the checker's job on trial histories).
@@ -32,6 +35,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from store import history  # noqa: E402
 from store.recorder import Recorder  # noqa: E402
 
 TAG = f"bs-check-{os.getpid()}"
@@ -151,6 +155,17 @@ def main() -> int:
     report["probe_records"] = len(probe)
     report["untagged_probe_records"] = sum(1 for r in probe if not r.get("machine"))
     report["dropped_lines"] = rec.dropped
+    try:
+        import checker
+        import yaml
+
+        with open(os.path.join(ROOT, "prereg", "prereg.yaml"), encoding="utf-8") as f:
+            params = yaml.safe_load(f)
+        found = checker.check(history.fix_lineage(history.read_history(a.out + ".jsonl")), {"lineage_parent": {}}, params)
+        report["checker"] = dict(collections.Counter(v["clause"] for v in found))
+    except Exception as e:  # noqa: BLE001 - the checker must take real records; a crash fails the check
+        report["checker"] = f"crashed: {type(e).__name__}: {e}"
+        report["ok"] = False
     with open(a.out + ".json", "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     print(json.dumps({k: v for k, v in report.items() if k != "steps"}))

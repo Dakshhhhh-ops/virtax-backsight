@@ -3,7 +3,8 @@
 
 For each <row>/<arm>/<release>/<seed>.jsonl: records per src, probe records per kind and per machine, probe records
 with no machine (the host service's WhoIs found none), and the verdict (harness_error, violations by clause).
-Prints a table and writes the same as JSON. Exit 1 when there is no history at all.
+Prints a table and writes the same as JSON. Exit 1 when there is no history at all; with --strict, also when a
+trial has a harness error, no verdict, or no probe record tagged with a machine.
 """
 
 from __future__ import annotations
@@ -45,6 +46,8 @@ def one(path: str) -> dict:
 
 def main(argv: list[str]) -> int:
     out_path = None
+    strict = "--strict" in argv
+    argv = [x for x in argv if x != "--strict"]
     if "--out" in argv:
         i = argv.index("--out")
         out_path = argv[i + 1]
@@ -64,7 +67,14 @@ def main(argv: list[str]) -> int:
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(rows, f, indent=2)
-    return 0 if rows else 1
+    if not rows:
+        return 1
+    bad = [r["history"] for r in rows if r.get("harness_error") or "violations" not in r
+           or sum(n for m, n in r["probe_by_machine"].items() if m != "None") == 0]
+    if strict and bad:
+        print(f"{len(bad)} of {len(rows)} trials have a harness error, no verdict or no tagged probe record: {bad}")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
