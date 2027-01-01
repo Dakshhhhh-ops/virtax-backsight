@@ -223,16 +223,17 @@ def wake_trial(tmp, lies=""):
         state = tr.probe("a", lambda t: "mA", lies, echo=f"127.0.0.1:{peer.port}")
         time.sleep(1.0)
         tr.wait_flushed(3)  # past DROP_FLUSHED (probe/src/lie.rs), so drop-flushed always has records to drop
+        # I2c judges the first read received after the wake settled, and torn-region tears the first read after the
+        # hook: a read already in flight when the wake is recorded would come first and be clean (failed CI on
+        # 2536127, c1d5631). So hibernate and wake are recorded right after a read arrives (the next is ~200 ms
+        # off), before it, not between them: the probe runs on, and a heartbeat inside a long "hibernated" span is
+        # an I4c violation (failed CI on dd06875)
+        tr.wait_read()
         t1 = tr.now()
         tr.event("mA", "hibernated", t1 + 0.001)
         tr.op("hibernate", "mA", t1, t1 + 0.002, point="H1")
         sleep_until(t1 + 0.003)
-        # I2c judges the first read received after the wake settled, and torn-region tears the first read after the
-        # hook: a read already in flight when the wake is recorded would come first and be clean (failed CI on
-        # 2536127, c1d5631). So the wake is recorded right after a read arrives, and the hook follows its ack, as the
-        # guest sees it on virtax
-        tr.wait_read()
-        t2 = tr.now()
+        t2 = tr.now()  # the hook follows the wake's ack, as the guest sees it on virtax
         t3 = tr.now()
         tr.event("mA", "running", t3 + 0.001)
         tr.op("wake", "mA", t2, t3 + 0.002, point="H1")
