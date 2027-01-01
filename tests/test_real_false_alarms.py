@@ -29,6 +29,7 @@ FIXTURES = {
     "2447-F-0.1.25-13275012211763023420-i1c": 53148413090,
     "2051-F-0.1.22-5453916417506916005-i1c": 53144821752,
     "2058-P-0.1.20-14502255285767560638-i1b": 53141895848,  # probe records within 3 s of the settled marker
+    "1987-F-0.1.20-13275012211763023420-i1d": 53148837222,  # timers, and heartbeats within 0.4 s of a late one
 }
 
 
@@ -148,3 +149,44 @@ def test_the_flagged_sample_was_taken_before_the_settled_marker():
     st = next(r["rt"] for r in h if r["src"] == "harness" and r.get("kind") == "settled")
     flagged = next(r for r in _clocks(h) if r["rt"] > st and abs(r["real"] / 1e9 - r["rt"]) > 0.15)
     assert flagged["rt"] - st < 0.005 and flagged["host_rt"] < st - 0.1
+
+
+# --- I1d: timers late by a capture's freeze ----------------------------------------------------------------------
+# #1987 F (0.1.20) takes ~120 captures of a running machine. Four timers fired 6 to 90 ms late, each while a capture
+# of its machine was in progress, and each across a gap of 60 to 120 ms in the guest's 20 ms heartbeats: the guest
+# was frozen for the cut, and on 0.1.20 its clock ran on, so the timer came due while it could not run. I1d now
+# excuses lateness up to the time its wait overlapped a hold virtax makes by design (capture, pause, hibernate,
+# move, fork); a timer that fires early, or late beyond the hold plus epsilon_t, is still reported.
+
+def _late_timers(h):
+    eps = PARAMS["epsilon_t"] * 1e9
+    return [r for r in h if r["src"] == "probe" and r.get("kind") == "timer" and r["t1"] - r["t0"] - r["d"] > eps]
+
+
+def test_timers_late_by_a_capture_freeze_are_excused():
+    h, env = load("1987-F-0.1.20-13275012211763023420-i1d")
+    late = _late_timers(h)
+    assert len(late) == 4
+    hb = sorted((r for r in h if r["src"] == "probe" and r.get("kind") == "heartbeat"), key=lambda r: r["host_rt"])
+    caps = [r for r in h if r["src"] == "driver" and r["op"] == "capture"]
+    for t in late:
+        t_end, wait = t["host_rt"], (t["t1"] - t["t0"]) / 1e9
+        # a capture of the machine was in progress during the wait
+        assert any(c["t_req"] < t_end and c["t_ack"] > t_end - wait for c in caps if c["machine"] == t["machine"])
+        # and the guest's heartbeats stopped for longer than the lateness while it waited
+        near = [r["host_rt"] for r in hb if t_end - wait - 0.2 <= r["host_rt"] <= t_end + 0.2]
+        assert max(b - a for a, b in zip(near, near[1:])) > (t["t1"] - t["t0"] - t["d"]) / 1e9
+    assert "I1d" not in clauses(h, env)
+
+
+def test_the_same_timers_without_the_captures_are_late():
+    h, env = load("1987-F-0.1.20-13275012211763023420-i1d")
+    no_caps = [r for r in h if not (r["src"] == "driver" and r["op"] == "capture")]
+    assert clauses(no_caps, env).count("I1d") == 4
+
+
+def test_late_beyond_the_hold_is_still_reported():
+    h, env = load("1987-F-0.1.20-13275012211763023420-i1d")
+    t = _late_timers(h)[0]
+    worse = [dict(r, t1=r["t1"] + int(5e9)) if r is t else r for r in h]  # 5 s more: far past any capture
+    assert clauses(worse, env) == ["I1d"]

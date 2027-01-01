@@ -272,13 +272,33 @@ def m17(h, env, p, rng):
     return out, env
 
 
+def _held(h):
+    """Host-clock spans in which virtax may hold a machine's guest still (checker/i1_clocks.py I1d), per machine,
+    taken wide: op request to the next op's ack on the machine for a capture, pause, hibernate, move or back; a
+    fork's request to its ack on the parent."""
+    ops = sorted((r for r in h if r["src"] == "driver"), key=lambda o: o["t_req"])
+    w = {}
+    for o in ops:
+        if o["op"] in ("capture", "pause", "hibernate", "move", "back"):
+            later = [x for x in ops if x.get("machine") == o["machine"] and x["t_req"] > o["t_req"]]
+            w.setdefault(o["machine"], []).append((o["t_req"], later[0]["t_ack"] if later else float("inf")))
+        elif o["op"] == "fork":
+            w.setdefault((o.get("args") or {}).get("parent"), []).append((o["t_req"], o["t_ack"]))
+    return w
+
+
 def m18(h, env, p, rng):
-    """I1d: a guest timer fires past its deadline + epsilon_t (vCPU descheduled, or the timer not re-armed on restore)."""
-    timers = _kind(h, "timer")
+    """I1d: a timer of a running guest fires past its deadline + epsilon_t (vCPU descheduled, or the timer not
+    re-armed on restore). Only timers whose wait, with the added lateness, lies outside every span in which virtax
+    may hold the guest still: there I1d excuses lateness up to the hold (e_timer_through_hold)."""
+    eps = int(float(p["epsilon_t"]) * NS)
+    held = _held(h)
+    timers = [r for r in _kind(h, "timer")
+              if not any(a < r["rt"] and b > r["rt"] - (r["t1"] - r["t0"]) / NS - 2 * eps / NS
+                         for a, b in held.get(r["machine"], ()))]
     if not timers:
         return None
     r = rng.choice(timers)
-    eps = int(float(p["epsilon_t"]) * NS)
     return _replace(h, r, dict(r, t1=r["t0"] + r["d"] + eps + rng.randint(1, eps))), env
 
 
@@ -413,6 +433,32 @@ def e_timer_edges(h, env, p, rng):
     return out, env
 
 
+def e_timer_through_hold(h, env, p, rng):
+    """A timer whose wait spans a pause or hibernate fires late by the time the machine sat held: a guest clock that
+    runs on through a suspension (virtax before 0.1.25 for a pause) makes it so, and I1d excuses the hold."""
+    ops = sorted((r for r in h if r["src"] == "driver"), key=lambda o: o["t_req"])
+    cands = []
+    for o in ops:
+        if o["op"] in ("pause", "hibernate") and o["status"] == "ok":
+            later = [x for x in ops if x.get("machine") == o["machine"] and x["t_req"] > o["t_req"]]
+            if later and later[0]["t_ack"] is not None:
+                cands.append((o, later[0]))
+    mine = {o["machine"]: r for r in _kind(h, "timer") for o, _ in cands if r["machine"] == o["machine"]}
+    cands = [(o, n) for o, n in cands if o["machine"] in mine]
+    if not cands:
+        return None
+    o, nxt = rng.choice(cands)
+    like = mine[o["machine"]]
+    rt = nxt["t_ack"] + 0.002
+    d = like["d"]
+    late = int((rt - o["t_req"]) * NS) - d + rng.randint(0, int(float(p["epsilon_t"]) * NS))  # the whole hold
+    t0 = like["t1"] + 1
+    rec = dict(like, id=_fresh_id(h, "timer-held"), rt=rt, seq=max(r["seq"] for r in _kind(h, "timer")) + 10**6,
+               t0=t0, t1=t0 + d + late)
+    rec.pop("host_rt", None)
+    return sorted(h + [rec], key=lambda r: r["rt"]), env
+
+
 def e_failed_move_stays(h, env, p, rng):
     """A move virtax rolled back before switch-over (Moving FAILED, op errors): the stream stays on its worker."""
     cands = []
@@ -460,6 +506,7 @@ EQUIVALENT = {
     "duplicate_events": e_duplicate_events, "add_k_inflight_heartbeats": e_add_inflight,
     "delay_within_epsilon": e_delay_within_eps,
     "realtime_within_rtt": e_realtime_within_rtt, "suspend_slack": e_suspend_slack,
-    "timer_edges": e_timer_edges, "failed_move_stays": e_failed_move_stays,
+    "timer_edges": e_timer_edges, "timer_through_hold": e_timer_through_hold,
+    "failed_move_stays": e_failed_move_stays,
     "echo_replies_later": e_echo_replies_later,
 }

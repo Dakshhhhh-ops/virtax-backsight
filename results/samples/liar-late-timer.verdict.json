@@ -3,7 +3,7 @@
   "violations": [
     {
       "clause": "I1d",
-      "detail": "timer fired 1000096711 ns from its deadline",
+      "detail": "timer fired 1000096711 ns from its deadline, 7581472 ns of it while virtax held the guest",
       "record_ids": [
         "r278"
       ]

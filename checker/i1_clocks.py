@@ -25,7 +25,18 @@ I1c  forall c, forall consecutive s_i, s_{i+1} in S_c that straddle a suspension
      SWITCHING_OVER step. (The request t_req is not one: virtax runs the guest on
      after it, for seconds before a hibernation, so the pair around t_req can be
      two samples of a running guest while the suspended pair goes unjudged.)
-I1d  forall `timer` records: 0 <= t1 - (t0 + d) <= epsilon_t.
+I1d  forall `timer` records r of machine m:
+         0 <= late(r)  and  late(r) - held(r) <= epsilon_t
+     where late(r) = t1 - (t0 + d), and held(r) is how much of the timer's wait
+     overlaps the times virtax may hold m's guest still by design: from t_req
+     of a capture of m to its point's readiness (checker._history.Index.ready_t,
+     at most B), from t_req of a fork of m to its ack, from t_req of a move or
+     back to its ack, and from t_req of a pause or hibernate to the ack of the
+     next op on m (the resume or wake). The wait is placed on the host clock as
+     [H(r) - (t1 - t0), H(r)], H(r) = host_rt(r), or R(r) without it. A guest
+     clock that runs on through such a hold (virtax before 0.1.25 for a pause;
+     a capture's freeze) makes a timer late by the hold, which is not a late
+     timer; a timer firing before its deadline is never excused.
 
 settled(t): a harness 'settled' marker precedes t with no op t_req or fault
 t_send in between. host_rt and R are both the runner host's clock (one node).  All params are seconds; guest values are ns. The clock
@@ -86,13 +97,50 @@ def i1c(ix):
     return out
 
 
+def _held_windows(ix, machine):
+    """[start, end] host-clock spans in which virtax may hold `machine`'s guest still by design (I1d)."""
+    w = []
+    for o in ix.ops_on[machine]:
+        t_ack = o.get("t_ack")
+        if t_ack is None:
+            continue
+        if o["op"] == "capture":
+            w.append((o["t_req"], min(ix.ready_t(o) if ok(o) else t_ack, o["t_req"] + ix.B)))
+        elif o["op"] in ("move", "back"):
+            w.append((o["t_req"], t_ack))
+        elif o["op"] in ("pause", "hibernate"):
+            nxt = ix._next_ack.get(o["id"]) or ix.next_op_t(o)
+            w.append((o["t_req"], nxt))
+    w += [(o["t_req"], o["t_ack"]) for o in ix.ops
+          if o["op"] == "fork" and (o.get("args") or {}).get("parent") == machine and o.get("t_ack") is not None]
+    return w
+
+
+def _overlap(lo, hi, windows):
+    """Length of [lo, hi] covered by the union of `windows`."""
+    total, end = 0.0, lo
+    for a, b in sorted(windows):
+        a, b = max(a, end), min(b, hi)
+        if b > a:
+            total += b - a
+            end = b
+    return total
+
+
 def i1d(ix):
     eps = float(ix.p["epsilon_t"]) * NS
+    held_on = {}
     out = []
     for r in ix.probe["timer"]:
         late = r["t1"] - (r["t0"] + r["d"])
-        if late < 0 or late > eps:
-            out.append(V("I1d", [r], f"timer fired {late} ns from its deadline"))
+        m = r.get("machine")
+        if m not in held_on:
+            held_on[m] = _held_windows(ix, m)
+        t_end = r.get("host_rt", r["rt"])
+        held = _overlap(t_end - (r["t1"] - r["t0"]) / NS, t_end, held_on[m]) * NS if late > eps else 0
+        if late < 0 or late - held > eps:
+            out.append(V("I1d", [r], f"timer fired {late} ns from its deadline"
+                                     + (f", {held:.0f} ns of it while virtax held the guest" if held else "")))
     return out
 
 

@@ -91,3 +91,19 @@ a backlog draining between the host service and the recorder, not a wrong guest 
 service 0.14 s before the settled marker, so it was not taken at a settled instant either. `rtt` already measures
 exactly the probe to host service leg, which is the leg `host_rt` closes. Regression test from that history:
 `tests/test_real_false_alarms.py`.
+
+## 2027-01-01: I1d excuses the time virtax holds the guest still
+
+What changed: I1d was `0 <= late <= epsilon_t` for every timer. It is now `0 <= late` and `late - held <= epsilon_t`,
+where `held` is how much of the timer's wait (placed on the host clock from the timer record's `host_rt`) overlaps a
+time virtax may hold the machine's guest still by design: a capture from its request to its point's readiness (at
+most `B`), a fork on its parent from request to ack, a move or back from request to ack, a pause or hibernate from
+its request to the ack of the next op on the machine. `epsilon_t` unchanged. Mutant M18 now picks a timer whose wait
+overlaps no hold; a new equivalent mutant (`timer_through_hold`) makes a timer late by a whole pause it spans.
+
+Why: on #1987 F (0.1.20, run 53148837222) 1 to 4 timers per trial fired 6 to 90 ms late. Every one of them waited
+across a capture of its machine, and across a 60 to 120 ms gap in that machine's 20 ms heartbeats: the guest was
+frozen for the capture's cut, and on 0.1.20 the guest clock runs on through it, so the timer came due while the guest
+could not run. That is how a capture works, not a late timer. The remaining lateness outside any hold (6 to 9 ms on
+#1987 P, 0.1.19, run 53146226267) is a running guest on a loaded runner, left to the calibration of `epsilon_t`.
+Regression tests from the #1987 F history: `tests/test_real_false_alarms.py`.

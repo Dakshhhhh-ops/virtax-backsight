@@ -24,7 +24,6 @@ STOP_GRACE_S = 10.0
 # The states store/recorder.py's event_record gives (docs/history-schema.md): a virtax Phase, removed, failed.
 FAIL_STATES = {"failed"}
 LEAVE_STATES = {"paused", "hibernated", "stopped", "removed", "failed"}
-SUSPEND_OPS = {"pause", "hibernate", "move", "back"}
 ORIGIN_OPS = {"fork", "start_from_point"}
 
 
