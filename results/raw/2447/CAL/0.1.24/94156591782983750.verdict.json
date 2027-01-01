@@ -1,0 +1,21 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1c",
+      "detail": "guest clock ran 12.060910 s across a suspension (allowed 0.033051 s)",
+      "record_ids": [
+        "r2724",
+        "r2740"
+      ]
+    },
+    {
+      "clause": "I1c",
+      "detail": "guest clock ran 18.151207 s across a suspension (allowed 0.036974 s)",
+      "record_ids": [
+        "r8609",
+        "r8623"
+      ]
+    }
+  ]
+}

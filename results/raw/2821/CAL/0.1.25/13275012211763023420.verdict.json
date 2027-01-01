@@ -1,0 +1,21 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6b",
+      "detail": "guest disk 268435456 != API 402653184",
+      "record_ids": [
+        "r87213",
+        "r3845"
+      ]
+    },
+    {
+      "clause": "I6b",
+      "detail": "guest disk 268435456 != API 402653184",
+      "record_ids": [
+        "r92366",
+        "r3845"
+      ]
+    }
+  ]
+}

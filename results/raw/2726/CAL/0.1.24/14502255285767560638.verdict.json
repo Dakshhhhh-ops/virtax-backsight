@@ -1,0 +1,19 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 5018849 ns from its deadline",
+      "record_ids": [
+        "r48994"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop not acked within its bound (30 s)",
+      "record_ids": [
+        "r83418"
+      ]
+    }
+  ]
+}

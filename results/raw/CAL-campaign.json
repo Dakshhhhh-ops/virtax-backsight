@@ -1,0 +1,196 @@
+{
+  "arms": [
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I6a"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 6,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.20",
+      "row": "2058",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I6a"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 10,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.20",
+      "row": "2051",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I5"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 10,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.26",
+      "row": "2980",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I1c"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 10,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.24",
+      "row": "2447",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I3c"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 10,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.19",
+      "row": "1987",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I6a"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 10,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.24",
+      "row": "2726",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I6b"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 10,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.25",
+      "row": "2821",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I6b"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 0,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.26",
+      "row": "2979",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I6a'"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 0,
+      "n": 10,
+      "next": [],
+      "not_valid": 0,
+      "reason": null,
+      "release": "0.1.27",
+      "row": "3073",
+      "state": "complete",
+      "valid": 10
+    },
+    {
+      "arm": "CAL",
+      "clauses": [
+        "I4c"
+      ],
+      "extra_max": 10,
+      "extra_used": 0,
+      "flagged": 0,
+      "n": 10,
+      "next": [
+        16147966391942989249,
+        16624910086034406382,
+        3014876829568703386,
+        16001355513281127803,
+        5997049072615715504,
+        1777058263770017631,
+        13993297089882725878,
+        8951486411584636539,
+        14414906982627935080,
+        1425185351163603970
+      ],
+      "not_valid": 10,
+      "reason": null,
+      "release": "0.1.28",
+      "row": "3140",
+      "state": "running",
+      "valid": 0
+    }
+  ],
+  "not_runnable": [],
+  "seeds_override": null,
+  "step": "CAL",
+  "totals": {
+    "complete": 9,
+    "incomplete": 0,
+    "pending": 0,
+    "running": 1
+  },
+  "void_due": [],
+  "voided_now": []
+}

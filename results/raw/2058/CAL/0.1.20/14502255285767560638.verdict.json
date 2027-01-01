@@ -1,0 +1,19 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6a",
+      "detail": "start_from_point not acked within its bound (30 s)",
+      "record_ids": [
+        "r31958"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop on mch_d1de611bf85b765b1bfe reached no terminal event in its window",
+      "record_ids": [
+        "r166606"
+      ]
+    }
+  ]
+}
