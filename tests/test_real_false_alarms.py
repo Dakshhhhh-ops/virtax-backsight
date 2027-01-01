@@ -28,6 +28,7 @@ FIXTURES = {
     "1987-F-0.1.20-13275012211763023420-i2b": 53148837222,
     "2447-F-0.1.25-13275012211763023420-i1c": 53148413090,
     "2051-F-0.1.22-5453916417506916005-i1c": 53144821752,
+    "2058-P-0.1.20-14502255285767560638-i1b": 53141895848,  # probe records within 3 s of the settled marker
 }
 
 
@@ -118,3 +119,32 @@ def test_i1c_judges_the_pair_across_the_suspension(name):
         a, b = (byid[i] for i in x["record_ids"])
         assert b["rt"] - a["rt"] > 1.0, (a["rt"], b["rt"])
         assert b["mono"] - a["mono"] < 0.2e9  # and across it the clock stood still
+
+
+# --- I1b: the recorder leg lagged, not the guest clock ---------------------------------------------------------------
+# #2058 P (0.1.20, a P arm but the clause is not the row's): one settled clock sample was 0.159 s off the recorder's
+# rt. Over the same seconds the guest's real minus the host service's host_rt held at -0.015 s while rt - host_rt grew
+# from 0.0002 to 0.144 s: a backlog draining between the host service and the recorder. I1b now compares with host_rt,
+# stamped on the same host as the line arrives; rt only where host_rt is absent.
+
+def _clocks(h):
+    return [r for r in h if r["src"] == "probe" and r.get("kind") == "clock"]
+
+
+def test_i1b_reads_host_rt_not_the_recorder_leg():
+    h, env = load("2058-P-0.1.20-14502255285767560638-i1b")
+    assert all("host_rt" in r for r in _clocks(h))
+    assert max(r["rt"] - r["host_rt"] for r in _clocks(h)) > 0.1  # the backlog is in the fixture
+    assert "I1b" not in clauses(h, env)
+    stripped = [{k: v for k, v in r.items() if k != "host_rt"} if r in _clocks(h) else r for r in h]
+    assert clauses(stripped, env).count("I1b") == 1  # without host_rt the rt fallback sees the lag, as before
+
+
+def test_the_flagged_sample_was_taken_before_the_settled_marker():
+    """The 0.159 s sample reached the recorder 4 ms after the settled marker but the host service had it 0.14 s
+    before: it was sampled while unsettled, so settled() is asked at host_rt too. (That settled window lasts 5 ms,
+    up to the cleanup's first op; a wrong guest clock against host_rt is what the real-skew liar run checks.)"""
+    h, env = load("2058-P-0.1.20-14502255285767560638-i1b")
+    st = next(r["rt"] for r in h if r["src"] == "harness" and r.get("kind") == "settled")
+    flagged = next(r for r in _clocks(h) if r["rt"] > st and abs(r["real"] / 1e9 - r["rt"]) > 0.15)
+    assert flagged["rt"] - st < 0.005 and flagged["host_rt"] < st - 0.1

@@ -76,3 +76,18 @@ so the pair around `t_req` was two samples of a running guest (reported at 100 m
 while the pair that spans the hibernation was never judged. The clause is about the clock across the time the machine
 is suspended; the reported suspension is inside that time. Regression tests from both histories:
 `tests/test_real_false_alarms.py`.
+
+## 2027-01-01: I1b compares the guest clock with the host service's receive time
+
+What changed: I1b read `|real(r) - R(r)|` with `settled(R(r))`, `R` the recorder's receive time. It now reads
+`H(r) = host_rt(r)`, the host service's receive time (stamped on the same host as the line arrives), for both the
+error and the settled test, and `R(r)` only for a record without `host_rt`. `epsilon_rt` and the `rtt/2` allowance
+unchanged. I1a and I1d read guest times only, and I1c reads `R` only to place a sample before or after a suspension
+instant, so none of them has this dependency.
+
+Why: on #2058 P (0.1.20, run 53141895848, seed 14502255285767560638) a settled clock sample was 0.159 s off `R`.
+Over those seconds the guest's real minus `host_rt` held at -0.015 s while `R - host_rt` grew from 0.0002 to 0.144 s:
+a backlog draining between the host service and the recorder, not a wrong guest clock. The sample reached the host
+service 0.14 s before the settled marker, so it was not taken at a settled instant either. `rtt` already measures
+exactly the probe to host service leg, which is the leg `host_rt` closes. Regression test from that history:
+`tests/test_real_false_alarms.py`.

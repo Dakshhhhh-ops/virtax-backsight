@@ -20,7 +20,8 @@ Reading of the schema (docs/history-schema.md), where it leaves a choice open:
   checker/i6_settle.py for the window of an op not waited for.
 - Event `state` uses the recorder's vocabulary: running, paused, hibernated,
   stopped (virtax phases), removed, failed (a called-off op).
-- Optional fields, judged only when present: probe `clock.rtt` (ns, I1b),
+- Optional fields, judged only when present: probe `clock.rtt` (ns, I1b) and
+  `host_rt` (I1b reads it in place of `rt` when present),
   probe `echo` / `echo_req` (I6b; only rows that give the probe an echo peer)
   and driver `args.disk_bytes` (I6b; no producer yet, see i6_settle),
   harness `pool_used` with env `pool_baseline` (I6c).

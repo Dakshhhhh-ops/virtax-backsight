@@ -4,10 +4,16 @@ Let C be the set of copies c = (machine, lineage, boot) and S_c the `clock`
 probe samples of c ordered by probe seq (a reboot starts a new c).
 
 I1a  forall c, forall consecutive s_i, s_{i+1} in S_c: mono(s_{i+1}) >= mono(s_i).
-I1b  forall clock samples r with settled(R(r)):
-         |real(r)/1e9 - R(r)| <= epsilon_rt + rtt(r)/2
+I1b  forall clock samples r with settled(H(r)):
+         |real(r)/1e9 - H(r)| <= epsilon_rt + rtt(r)/2
+     where H(r) = host_rt(r), the host service's receive time, stamped on the
+     host the guest runs on as the line arrives, or R(r) for a record without
+     host_rt (histories from a host service that does not stamp it).
      (rtt(r): the probe's last measured probe -> host service round trip, ns;
-     0 if not recorded. The host service -> recorder leg is inside epsilon_rt.)
+     0 if not recorded. H is the far end of exactly that leg. R is not used
+     when host_rt is there: the host service -> recorder leg queues, and a
+     backlog draining there delays R by up to hundreds of ms while the guest's
+     clock is right.)
 I1c  forall c, forall consecutive s_i, s_{i+1} in S_c that straddle a suspension
      instant u of c's machine, i.e. R(s_i) <= u <= R(s_{i+1}):
          mono(s_{i+1}) - mono(s_i) <= pi + epsilon_t
@@ -22,7 +28,7 @@ I1c  forall c, forall consecutive s_i, s_{i+1} in S_c that straddle a suspension
 I1d  forall `timer` records: 0 <= t1 - (t0 + d) <= epsilon_t.
 
 settled(t): a harness 'settled' marker precedes t with no op t_req or fault
-t_send in between.  All params are seconds; guest values are ns. The clock
+t_send in between. host_rt and R are both the runner host's clock (one node).  All params are seconds; guest values are ns. The clock
 record's `tsc` is raw cycles and no clause reads it.
 """
 from bisect import bisect_left
@@ -42,11 +48,12 @@ def i1b(ix):
     eps = float(ix.p["epsilon_rt"])
     out = []
     for r in ix.probe["clock"]:
-        if not ix.settled(r["rt"]):
+        h = r.get("host_rt", r["rt"])
+        if not ix.settled(h):
             continue
-        err = abs(r["real"] / NS - r["rt"])
+        err = abs(r["real"] / NS - h)
         if err > eps + r.get("rtt", 0) / NS / 2:
-            out.append(V("I1b", [r], f"realtime off by {err:.6f} s"))
+            out.append(V("I1b", [r], f"realtime off by {err:.6f} s from the host service's receive time"))
     return out
 
 

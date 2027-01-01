@@ -10,10 +10,10 @@ What Backsight trusts, and why:
 
 | Component | Trusted for | Why that is reasonable |
 |---|---|---|
-| Recorder (`store/recorder.py`) | Its own receive time `rt`, one clock for every record in a trial | It runs on the runner host, outside virtax, and stamps every record on arrival. Ordering claims use only `rt`, never guest time against host time, except in I1b, which is exactly the check that they agree. |
+| Recorder (`store/recorder.py`) | Its own receive time `rt`, one clock for every record in a trial | It runs on the runner host, outside virtax, and stamps every record on arrival. Ordering claims use only `rt`, never guest time against host time, except in I1b, which is exactly the check that they agree and compares the guest with the host service's stamp instead (next row). |
 | Driver (`driver/driver.py`) | What it asked for and what virtax answered (`t_req`, `t_ack`, `status`) | It is the client; these are its own observations. |
 | Probe (`probe/`) | Honest reporting of what the guest sees, except in liar modes | It is our code running inside the guest. Liar modes exist to show that the rest of the pipeline notices when this trust is broken (section 8). |
-| Host service (`hostsvc/`) | Which machine and worker sent a probe line | The attribution is virtax's own answer to `virtax.cluster.Hosted/WhoIs` for the peer IPv4 address. A probe's claim about its worker is ignored unless the host service is started with `trust_worker_claim` (liar self-test clusters only). |
+| Host service (`hostsvc/`) | Which machine and worker sent a probe line, and when the line reached it (`host_rt`) | The attribution is virtax's own answer to `virtax.cluster.Hosted/WhoIs` for the peer IPv4 address. A probe's claim about its worker is ignored unless the host service is started with `trust_worker_claim` (liar self-test clusters only). |
 | GitHub runner | A fresh, single-node virtax install per block | virtax has no uninstall, so every block starts on a new runner (`matrix/install.sh`). |
 
 Out of scope: a hostile guest, security of the virtax API, performance, and anything that needs more than one worker (section 4 of [limits.md](limits.md)).
@@ -52,7 +52,7 @@ Let `S_c` be the `clock` samples of copy `c`, ordered by probe `seq`.
 
 - **I1a** For every copy `c` and consecutive `s_i, s_{i+1}` in `S_c`: `mono(s_{i+1}) >= mono(s_i)`.
   A guest whose `CLOCK_MONOTONIC` goes backwards breaks every timeout, lease and rate limiter inside it.
-- **I1b** For every clock sample `r` with `settled(R(r))`: `|real(r)/1e9 - R(r)| <= epsilon_rt + rtt(r)/2` (`rtt = 0` when not recorded).
+- **I1b** For every clock sample `r` with `settled(H(r))`: `|real(r)/1e9 - H(r)| <= epsilon_rt + rtt(r)/2` (`rtt = 0` when not recorded), where `H(r)` is the host service's receive time `host_rt`, stamped on the host the guest runs on as the line arrives, or `R(r)` for a record without it. `rtt` is the round trip of exactly the probe to host service leg that `H` closes. The recorder's `R` is not used when `host_rt` is there: the host service to recorder leg queues, and on a #2058 smoke run (0.1.20, run 53141895848) a backlog draining there put `R` 0.144 s behind `host_rt` while the guest clock held 0.015 s from `host_rt`, which read against `R` was a 0.159 s error (prereg/CHANGELOG.md, 1 Jan 2027).
   After things settle, a restored or woken machine's wall clock must be right, or TLS, logs and token expiry go wrong.
 - **I1c** For consecutive `s_i, s_{i+1}` of a copy on machine `m` that straddle a suspension instant `u` of `m`, that is `R(s_i) <= u <= R(s_{i+1})`: `mono(s_{i+1}) - mono(s_i) <= pi + epsilon_t`. A suspension instant is a moment virtax has reported `m` suspended: for an ok pause or hibernate, its `t_ack` when the driver waited for it, otherwise the `R` of its terminal event if that came before the next op on `m`; for a move or back, the `R` of a SWITCHING_OVER step. The probe samples the clock every `pi` on fixed deadlines, so two consecutive samples of a running guest are `pi` apart plus its wake-up jitter, and across a suspension the guest clock may advance by that much and no more.
   virtax 0.1.25 and later promise the guest clock stands still while the machine is suspended; a jump means timers fire early after every pause or move.
