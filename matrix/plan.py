@@ -227,9 +227,30 @@ def markdown(st: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def select(root: str, out: str | None = None) -> str:
+    """Apply the preregistered S1 rule (prereg/s1_selection.yaml) to finished calibration and write prereg/s1.yaml.
+    Refuses while calibration is unfinished, and never rewrites an s1.yaml already committed."""
+    out = out or os.path.join(runner.ROOT, "prereg", "s1.yaml")
+    if os.path.exists(out):
+        raise SystemExit(f"{out} exists: S1 rows are committed once, before the first S1 trial")
+    gt = {r["row"]: r for r in tables._yaml(os.path.join(runner.ROOT, "prereg", "ground_truth.yaml"))["rows"]}
+    arms, done = tables.calibration_arms(root, gt)
+    if not done:
+        raise SystemExit("calibration is not finished: run it (stage cal) and collect, then select")
+    rows = tables.select_s1({c: (a["x"], a["n"]) for c, a in arms.items()})
+    if not rows:
+        raise SystemExit("no candidate has a calibration hit: m = 0, there is no S1 to run")
+    n = int(runner.load_yaml(os.path.join(runner.ROOT, "matrix", "run.yaml"))["queue"]["S1"]["n"])
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# Written by `python -m matrix.plan select cal` from the calibration counts in results/tables/calibration.md,\n"
+                "# by the rule in prereg/s1_selection.yaml. Commit before the first S1 trial.\n"
+                f"rows: [{', '.join(repr(r) for r in rows)}]\nn: {n}\n")
+    return f"wrote {out}: rows {rows}, m = {len(rows)}, n = {n} per arm"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=("plan", "status", "collect"))
+    ap.add_argument("cmd", choices=("plan", "status", "collect", "select"))
     ap.add_argument("stage", choices=sorted(STEPS))
     ap.add_argument("dirs", nargs="*", help="collect: downloaded artifact directories")
     ap.add_argument("--seeds", type=int, help="smoke run: only the first K seeds per arm, under results/quick/")
@@ -257,6 +278,9 @@ def main(argv=None) -> int:
         print(f"merged {copied} files from {len(a.dirs)} artifacts into {raw}; voided {len(voided)} blocks",
               file=sys.stderr)
         print(markdown(st))
+        return 0
+    if a.cmd == "select":
+        print(select(root), file=sys.stderr)
         return 0
     st = status(cfg, step, root, gate)
     if a.cmd == "status":

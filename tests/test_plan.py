@@ -195,3 +195,23 @@ def test_campaign_blocks_call_trial_with_inputs_it_declares():
     assert "FIRST" in trials["env"] and "scripts/run-row.sh" in trials["run"]
     assert "push" not in campaign[True] and campaign["permissions"] == {"contents": "read"}
     assert campaign[True]["workflow_dispatch"]["inputs"]["stage"]["options"] == ["quick", "cal", "s1"]
+
+
+def test_select_applies_the_preregistered_rule_once_calibration_is_finished(tmp_path):
+    import shutil
+    shutil.copytree(os.path.join(ROOT, "prereg"), tmp_path / "prereg")  # the tables read the rule from the root
+    cfg, gate, seeds = setup("CAL")
+    gt = {r["row"].lstrip("#"): r for r in yaml.safe_load(open(os.path.join(ROOT, "prereg", "ground_truth.yaml")))["rows"]}
+    hits = {"2058": 9, "2051": 9, "2980": 0, "2447": 0, "1987": 3, "2726": 5, "2821": 1, "2979": 0, "3073": 0, "3140": 0}
+    out = str(tmp_path / "s1.yaml")
+    for row, h in hits.items():
+        clause = sorted(plan.clauses(row))[0]
+        run_block(tmp_path, row, "CAL", gt[row]["P"], seeds[:10], flagged=seeds[:h], clause=clause)
+        if row == "2058":  # unfinished calibration is refused
+            with pytest.raises(SystemExit, match="not finished"):
+                plan.select(str(tmp_path), out)
+    plan.select(str(tmp_path), out)
+    s1 = yaml.safe_load(open(out))
+    assert s1 == {"rows": ["#2058", "#2051", "#2726", "#1987"], "n": 50}  # ties by the fixed order
+    with pytest.raises(SystemExit, match="exists"):
+        plan.select(str(tmp_path), out)

@@ -126,6 +126,13 @@ def select_s1(cal):
     return sorted(eligible, key=lambda c: (-cal[c][0], CANDIDATES.index(c)))[:4]
 
 
+def calibration_arms(root, gt):
+    """Each candidate's CAL arm counts, and whether calibration is finished for the rule (every candidate complete or
+    exhausted; an exhausted one counts with the hits it has)."""
+    arms = {c: counts(root, c, "CAL", gt[c]["P"], clauses_of(gt[c]), step="CAL") for c in CANDIDATES + ["#2017/#2057"]}
+    return arms, all(arms[c]["complete"] or arms[c]["exhausted"] for c in CANDIDATES)
+
+
 def fmt_ci(x, n):
     lo, hi = wilson(x, n)
     return f"{x / n:.3f} [{lo:.3f}, {hi:.3f}]"
@@ -140,7 +147,7 @@ def build(root):
     out = {}
 
     # calibration
-    arms = {c: counts(root, c, "CAL", gt[c]["P"], clauses_of(gt[c]), step="CAL") for c in CANDIDATES + ["#2017/#2057"]}
+    arms, done = calibration_arms(root, gt)
     cal = {c: (a["x"], a["n"]) for c, a in arms.items()}
     lines = ["# Calibration (10 valid P-arm trials per candidate; never counted in S1 or S2)", "",
              "| row | clause | P | hits / trials | note |", "|---|---|---|---|---|"]
@@ -155,8 +162,6 @@ def build(root):
         else:
             note = "release-level, own column" if c == "#2017/#2057" else ("not eligible (0 hits)" if x == 0 else "eligible")
         lines.append(f"| {c} | {r['clause']} | {r['P']} | {x}/{n} | {note} |")
-    # an exhausted candidate is finished for the rule: it counts with the hits it has (0 valid trials -> 0 hits)
-    done = all(arms[c]["complete"] or arms[c]["exhausted"] for c in CANDIDATES)
     lines += ["", f"Rule applied to these counts: {', '.join(select_s1(cal)) or 'none eligible'}" if done
               else "Rule not applied yet: calibration incomplete."]
     if s1 is not None and done and select_s1(cal) != s1_rows:
