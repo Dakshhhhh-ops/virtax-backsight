@@ -118,6 +118,14 @@ class Driver:
     # --- schedule -----------------------------------------------------------------------------------------------
     def run(self, schedule: dict) -> None:
         ops = schedule["ops"]
+        # A plugged disk is made before any op, as a user has it ready: made inside the schedule, it would put a disk
+        # create (about 1 s) between the plug and the ops before it, and #2058 needs the plug in the same worker pass
+        # as the captures asked just before it. Not an op under test, but it must not hang the trial.
+        for o in ops:
+            if o["op"] == "plug":
+                a = o["args"]
+                self._bounded(self.client, self.bound_s, lambda c, a=a: self._disk(
+                    c, a.get("disk_size", 1 << 30), a["disk"], f"backsight-{a['disk']}"))
         i = 0
         while i < len(ops):
             group = ops[i]["args"].get("group")
@@ -440,15 +448,10 @@ class Driver:
     def _grow(self, client, o):
         return client.disk.grow(self.ids[o["args"]["disk"]], o["args"]["size"]), None, None
 
-    def _prep_plug(self, client, o):
-        # the disk is made before t_req, so the plug reaches the worker right after the ops before it (#2058)
-        a = o["args"]
-        return self._disk(client, a.get("disk_size", 1 << 30), a["disk"], f"backsight-{a['disk']}")
-
     def _plug(self, client, o):
         vx = _virtax()
-        return client.machine.plug(self.ids[o["machine"]], vx.BlockDevice(disk=o["_prep"].id, name=o["args"]["name"])), \
-            None, None
+        return client.machine.plug(self.ids[o["machine"]], vx.BlockDevice(disk=self.ids[o["args"]["disk"]],
+                                                                          name=o["args"]["name"])), None, None
 
     def _unplug(self, client, o):
         return client.machine.unplug(self.ids[o["machine"]], o["args"]["name"]), None, None

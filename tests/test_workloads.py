@@ -1,5 +1,5 @@
 """Row workloads against their issues' reproductions (driver/workloads/r<row>.py): the op sequence, the waits and the
-fault plan each issue needs, and the driver behaviour they rely on (a plug's disk made before the plug is asked, a grow
+fault plan each issue needs, and the driver behaviour they rely on (a plug's disk made before the trial's first op, a grow
 of the probe's disk recorded with its size, a fault keyed to the cleanup's first op still fired after cancel)."""
 import sys
 import types
@@ -52,13 +52,13 @@ def test_2058_two_captures_not_waited_for_then_a_plug_at_once(seed):
     assert [o["point"] for o in ops[4:]] == ["p1", "p0"]  # P2 first, P1 the issue's control
 
 
-def test_2058_the_plugs_disk_is_made_before_the_plug_is_asked():
+def test_2058_the_plugs_disk_is_made_before_the_trials_first_op():
     fake = Plugging([0.0])
     _, _, o = run(fake, generate(0, "2058")["ops"])
-    assert fake.calls[:4] == [("disk.create", PROBE_DISK_BYTES), ("capture", False), ("capture", False),
-                              ("disk.create", 64 << 20)]
-    assert fake.calls[4] == ("machine.plug", "extra")
-    # the plug's own time is the plug alone: made at once after the second capture's answer
+    # the plug's disk first, then the machine's probe disk, then the captures and the plug with nothing between
+    assert fake.calls == [("disk.create", 64 << 20), ("disk.create", PROBE_DISK_BYTES), ("capture", False),
+                          ("capture", False), ("machine.plug", "extra")]
+    assert o["o3"]["t_req"] - o["o2"]["t_ack"] <= o["o3"]["args"]["after_s"] + 1e-9
     assert o["o3"]["t_ack"] - o["o3"]["t_req"] < 0.015 and o["o3"]["status"] == "ok"
 
 
