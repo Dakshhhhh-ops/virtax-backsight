@@ -106,7 +106,7 @@ export function buildModel(records, env = {}, violations = []) {
       state: lane({ id: M.id + ':state', label: 'state', src: 'event', machine: M.id }),
     };
     for (const [l] of PROBE_LANES) sub[l] = lane({ id: M.id + ':' + l, label: l, src: 'probe', machine: M.id });
-    sub.other = lane({ id: M.id + ':other', label: 'probe other', src: 'probe', machine: M.id });
+    sub.other = lane({ id: M.id + ':other', label: 'other', src: 'probe', machine: M.id });
     perMachine.set(M.id, { group: g, sub });
   }
   const events = new Map();
@@ -268,8 +268,8 @@ export class Timeline {
   fit() {
     if (!this.model) return;
     const { t0, t1 } = this.model;
-    const pad = (t1 - t0) * 0.02;
-    this.v0 = t0 - pad; this.v1 = t1 + pad;
+    const pad = (t1 - t0) * 0.03;
+    this.v0 = t0 - pad; this.v1 = t1 + pad * 2;
   }
 
   zoomAt(factor, x) {
@@ -396,6 +396,7 @@ export class Timeline {
     const mid = y + row.h / 2;
     let lastPx = -1, lastColor = '';
     const hh = row.h;
+    this._labEnd = -Infinity;
     for (; i < items.length; i++) {
       const it = items[i];
       if (it.t > this.v1) break;
@@ -410,16 +411,16 @@ export class Timeline {
         if (it.err) { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(x + .75, mid - 4.25, x2 - x - 1.5, 8.5); ctx.lineWidth = 1; }
         else roundRect(ctx, x, mid - 4, x2 - x, 8, 2);
         if (it.open) { ctx.setLineDash([3, 2]); ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x2, mid); ctx.lineTo(this.x(this.model.t1), mid); ctx.stroke(); ctx.setLineDash([]); }
-        if (x2 - x > 34 && !this.opts.compact) this.text(it.label, Math.max(x, this.plotX) + 4, mid, it.err ? col : '#fff', x2 - Math.max(x, this.plotX) - 8);
-        else if (!this.opts.compact && x2 - x <= 34) this.text(it.label, x2 + 3, mid, c.ink2, 80);
+        if (x2 - x > 34) this.lab(it.label, Math.max(x, this.plotX) + 4, mid, it.err ? col : '#fff', x2 - Math.max(x, this.plotX) - 8);
+        else this.lab(it.label, x2 + 3, mid, c.ink2, 80);
       } else if (it.shape === 'seg') {
         const x2 = Math.max(x + 1, this.x(it.t2));
         if (it.label === 'running') { ctx.globalAlpha = dim ? .1 : .28; ctx.fillStyle = col; ctx.fillRect(x, mid - 5, x2 - x, 10); ctx.globalAlpha = dim ? .18 : 1; }
         else if (it.label === 'removed' || it.label === 'failed') { ctx.strokeStyle = it.label === 'failed' ? c.ink : col; ctx.beginPath(); ctx.moveTo(x - 4, mid - 4); ctx.lineTo(x + 4, mid + 4); ctx.moveTo(x + 4, mid - 4); ctx.lineTo(x - 4, mid + 4); ctx.stroke(); }
         else { ctx.strokeStyle = col; ctx.setLineDash([3, 2]); ctx.strokeRect(x + .5, mid - 4.5, x2 - x - 1, 9); ctx.setLineDash([]); }
         ctx.fillStyle = col; ctx.fillRect(x, mid - 6, 1.5, 12);
-        if (x2 - x > 50 && !this.opts.compact) this.text(it.label, Math.max(x, this.plotX) + 5, mid, c.ink, x2 - Math.max(x, this.plotX) - 8);
-        else if (it.label === 'removed' && !this.opts.compact) this.text('removed', x + 7, mid, c.ink2, 60);
+        if (x2 - x > 50 && !this.opts.compact) this.lab(it.label, Math.max(x, this.plotX) + 5, mid, c.ink, x2 - Math.max(x, this.plotX) - 8);
+        else if (it.label === 'removed' && !this.opts.compact) this.lab('removed', x + 7, mid, c.ink2, 60);
       } else {
         const px = Math.round(x);
         if (px === lastPx && col === lastColor && it.shape === 'tick' && !this.model.cited.has(it.rec.id)) continue;
@@ -431,7 +432,7 @@ export class Timeline {
           ctx.fill(); ctx.strokeStyle = c.panel; ctx.lineWidth = 1; ctx.stroke();
         } else if (it.shape === 'marker') {
           ctx.fillRect(px, y + 3, 1, hh - 6);
-          if (!this.opts.compact) this.text(it.label, px + 3, mid, c.ink3, 70);
+          if (!this.opts.compact) this.lab(it.label, px + 3, mid, c.ink3, 70);
         } else {
           ctx.fillRect(px - .5, mid - hh * .28, 1.5, hh * .56);
         }
@@ -502,7 +503,7 @@ export class Timeline {
       ctx.fillText(fmtRel(t - this.model.t0, step), x + 3, h / 2 - 1);
     }
     ctx.fillStyle = c.ink2; ctx.font = `500 10px ${c.mono}`;
-    ctx.fillText(this.opts.compact ? 'rt' : 'rt, s from first record', 8, h / 2 - 1);
+    ctx.fillText(this.opts.compact || this.W < 600 ? 'rt, s' : 'rt, s from first record', 8, h / 2 - 1);
     // cited records on the axis
     ctx.fillStyle = c.crit;
     for (const [id] of this.model.cited) {
@@ -520,8 +521,15 @@ export class Timeline {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.H); ctx.stroke(); ctx.lineWidth = 1;
   }
 
+  // a lane label that never overlaps the previous one or runs off the right edge
+  lab(s, x, y, color, maxW) {
+    if (x < this._labEnd + 4 || x > this.W - 20) return;
+    const w = this.text(s, x, y, color, Math.min(maxW, this.W - x - 4));
+    if (w) this._labEnd = x + w;
+  }
+
   text(s, x, y, color, maxW, size) {
-    if (!s || maxW < 14) return;
+    if (!s || maxW < 14) return 0;
     const { ctx, c } = this;
     ctx.font = `400 ${size || 10.5}px ${c.mono}`; ctx.fillStyle = color; ctx.textBaseline = 'middle';
     let str = String(s);
@@ -530,6 +538,7 @@ export class Timeline {
       str += '…';
     }
     ctx.fillText(str, x, y + .5);
+    return ctx.measureText(str).width;
   }
 
   ticks() {

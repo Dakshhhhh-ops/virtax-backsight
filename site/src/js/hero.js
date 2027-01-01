@@ -4,7 +4,7 @@ import { siteData, fetchText, reducedMotion } from './common.js';
 import { Timeline, buildModel, parseJSONL } from './timeline.js';
 
 const box = document.querySelector('[data-hero]');
-if (box) start().catch(() => { box.classList.add('hero-fail'); });
+if (box) start().catch((e) => { box.classList.add('hero-fail'); console.warn('hero figure:', e); });
 
 async function start() {
   const site = await siteData();
@@ -16,19 +16,33 @@ async function start() {
   const tl = new Timeline(canvas, { compact: true, labelW: 92, axisH: 22 });
   tl.hidden.add('harness');
   tl.setModel(model);
-  // show only what the story needs: fewer probe sublanes on small screens
-  const resize = () => { tl.opts.labelW = box.clientWidth < 520 ? 72 : 92; tl.resize(); };
-  resize();
-  new ResizeObserver(resize).observe(box);
-  window.addEventListener('bs-theme', () => { tl.readColors(); tl.draw(); });
   const v = meta.violations[0];
   const hit = v && model.itemOf.get(v.record_ids[0]);
   const call = box.querySelector('.hero-call');
+  tl.layout();
+  // show only what the story needs: fewer probe sublanes on small screens
+  const resize = () => {
+    tl.opts.labelW = box.clientWidth < 520 ? 80 : 92;
+    box.style.height = Math.max(180, tl.contentH + tl.opts.axisH + (call ? call.offsetHeight || 64 : 0) + 22) + 'px';
+    tl.resize(); place();
+  };
+  // the callout sits next to the record it describes
+  const place = () => {
+    if (!call || call.hidden || !hit) return;
+    // below the lanes, where the violation's dashed line runs down to it
+    const x = tl.x(hit.it.t), w = call.offsetWidth, W = box.clientWidth;
+    call.style.left = Math.max(8, Math.min(W - w - 8, x - 24)) + 'px';
+    call.style.top = (tl.opts.axisH + tl.contentH + 10) + 'px';
+    box.style.height = (tl.opts.axisH + tl.contentH + call.offsetHeight + 22) + 'px';
+  };
+  resize();
+  new ResizeObserver(resize).observe(box);
+  window.addEventListener('bs-theme', () => { tl.readColors(); tl.draw(); });
   const cited = new Map(model.cited);
   const stopAt = hit ? hit.it.t : model.t1;
   const finish = () => {
     tl.scan = null; model.cited = cited; tl.focusViol = v ? 0 : null; if (hit) tl.selected = null;
-    tl.draw(); if (call && v) call.hidden = false;
+    tl.draw(); if (call && v) { call.hidden = false; place(); }
   };
   if (reducedMotion() || !v) { finish(); return; }
   model.cited = new Map();
@@ -45,6 +59,6 @@ async function start() {
       if (p < 1) requestAnimationFrame(step); else setTimeout(finish, 120);
     };
     requestAnimationFrame(step);
-  }, { threshold: 0.4 });
+  }, { threshold: 0.15 });
   io.observe(box);
 }

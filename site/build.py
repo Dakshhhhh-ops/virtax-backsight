@@ -676,7 +676,10 @@ def status_block(res, build, ms) -> str:
 def overview(res, build, docs, why, ms, samples_meta) -> str:
     lim = md_bullets(md_section(read("docs/limits.md"), "1. Results"))
     lim += md_bullets(md_section(read("docs/limits.md"), "2. Checker"))[:3]
-    lim_html = "".join(f"<li>{md_inline(re.match(r'(\*\*[^*]+\*\*)', b).group(1) if b.startswith('**') else b.split('.')[0] + '.')}</li>" for b in lim)
+    def lead(b):  # the bold lead and the sentence after it
+        m = re.match(r"(\*\*[^*]+\*\*)\s*(.*?(?:\.|$))(?:\s|$)", b)
+        return f"{md_inline(m.group(1))} {md_inline(m.group(2))}" if m else md_inline(b.split(". ")[0] + ".")
+    lim_html = "".join(f"<li>{lead(b)}</li>" for b in lim)
     groups = {}
     for cid, c in docs.items():
         groups.setdefault(c["group"], []).append(c)
@@ -696,10 +699,11 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
                    f'<div class="hero-view" data-hero data-sample="{esc(hero_sample["id"]) if hero_sample else ""}">'
                    f'<canvas aria-hidden="true"></canvas>'
                    f'<div class="hero-call" hidden><span class="chip chip-crit">× {esc(hero_v["clause"]) if hero_v else ""}</span> '
-                   f'<span class="hero-detail">{esc(hero_v["detail"]) if hero_v else ""}</span></div>'
+                   f'<span class="hero-detail">{esc(hero_v["detail"]) if hero_v else ""}</span>'
+                   f'<span class="hero-why">{md_inline(why.get(hero_v["clause"], "")) if hero_v else ""}</span></div>'
                    f'<p class="sr-only">{esc(hero_sample["title"]) if hero_sample else ""}: the checker reports '
                    f'{esc(", ".join(v["clause"] + ": " + v["detail"] for v in hero_sample["violations"])) if hero_sample else ""}</p>'
-                   f'</div><p class="fig-foot"><a href="viewer.html#s=contract-lost-write">Open this history in the viewer →</a></p>',
+                   f'</div><p class="fig-foot"><a href="viewer.html#s={esc(hero_sample["id"]) if hero_sample else ""}&amp;x=0">Open this history in the viewer →</a></p>',
                    cls="fig-hero")
     return f"""
 <section class="hero" aria-labelledby="h1">
@@ -799,9 +803,17 @@ def results_page(res, build, prov) -> str:
         f'<td class="num">{c["arm"]["x"]}/{c["arm"]["n"]}</td><td>{waffle(c["arm"]["cells"], need, c["row"] + " calibration trials")}</td>'
         f'<td>{interval_strip([("CAL", c["arm"])], c["row"] + " calibration rate")}</td><td>{esc(c["note"])}</td></tr>'
         for c in res["cal"])
-    cal = (f'<div class="tscroll"><table class="rt"><thead><tr><th scope="col">Row</th><th scope="col">Clause</th><th scope="col">P</th>'
-           f'<th scope="col">Hits/valid</th><th scope="col">Trials ({need} per row)</th><th scope="col">Rate, Wilson 95%</th><th scope="col">Note</th></tr></thead>'
-           f'<tbody>{crow}</tbody></table></div>' + "".join(f"<p>{md_inline(l)}</p>" for l in res["cal_lines"] if not l.startswith("#")))
+    if not any(c["arm"]["used"] for c in res["cal"]):
+        crow = "".join(f'<tr><th scope="row"><a href="{esc(c["url"])}">{esc(c["row"])}</a><span class="sub">{esc(c["title"])}</span></th>'
+                       f'<td><code>{esc(c["clause"])}</code></td><td class="num">{esc(c["P"])}</td><td class="num">0/0</td><td>{esc(c["note"])}</td></tr>' for c in res["cal"])
+        cal = (f'<p class="pending">No calibration trial has run. When one does, each row shows its {need} trials as squares and its rate with a Wilson 95% interval.</p>'
+               f'<div class="tscroll"><table class="rt"><thead><tr><th scope="col">Row</th><th scope="col">Clause</th><th scope="col">P</th><th scope="col">Hits/valid</th><th scope="col">Note</th></tr></thead>'
+               f'<tbody>{crow}</tbody></table></div>' + "".join(f"<p>{md_inline(l)}</p>" for l in res["cal_lines"] if not l.startswith("#")))
+    else:
+        cal = (f'<div class="tscroll"><table class="rt"><thead><tr><th scope="col">Row</th><th scope="col">Clause</th><th scope="col">P</th>'
+               f'<th scope="col">Hits/valid</th><th scope="col">Trials ({need} per row)</th><th scope="col">Rate, Wilson 95%</th><th scope="col">Note</th></tr></thead>'
+               f'<tbody>{crow}</tbody></table></div>' + "".join(f"<p>{md_inline(l)}</p>" for l in res["cal_lines"] if not l.startswith("#")))
+    cal_legend = "" if not any(c["arm"]["used"] for c in res["cal"]) else legend_html()
 
     # ---- rows
     rrow = "".join(f'<tr data-where="{esc(r["where"])}"><th scope="row"><a href="{esc(r["url"])}">{esc(r["row"])}</a><span class="sub">{esc(r["title"])}</span></th>'
@@ -820,18 +832,26 @@ def results_page(res, build, prov) -> str:
     why13 = [b for b in md_bullets(md_section(read("docs/limits.md"), "5. virtax and the single-node setup")) if "0.1.11" in b]
     gate_note = f'<p class="gate-why">{md_inline(why13[0])}</p>' if why13 else ""
 
+    ms_ = res["mutation"]
+    s1_state = ("not started" if res["s1"] is None else next((l[len("Headline: "):] for l in res["s1_lines"] if l.startswith("Headline:")), "in progress"))
+    cells = [("Stage 1", s1_state, "#s1"),
+             ("Release gate", f'{len(g["usable"])}/{len(g["releases"])} usable' if g else "not run", "#gate")]
+    if ms_:
+        cells.append(("Checker self-test", f'{ms_["killing"]["caught_right_clause"]}/{ms_["killing"]["applied"]} caught · {ms_["equivalent"]["flagged"]}/{ms_["equivalent"]["applied"]} false alarms', "#mut"))
+    summary = '<ul class="sumstrip">' + "".join(f'<li><a href="{h}"><span class="lab">{esc(k)}</span><b>{esc(v)}</b></a></li>' for k, v, h in cells) + "</ul>"
     mut = mutation_html(res["mutation"]) if res["mutation"] else '<p class="pending">results/tables/mutation_score.json is not committed yet.</p>'
     bars = res["holm_bars"]
     pw = "".join(f'<tr><td class="num">{b}</td><td class="num">{q[0]:.3f}</td><td class="num">{q[1]:.3f}</td></tr>' for b, q in res["power"].items())
     return f"""
 <section class="page-head" aria-labelledby="h1"><p class="lab eyebrow">Results</p><h1 id="h1">What the campaign has shown so far</h1>{head}
+{summary}
 <nav class="toc" aria-label="On this page"><ol><li><a href="#s1">Stage 1</a></li><li><a href="#rl">Release-level row</a></li><li><a href="#cal">Calibration</a></li><li><a href="#rows">All rows</a></li><li><a href="#gate">Release gate</a></li><li><a href="#mut">Mutation score</a></li><li><a href="#design">Design numbers</a></li></ol></nav></section>
 <section class="sec" id="s1" aria-labelledby="h-s1"><div class="sec-head"><h2 id="h-s1">Stage 1: P vs F</h2><p>One-sided Fisher exact per row on x<sub>P</sub>/{n1} against x<sub>F</sub>/{n1}, Holm over exactly the committed rows.</p></div>
 {fig(1, 'Stage 1 rows.', s1, prov=prov_html(prov.get('prereg/s1.yaml'), 'prereg/s1.yaml') + prov_html(prov.get('results/raw'), 'results/raw'))}</section>
 <section class="sec" id="rl" aria-labelledby="h-rl"><div class="sec-head"><h2 id="h-rl">Release-level row</h2></div>
 {fig(2, 'Release-level row, one square per trial.', rl_html + legend_html(), prov=prov_html(prov.get('results/raw'), 'results/raw'))}</section>
 <section class="sec" id="cal" aria-labelledby="h-cal"><div class="sec-head"><h2 id="h-cal">Calibration</h2><p>{need} P-arm trials per single-node candidate pick the Stage 1 rows by the preregistered rule (<a href="{blob('prereg/s1_selection.yaml')}"><code>prereg/s1_selection.yaml</code></a>). Calibration trials never count in Stage 1.</p></div>
-{fig(3, 'Calibration trials per candidate.', cal + legend_html(), prov=prov_html(prov.get('results/raw'), 'results/raw'))}</section>
+{fig(3, 'Calibration trials per candidate.', cal + cal_legend, prov=prov_html(prov.get('results/raw'), 'results/raw'))}</section>
 <section class="sec" id="rows" aria-labelledby="h-rows"><div class="sec-head"><h2 id="h-rows">All ground-truth rows</h2><p>Each row is a closed virtax issue; P and F and the evidence for each are in <a href="{blob('prereg/ground_truth.yaml')}"><code>prereg/ground_truth.yaml</code></a>.</p></div>
 {fig(4, 'Every row and why it has or has not run.', rows_html, prov=prov_html(prov.get('prereg/ground_truth.yaml'), 'prereg/ground_truth.yaml'))}</section>
 <section class="sec" id="gate" aria-labelledby="h-gate"><div class="sec-head"><h2 id="h-gate">Release gate</h2><p>Each release installed on its own fresh runner, then the lifecycle smoke (<code>matrix/smoke.py</code>): create, capture, start from the point, hibernate, wake, remove. Only usable releases can be P or F.</p></div>
@@ -885,7 +905,7 @@ def gate_matrix(g) -> str:
         body.append(f'<tr><th scope="row">{esc(label)} <span class="u">s</span></th>{cells}</tr>')
     usable = len(g.get("usable", []))
     return (f'<p class="gate-sum"><b>{usable} of {len(rel)}</b> releases usable · not usable: {esc(", ".join(g.get("not_usable", [])) or "none")}. '
-            'Cell shade: time within each row, darker is slower. Hover or focus a cell for the exact value.</p>'
+            'Cell shade: time within each row; the stronger the shade, the slower. Focus or hover a cell for its release and step.</p>'
             f'<div class="tscroll" tabindex="0" role="region" aria-label="Gate matrix, scrolls sideways"><table class="gate"><thead><tr><th scope="col"><span class="sr-only">measure</span></th>{head}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div>')
 
@@ -895,13 +915,13 @@ def mutation_html(ms) -> str:
     eq_docs = equivalent_text()
     order = {c: i for i, c in enumerate(["I1a", "I1b", "I1c", "I1d", "I2a", "I2b", "I2c", "I2d", "I3a", "I3b", "I3c", "I3d", "I4a", "I4b", "I4c", "I5", "I6a", "I6a'", "I6b", "I6c"])}
     k = ms["killing"]
-    rows = sorted(k["per_mutant"].items(), key=lambda kv: (order.get(kv[1]["expected_clause"], 99), int(kv[0][1:])))
+    rows = sorted(k["per_mutant"].items(), key=lambda kv: int(kv[0][1:]))
     kr = []
     for name, r in rows:
         frac = r["caught_right_clause"] / r["applied"] if r["applied"] else 0
         other = " ".join(f'<span class="chip chip-o" title="also reported in {n} of {r["applied"]}">{esc(c)} ×{n}</span>' for c, n in sorted(r["other_clauses_seen"].items()))
-        kr.append(f'<tr><th scope="row"><code>{esc(name)}</code></th><td><code>{esc(r["expected_clause"])}</code></td><td>{md_inline(docs.get(name, ""))}</td>'
-                  f'<td class="bar"><span class="meter" style="--f:{frac:.4f}" aria-hidden="true"></span><span class="num">{r["caught_right_clause"]}/{r["applied"]}</span></td><td>{other}</td></tr>')
+        kr.append(f'<tr><th scope="row"><code>{esc(name)}</code></th><td><code>{esc(r["expected_clause"])}</code></td><td>{md_inline(re.sub(r"^I\d[a-z]?'?: ", "", docs.get(name, "")))}</td>'
+                  f'<td class="caught"><span class="meter" style="--f:{frac:.4f}" aria-hidden="true"></span><span class="num">{r["caught_right_clause"]}/{r["applied"]}</span></td><td>{other}</td></tr>')
     e = ms["equivalent"]
     er = []
     for name, r in sorted(e["per_mutant"].items()):
@@ -925,6 +945,7 @@ def viewer_page(build) -> str:
     return f"""
 <h1 class="sr-only" id="h1">History viewer</h1>
 <div class="vw" data-viewer>
+  <a class="skip-tl" href="#tl">Skip to the timeline</a>
   <div class="vw-bar" role="toolbar" aria-label="History">
     <label class="fld"><span class="lab">History</span><select data-sample aria-describedby="vw-kind"></select></label>
     <label class="act file">[ Open file… ]<input type="file" accept=".jsonl,.json,application/json" multiple data-file></label>
@@ -943,7 +964,7 @@ def viewer_page(build) -> str:
         <label class="search"><span class="sr-only">Find record by id, machine or kind</span><input type="search" placeholder="Find id, machine, op, kind" data-search></label></section>
     </aside>
     <div class="vw-stage">
-      <div class="vw-canvas" data-stage tabindex="0" role="application" aria-roledescription="timeline" aria-label="History timeline. Arrow keys move between records, Enter inspects, plus and minus zoom, zero fits." aria-describedby="vw-help">
+      <div class="vw-canvas" id="tl" data-stage tabindex="0" role="application" aria-roledescription="timeline" aria-label="History timeline. Arrow keys move between records, Enter inspects, plus and minus zoom, zero fits." aria-describedby="vw-help">
         <canvas data-canvas></canvas>
         <div class="tip" data-tip hidden></div>
         <div class="drop" data-drop hidden><p>Drop a history: <code>seed.jsonl</code>, with its <code>seed.env.json</code> if you have it.</p></div>
@@ -989,6 +1010,7 @@ def run_page(build, bundle) -> str:
 <section class="sec" id="tests" aria-labelledby="h-tests"><div class="sec-head"><h2 id="h-tests">Run the checker's tests</h2><p><code>pytest</code> on the repository's own test files. Hypothesis, which the property test needs, is installed from PyPI on first use.</p></div>
 <div class="panel">
   <fieldset class="tests-pick"><legend class="lab">Test files</legend><ul>{tl}</ul></fieldset>
+  <label class="opt"><input type="checkbox" data-scipy> Load SciPy too, so <code>tests/test_stats.py</code> runs its cross-checks against <code>scipy.stats</code> instead of skipping them (about 30 MB more)</label>
   <div class="row"><button type="button" class="btn" data-run-tests>Run the tests</button><span class="tcount" data-tcount></span></div>
   <ol class="tlist" data-tlist aria-live="polite"></ol>
   <details class="ci-only"><summary>Test files that run only in CI ({len(ci_only)})</summary><p>These drive a live cluster path (the recorder's TCP server, the driver, the runner) and need modules the browser bundle leaves out. They run in <a href="{GH}/actions/workflows/ci.yml"><code>ci.yml</code></a> on every push.</p><ul>{ci}</ul></details>

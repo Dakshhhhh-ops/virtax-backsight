@@ -42,9 +42,7 @@ async function init() {
     sel.append(og);
   }
   if (!groups['Campaign trials']) {
-    const og = el('optgroup', { label: 'Campaign trials' });
-    og.append(el('option', { disabled: true, text: 'None committed under results/raw/ yet' }));
-    sel.append(og);
+    sel.append(el('optgroup', { label: 'Campaign trials: none committed under results/raw/ yet' }));
   }
   const hp = hashParams();
   let id = hp.get('s');
@@ -80,6 +78,7 @@ function show(c, hp = new URLSearchParams(), clause = null) {
   const m = c.meta;
   kindEl.replaceChildren(el('span', { class: 'chip ' + (m.kind === 'real' || m.kind === 'campaign' ? 'chip-live' : 'chip-none'), text: m.kind === 'synthetic' ? 'SYNTHETIC' : m.kind === 'real' ? 'REAL RUNNER' : m.kind === 'campaign' ? 'CAMPAIGN TRIAL' : 'YOUR FILE' }));
   descEl.replaceChildren(...describe(m, model));
+  clampDesc();
   buildFilters(model);
   buildTree(model);
   renderVerdict(clause);
@@ -93,6 +92,17 @@ function show(c, hp = new URLSearchParams(), clause = null) {
   if (!tableEl.hidden) renderTable();
   drawOver();
   writeHash();
+}
+
+const moreBtn = el('button', { type: 'button', class: 'act', 'aria-expanded': 'false', onclick: () => {
+  const open = descEl.classList.toggle('clamp'); moreBtn.textContent = open ? '[ More ]' : '[ Less ]'; moreBtn.setAttribute('aria-expanded', String(!open));
+  tl.resize(); drawOver();
+} }, '[ More ]');
+const moreRow = el('p', { class: 'vw-desc-more', hidden: true }, moreBtn);
+descEl.after(moreRow);
+function clampDesc() {
+  descEl.classList.add('clamp'); moreBtn.textContent = '[ More ]'; moreBtn.setAttribute('aria-expanded', 'false');
+  requestAnimationFrame(() => { moreRow.hidden = descEl.scrollHeight <= descEl.clientHeight + 2; });
 }
 
 function describe(m, model) {
@@ -256,7 +266,7 @@ function renderInspector(r) {
   const keys = [...FIELD_ORDER.filter(k => k in r), ...Object.keys(r).filter(k => !FIELD_ORDER.includes(k) && !k.startsWith('_'))];
   for (const k of keys) {
     let v = r[k];
-    if (k === 'rt' || k === 't_req' || k === 't_ack' || k === 't_send') v = typeof v === 'number' ? `${v}  (${fmtT(v - m.t0)})` : v;
+    if (k === 'rt' || k === 't_req' || k === 't_ack' || k === 't_send' || k === 'host_rt') v = typeof v === 'number' ? `${v.toFixed(6)}  (${fmtT(v - m.t0)})` : v;
     else if (typeof v === 'object' && v !== null) v = JSON.stringify(v).length > 160 ? JSON.stringify(v).slice(0, 160) + '…' : JSON.stringify(v);
     rows.push(el('dt', { text: k }), el('dd', { text: String(v) }));
   }
@@ -445,7 +455,8 @@ const ROW_H = 27;
 tableBtn.addEventListener('click', () => {
   const on = tableEl.hidden;
   tableEl.hidden = !on; tableBtn.setAttribute('aria-pressed', String(on));
-  stage.hidden = on; over.parentElement.hidden = on;
+  tableBtn.textContent = on ? '[ Timeline view ]' : '[ Table view ]';
+  stage.hidden = on; over.parentElement.hidden = on; $('.vw-help').hidden = on;
   if (on) renderTable(true); else { tl.resize(); drawOver(); }
 });
 let tableRows = [];

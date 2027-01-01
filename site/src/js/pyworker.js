@@ -60,9 +60,9 @@ json.dumps({"violations": v, "records": len(h), "seconds": time.perf_counter() -
   return JSON.parse(out);
 }
 
-async function tests({ files, pip }) {
-  progress('pytest', 'Loading pytest.');
-  await py.loadPackage(['pytest']);
+async function tests({ files, pip, scipy }) {
+  progress('pytest', scipy ? 'Loading pytest and SciPy.' : 'Loading pytest.');
+  await py.loadPackage(scipy ? ['pytest', 'scipy'] : ['pytest']);
   if (files.some((f) => f.endsWith('test_property.py'))) {
     progress('pip', `Installing ${pip.join(', ')} from PyPI (pure-Python wheels).`);
     await py.loadPackage(['micropip']);

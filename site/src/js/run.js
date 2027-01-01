@@ -95,8 +95,19 @@ testsBtn.addEventListener('click', async () => {
   count();
   const log = [];
   try {
-    const res = await runPy('tests', { files, pip: site.py.pip }, (m) => {
-      if (m.type === 'test') { n[m.outcome] = (n[m.outcome] || 0) + 1; tlist.append(testRow(m)); count(); }
+    const skips = new Map();
+    const scipy = document.querySelector('[data-scipy]').checked;
+    const res = await runPy('tests', { files, pip: site.py.pip, scipy }, (m) => {
+      if (m.type === 'test') {
+        n[m.outcome] = (n[m.outcome] || 0) + 1;
+        if (m.outcome === 'skipped') {
+          // one line per skip reason, not one row per skipped parameter set
+          const key = (m.nodeid.split('::')[0]) + ' · ' + (m.reason || 'skipped');
+          if (!skips.has(key)) { const li = el('li', { class: 'skipped' }, el('span', { class: 'r-skipped', text: 'SKIP' }), el('span', {})); skips.set(key, { li, n: 0 }); tlist.append(li); }
+          const g = skips.get(key); g.n++; g.li.lastChild.textContent = `${g.n} × ${key}`;
+        } else tlist.append(testRow(m));
+        count();
+      }
       else if (m.type === 'stdout') log.push(m.text);
     });
     tcount.textContent = `${n.passed} passed · ${n.failed} failed · ${n.skipped} skipped · pytest exit ${res.exit} · ${res.seconds.toFixed(1)} s`;
