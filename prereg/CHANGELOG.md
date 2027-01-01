@@ -140,3 +140,13 @@ while suspended, and time the guest runs after the resume is not suspended time;
 of it per pair, which is the narrowest allowance that is never wrong for a guest that did run. Raising `epsilon_t` to
 cover it would have loosened every clause that reads `epsilon_t` instead. Regression tests from that history:
 `tests/test_real_false_alarms.py`.
+
+## 2027-01-01: I1d also counts a new copy's start as a hold
+
+What changed: I1d's holds now include, for a machine made by a start from a point or a fork, the span from that op's
+`t_req` to its ack. `epsilon_t` unchanged.
+
+Why: on #1987 F (0.1.20, run 53154433163, after the change above) the one timer still reported (11 ms late) was the
+first timer of the machine started from the last point, armed in the parent's probe process before the cut (same
+`boot`) and fired in the copy: its wait spans the copy's start, when virtax holds the copy until it runs. Regression
+test from that history: `tests/test_real_false_alarms.py`.

@@ -31,6 +31,7 @@ FIXTURES = {
     "2051-F-0.1.22-5453916417506916005-i1c-pi": 53154424659,  # clocks from 0.3 s before each hibernation froze to 0.5 s after its wake
     "2058-P-0.1.20-14502255285767560638-i1b": 53141895848,  # probe records within 3 s of the settled marker
     "1987-F-0.1.20-13275012211763023420-i1d": 53148837222,  # timers, and heartbeats within 0.4 s of a late one
+    "1987-F-0.1.20-13275012211763023420-i1d-copy": 53154433163,
 }
 
 
@@ -221,3 +222,20 @@ def test_late_beyond_the_hold_is_still_reported():
     t = _late_timers(h)[0]
     worse = [dict(r, t1=r["t1"] + int(5e9)) if r is t else r for r in h]  # 5 s more: far past any capture
     assert clauses(worse, env) == ["I1d"]
+
+
+def test_a_copys_first_timer_spans_its_start_from_the_point():
+    """#1987 F again (run 53154433163): six timers late, five of the parent inside captures and one (11 ms) the first
+    timer of the machine started from the last point. That one was armed in the parent before the cut and fired in
+    the copy, so its wait spans the start from the point, a hold of the copy until it runs."""
+    h, env = load("1987-F-0.1.20-13275012211763023420-i1d-copy")
+    sfp = next(r for r in h if r["src"] == "driver" and r["op"] == "start_from_point")
+    late = _late_timers(h)
+    (t,) = [r for r in late if r["machine"] == sfp["machine"]]
+    assert len(late) == 6 and sfp["t_req"] < t["host_rt"] < sfp["t_ack"] + 0.1
+    timers = [r for r in h if r["src"] == "probe" and r.get("kind") == "timer"]
+    parent_boots = {r["boot"] for r in timers if r["machine"] != t["machine"]}
+    assert t["boot"] in parent_boots  # the copy runs on in the parent's probe process: the timer came with the point
+    assert t is min((r for r in timers if r["machine"] == t["machine"]), key=lambda r: r["host_rt"])
+    assert "I1d" not in clauses(h, env)
+    assert clauses([r for r in h if r is not sfp], env) == ["I1d"]

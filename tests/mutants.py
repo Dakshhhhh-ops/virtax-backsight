@@ -311,15 +311,17 @@ def m17(h, env, p, rng):
 def _held(h):
     """Host-clock spans in which virtax may hold a machine's guest still (checker/i1_clocks.py I1d), per machine,
     taken wide: op request to the next op's ack on the machine for a capture, pause, hibernate, move or back; a
-    fork's request to its ack on the parent."""
+    fork's request to its ack on the parent and on the child; a start from a point's on the new machine."""
     ops = sorted((r for r in h if r["src"] == "driver"), key=lambda o: o["t_req"])
     w = {}
     for o in ops:
         if o["op"] in ("capture", "pause", "hibernate", "move", "back"):
             later = [x for x in ops if x.get("machine") == o["machine"] and x["t_req"] > o["t_req"]]
             w.setdefault(o["machine"], []).append((o["t_req"], later[0]["t_ack"] if later else float("inf")))
-        elif o["op"] == "fork":
+        if o["op"] == "fork":
             w.setdefault((o.get("args") or {}).get("parent"), []).append((o["t_req"], o["t_ack"]))
+        if o["op"] in ("fork", "start_from_point"):  # the new copy, until it runs
+            w.setdefault(o["machine"], []).append((o["t_req"], o["t_ack"]))
     return w
 
 

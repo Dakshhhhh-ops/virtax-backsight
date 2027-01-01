@@ -41,8 +41,10 @@ I1d  forall `timer` records r of machine m:
      overlaps the times virtax may hold m's guest still by design: from t_req
      of a capture of m to its point's readiness (checker._history.Index.ready_t,
      at most B), from t_req of a fork of m to its ack, from t_req of a move or
-     back to its ack, and from t_req of a pause or hibernate to the ack of the
-     next op on m (the resume or wake). The wait is placed on the host clock as
+     back to its ack, from t_req of the start from a point or fork that made m
+     to its ack (a timer armed in the parent before the cut fires in the copy),
+     and from t_req of a pause or hibernate to the ack of the next op on m (the
+     resume or wake). The wait is placed on the host clock as
      [H(r) - (t1 - t0), H(r)], H(r) = host_rt(r), or R(r) without it. A guest
      clock that runs on through such a hold (virtax before 0.1.25 for a pause;
      a capture's freeze) makes a timer late by the hold, which is not a late
@@ -130,7 +132,7 @@ def _held_windows(ix, machine):
             continue
         if o["op"] == "capture":
             w.append((o["t_req"], min(ix.ready_t(o) if ok(o) else t_ack, o["t_req"] + ix.B)))
-        elif o["op"] in ("move", "back"):
+        elif o["op"] in ("move", "back", "start_from_point", "fork"):  # a new copy is held until it runs
             w.append((o["t_req"], t_ack))
         elif o["op"] in ("pause", "hibernate"):
             nxt = ix._next_ack.get(o["id"]) or ix.next_op_t(o)
