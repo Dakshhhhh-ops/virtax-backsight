@@ -1,16 +1,129 @@
 {
  "base": "https://dakshhhhh-ops.github.io/virtax-backsight/",
- "viewport": [1920, 1080], "dpr": 1.25, "colorScheme": "light",
+ "viewport": [
+  1920,
+  1080
+ ],
+ "dpr": 1.25,
+ "colorScheme": "light",
  "shots": [
-  {"id": "S2a", "steps": [{"goto": "./"}, {"hover": "#h-pipe"}, {"hold": 1500}, {"zoom": "#h-pipe"}, {"hold": 9000}]},
-  {"id": "S3", "steps": [{"goto": "run.html"}, {"hover": "#h-mut"}, {"hold": 1500},
-    {"click": "[data-run-mutation]"},
-    {"waitFor": "[data-mut-out] .okbox", "timeout": 600000},
-    {"zoom": "[data-mut-out] p"}, {"hold": 4000}]},
-  {"id": "S4a", "steps": [{"goto": "results.html"}, {"hover": "#h-s1"}, {"hold": 1500}, {"zoom": "#h-s1"}, {"hold": 12000}]},
-  {"id": "S4b", "steps": [{"goto": "viewer.html#s=real-2058-P-0.1.20-13275012211763023420-r53160528295"},
-    {"waitFor": "text=Checker verdict", "timeout": 60000}, {"hold": 2000},
-    {"click": "text=start_from_point not acked"}, {"hold": 3000}, {"zoom": "text=Record"}, {"hold": 4000}]},
-  {"id": "S6", "steps": [{"goto": "https://github.com/Dakshhhhh-ops/virtax-backsight/actions"}, {"hold": 2500}, {"hover": "text=campaign"}, {"hold": 3000}]}
+  {
+   "id": "S2a",
+   "steps": [
+    {
+     "goto": "./"
+    },
+    {
+     "eval": "document.querySelector('#h-pipe').scrollIntoView({block:'start'}); window.scrollBy(0,-40); window.__cursor && window.__cursor.move(1880,1060,0)"
+    },
+    {
+     "hold": 12000
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "steps": [
+    {
+     "goto": "run.html"
+    },
+    {
+     "eval": "document.querySelector('#h-mut').scrollIntoView({block:'start'}); window.scrollBy(0,-120); window.__cursor && window.__cursor.move(760,760,0)"
+    },
+    {
+     "hold": 1500
+    },
+    {
+     "click": "[data-run-mutation]"
+    },
+    {
+     "hover": "#h-mut",
+     "ms": 900
+    },
+    {
+     "waitFor": "[data-mut-out] .okbox",
+     "timeout": 600000
+    },
+    {
+     "zoom": "[data-mut-out] p"
+    },
+    {
+     "hold": 6000
+    }
+   ]
+  },
+  {
+   "id": "S4a",
+   "steps": [
+    {
+     "goto": "results.html"
+    },
+    {
+     "eval": "document.querySelector('#h-s1').scrollIntoView({block:'start'}); window.scrollBy(0,-40); window.__cursor && window.__cursor.move(1880,1060,0)"
+    },
+    {
+     "hold": 16000
+    }
+   ]
+  },
+  {
+   "id": "S4b",
+   "steps": [
+    {
+     "goto": "viewer.html#s=real-2058-P-0.1.20-13275012211763023420-r53160528295"
+    },
+    {
+     "waitFor": ".vlist li button",
+     "timeout": 90000
+    },
+    {
+     "eval": "window.__cursor && window.__cursor.move(1100,700,0)"
+    },
+    {
+     "hold": 1500
+    },
+    {
+     "click": ".vlist li:first-child button"
+    },
+    {
+     "hold": 2500
+    },
+    {
+     "zoom": "[data-inspect]"
+    },
+    {
+     "hold": 5000
+    }
+   ]
+  },
+  {
+   "id": "S6",
+   "steps": [
+    {
+     "goto": "https://github.com/Dakshhhhh-ops/virtax-backsight"
+    },
+    {
+     "eval": "window.__cursor && window.__cursor.move(1880,1060,0)"
+    },
+    {
+     "hold": 6000
+    },
+    {
+     "zoom": "a[href$='/virtax-backsight/fork'], a:has-text('Fork') >> nth=0"
+    },
+    {
+     "hold": 1000
+    },
+    {
+     "goto": "https://github.com/Dakshhhhh-ops/virtax-backsight/actions"
+    },
+    {
+     "eval": "window.__cursor && window.__cursor.move(1880,1060,0)"
+    },
+    {
+     "hold": 6000
+    }
+   ]
+  }
  ]
 }

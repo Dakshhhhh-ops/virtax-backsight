@@ -1,0 +1,11 @@
+{
+  "_note": "Scene order and timing rules for vo_timeline.py; every scene's picture is code in film/src/scenes, every number comes from data/facts.json.",
+  "scenes": [
+    {"id": "S1", "leadIn": 0.6, "hold": 0.9, "duration": 15},
+    {"id": "S2", "leadIn": 0.7, "hold": 0.5, "duration": 30},
+    {"id": "S3", "leadIn": 0.4, "hold": 0.6, "duration": 33},
+    {"id": "S4", "leadIn": 0.5, "hold": 0.8, "duration": 48},
+    {"id": "S5", "leadIn": 0.4, "hold": 0.7, "duration": 34},
+    {"id": "S6", "leadIn": 0.7, "hold": 7.2, "duration": 14}
+  ]
+}

@@ -141,6 +141,8 @@ for (const shot of cfg.shots) {
       t0 = Date.now() / 1000; started = true;
     }
     if (step.hold) await sleep(step.hold);
+    // page-side script (center an element, park the cursor): {"eval": "..."}; logged so the edit knows when
+    if (step.eval) { await page.evaluate(step.eval); events.push({ t: now(), type: "eval" }); await sleep(step.evalMs || 700); }
     if (step.wait) await sleep(step.wait);
     if (step.waitFor) await page.locator(step.waitFor).first().waitFor({ state: "visible", timeout: step.timeout || 60000 });
     if (step.scroll) { await page.mouse.wheel(0, step.scroll); events.push({ t: now(), type: "scroll", dy: step.scroll }); await sleep(step.scrollMs || 900); }

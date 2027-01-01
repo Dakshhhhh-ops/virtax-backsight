@@ -69,7 +69,12 @@ def worst_clock_trial():
               "draws": [{"seq": r["seq"], "sample": r["sample"], "mono": r["mono"]}
                         for r in draws if r["machine"] == m and r["sample"] in shared]}
              for m in [src] + sorted({r["machine"] for r in draws} - {src})]
-    return {"i5_lanes": lanes, "i5_shared_samples": shared,
+    # a real stretch of the history for the record stream (S2): from the first copy's start ack on
+    i0 = next(i for i, r in enumerate(recs) if r["src"] == "driver" and r["op"] == "start_from_point")
+    keep = ("src", "kind", "op", "machine", "lineage", "seq", "state", "status", "point", "mono", "real", "sample")
+    stream = [json.dumps({k: r[k] for k in keep if k in r and r[k] is not None}, separators=(",", ":"))
+              for r in recs[i0 - 20:i0 + 60]]
+    return {"i5_lanes": lanes, "stream": stream, "i5_shared_samples": shared,
             "seed": seed, "run": RUN, "release": "0.1.27", "row": "3073",
             "point": next(r["point"] for r in ops if r["op"] == "capture"),"seed": seed, "run": RUN, "release": "0.1.27", "row": "3073",
             "worst_offset_s": off, "worst_record": rid, "machine": bad["machine"], "lineage": bad["lineage"],
@@ -98,8 +103,38 @@ def changelog():
             "verdicts_reproduce": g(r"all (\d+) calibration\s+verdicts reproduce")}
 
 
+def baseline():
+    """results/tables/baseline.md: virtax's own API answers beside Backsight's verdict, per trial."""
+    t = (ROOT / "results/tables/baseline.md").read_text()
+    rows = []
+    for line in t.splitlines():
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) == 8 and c[0].startswith("#"):
+            rows.append({"row": c[0], "clause": c[1], "arm": c[2], "release": c[3], "valid": int(c[4]),
+                         "api_error": int(c[5]), "flagged": int(c[6]), "silent": int(c[7])})
+    flat = " ".join(t.split())
+    m = re.search(r"(\d+) trials flagged, (\d+) of them while every API answer was ok; for (\d+) of the (\d+) bugs flagged", flat)
+    total, silent, bugs_silent, bugs = map(int, m.groups())
+    flagged = [r for r in rows if r["flagged"]]
+    assert sum(r["flagged"] for r in flagged) == total and sum(r["silent"] for r in flagged) == silent
+    return {"rows": flagged, "flagged": total, "silent": silent, "bugs_all_silent": bugs_silent, "bugs_flagged": bugs}
+
+
+def s1_sentence(s1t):
+    """One narration sentence for the Stage 1 result, from results/tables/s1.md."""
+    t = " ".join((ROOT / "results/tables/s1.md").read_text().split())
+    m = re.search(r"Headline: (\d+) of (\d+) selected rows detected", t)
+    k, n = map(int, m.groups())
+    if not s1t["final"]:
+        return {"final": False, "k": k, "n": n,
+                "caption": "Stage 1 is still running on GitHub runners; this table fills in as each block lands."}
+    return {"final": True, "k": k, "n": n, "caption": f"Stage 1: {k} of {n} bugs detected, after Holm."}
+
+
 if __name__ == "__main__":
-    facts = {"mutation": mutation(), "s1": s1(), "changelog": changelog(), "replay": worst_clock_trial()}
+    facts = {"mutation": mutation(), "s1": s1(), "changelog": changelog(), "replay": worst_clock_trial(),
+             "baseline": baseline()}
+    facts["s1_sentence"] = s1_sentence(facts["s1"])
     # self-check: the film's two headline claims still match the repo
     assert facts["mutation"]["killing_caught"] == facts["mutation"]["killing_applied"]
     assert abs(facts["replay"]["worst_offset_s"] - 0.3) < 0.05
