@@ -176,12 +176,13 @@ def build(root):
     if s1 is None:
         lines.append("S1 rows not committed yet (prereg/s1.yaml absent): no S1 test has been run.")
     else:
-        res, pv, why = {}, {}, {}
+        res, pv, why, fin = {}, {}, {}, {}
         for row in s1_rows:
             r = gt[row]
             P = counts(root, row, "P", r["P"], clauses_of(r), n=n1)
             F = counts(root, row, "F", r["F"], clauses_of(r), n=n1)
             res[row] = (P["x"], P["n"], F["x"], F["n"])
+            fin[row] = all(t["complete"] or t["exhausted"] for t in (P, F))  # an exhausted arm is finished, p = 1
             why[row] = "; ".join(f"{a} {t['reason']}" for a, t in (("P", P), ("F", F)) if t["exhausted"]) or None
             pv[row] = fisher_greater(P["x"], n1, F["x"], n1) if (P["complete"] and F["complete"]) else 1.0
         h = holm(pv) if pv else {}
@@ -202,7 +203,7 @@ def build(root):
             f_trials += n1
             lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {xp}/{n1} | {xf}/{n1} | {pv[row]:.4g} | "
                          f"{h[row]['p_holm']:.4g} | {fmt_ci(xp, n1)} | {'detected' if hit else f'inconclusive at n={n1}'} |")
-        done_rows = sum(res[r][1] >= n1 and res[r][3] >= n1 for r in s1_rows)
+        done_rows = sum(fin[r] for r in s1_rows)
         lines += ["", f"Headline: {k} of {len(s1_rows)} selected rows detected; {f} violations in {f_trials} F-arm trials of completed rows."
                   if done_rows == len(s1_rows) else
                   f"Stage 1 running: {done_rows} of {len(s1_rows)} rows complete; no verdict until every row has {n1} valid trials per arm."]
