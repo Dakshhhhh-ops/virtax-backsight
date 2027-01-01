@@ -1,0 +1,48 @@
+# Unit tests only: no KVM, no virtax. The live runs are in gate.yml.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  python:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install test deps
+        run: |
+          python3 -m pip install --user pytest
+          if [ -f requirements.txt ]; then python3 -m pip install --user -r requirements.txt; fi
+      - run: python3 matrix/gate.py --self-test
+      # pytest exits 5 when it collects nothing; that is not a failure while tests/ is still empty.
+      - run: python3 -m pytest -q || [ $? -eq 5 ]
+      - run: bash -n matrix/install.sh
+
+  rust:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: cargo test probe/ and hostsvc/
+        run: |
+          for crate in probe hostsvc; do
+            if [ -f "$crate/Cargo.toml" ]; then
+              (cd "$crate" && cargo test)
+            else
+              echo "$crate/Cargo.toml not present, skipped"
+            fi
+          done

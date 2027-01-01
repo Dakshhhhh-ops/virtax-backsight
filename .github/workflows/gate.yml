@@ -1,0 +1,93 @@
+# Installs each virtax release on its own fresh GitHub runner (nested KVM) and runs the lifecycle smoke.
+# Runner label, action versions, disk cleanup and log steps copied from maziazi-labs/virtax-restore-drill
+# .github/workflows/virtax.yml and devprashant19/TwinCut .github/workflows/live.yml.
+name: gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      releases:
+        description: JSON list of virtax releases
+        default: '["0.1.11","0.1.12","0.1.13","0.1.14","0.1.15","0.1.16","0.1.17","0.1.18","0.1.19","0.1.20","0.1.21","0.1.22","0.1.23","0.1.24","0.1.25","0.1.26","0.1.27","0.1.28","0.1.29","0.1.30"]'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    name: smoke ${{ matrix.release }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ${{ fromJSON(inputs.releases) }}
+    env:
+      VIRTAX_VERSION: ${{ matrix.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Make room for the storage pool
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h / | tail -1
+
+      - name: Install virtax
+        timeout-minutes: 10
+        run: |
+          uname -r; nproc; free -h
+          bash matrix/install.sh
+
+      - name: Smoke
+        timeout-minutes: 15
+        run: |
+          source .virtax/env
+          echo "::add-mask::$VIRTAX_API_KEY"
+          python3 matrix/smoke.py
+
+      - name: Logs of virtax
+        if: failure()
+        run: |
+          sudo journalctl --no-pager -n 300 -u 'virtax-*' || true
+          sudo dmesg | tail -n 40 || true
+
+      # results/ only: .virtax/ holds the cluster's keys.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-${{ matrix.release }}
+          path: results/matrix/
+          if-no-files-found: ignore
+
+  gate:
+    if: always()
+    needs: smoke
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: smoke-*
+          path: results/matrix
+          merge-multiple: true
+
+      - name: Write gate.json
+        env:
+          RELEASES: ${{ inputs.releases }}
+        run: python3 matrix/gate.py --releases "$(jq -r 'join(",")' <<<"$RELEASES")"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gate
+          path: results/gate/gate.json
+          if-no-files-found: error
