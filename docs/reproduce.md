@@ -124,9 +124,15 @@ PY
 History files are git-ignored (they are large). A trial's raw `<seed>.jsonl` becomes `<seed>.jsonl.gz` when finalized (`python -m store.history finalize`: gzip, with the canary_g reports no clause reads folded into spans, which leaves every verdict as it was; [history-schema.md](history-schema.md)). During a campaign they travel as workflow artifacts; once a stage is committed, `scripts/publish-histories.sh <stage>` puts them on the GitHub Release `campaign-<stage>`, one tar per row and arm, after checking that every one gives its committed verdict again. To recheck a stage:
 
 ```sh
-gh release download campaign-s1 -R Dakshhhhh-ops/virtax-backsight -p '2058-P.tar' -p SHA256SUMS
+gh release download campaign-s1 -R Dakshhhhh-ops/virtax-backsight -p '2051-P.tar' -p SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
-tar -xf 2058-P.tar -C results/raw && python -m store.history verify results/raw/2058/P
+tar -xf 2051-P.tar -C results/raw && python -m store.history verify results/raw/2051/P
+```
+
+To recheck everything at once with no download on your machine, run the `recheck` workflow (`.github/workflows/recheck.yml`; from a fork it needs no secrets and no KVM): it downloads both releases, checks them against SHA256SUMS, verifies every history against its committed verdict and computes the API baseline (`results/tables/baseline.md`) over calibration and Stage 1:
+
+```sh
+gh workflow run recheck.yml -R <your fork>    # then: gh run watch, and the run summary lists the counts
 ```
 
 `results/samples/` (committed) holds a real clean trial and one history per liar mode, finalized, for the site's viewer; each gives its committed verdict again (`tests/test_history_store.py`).

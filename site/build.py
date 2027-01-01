@@ -1034,8 +1034,8 @@ def results_page(res, build, prov) -> str:
         rrows += f'<tr><th scope="row">{what}</th><td><code>{tag}</code></td><td>{state}</td></tr>'
     hist_html = (f'<div class="tscroll"><table class="rt rt-small"><thead><tr><th scope="col">Stage</th><th scope="col">Release</th>'
                  f'<th scope="col">Full histories</th></tr></thead><tbody>{rrows}</tbody></table></div>'
-                 '<p>To recheck a published stage: <code>gh release download campaign-s1 -p \'2058-P.tar\'</code>, '
-                 '<code>tar -xf 2058-P.tar -C results/raw</code>, then <code>python3 -m store.history verify results/raw/2058/P</code>: '
+                 '<p>To recheck a published stage: <code>gh release download campaign-s1 -p \'2051-P.tar\'</code>, '
+                 '<code>tar -xf 2051-P.tar -C results/raw</code>, then <code>python3 -m store.history verify results/raw/2051/P</code>: '
                  'every history must give its recorded verdict again.</p>')
     if real:
         items = "".join(

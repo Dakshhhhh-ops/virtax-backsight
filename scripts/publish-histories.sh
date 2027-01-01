@@ -9,8 +9,8 @@
 #   3. one tar per row and arm, <row>-<arm>.tar holding <row>/<arm>/<release>/<seed>.{jsonl.gz,env.json,verdict.json},
 #      plus void.tar for voided blocks (results/raw/void/), each under GitHub's 2 GiB asset limit, and SHA256SUMS;
 #   4. the release is created if missing and the assets are uploaded (replacing ones of the same name).
-# A judge: gh release download campaign-s1 -p '2058-P.tar' && tar -xf 2058-P.tar -C results/raw &&
-#          python3 -m store.history verify results/raw/2058/P
+# A judge: gh release download campaign-s1 -p '2051-P.tar' && tar -xf 2051-P.tar -C results/raw &&
+#          python3 -m store.history verify results/raw/2051/P
 # Needs gh logged in with write access to the repository (GH_REPO=owner/name to publish to another).
 set -euo pipefail
 shopt -s nullglob

@@ -14,5 +14,13 @@ Per valid trial: did any op get an answer other than ok from the virtax API (err
 | #2979 | I6b | CAL | 0.1.26 | 10 | 0 | 0 | 0 |
 | #3073 | I6a' | CAL | 0.1.27 | 10 | 0 | 0 | 0 |
 | #3140 | I4c | CAL | 0.1.28 | 10 | 0 | 0 | 0 |
+| #2051 | I6a | P | 0.1.20 | 50 | 50 | 50 | 0 |
+| #2051 | I6a | F | 0.1.22 | 50 | 0 | 0 | 0 |
+| #2980 | I5 | P | 0.1.26 | 50 | 0 | 47 | 47 |
+| #2980 | I5 | F | 0.1.27 | 50 | 0 | 45 | 45 |
+| #2447 | I1c | P | 0.1.24 | 50 | 0 | 50 | 50 |
+| #2447 | I1c | F | 0.1.25 | 50 | 0 | 0 | 0 |
+| #1987 | I3c | P | 0.1.19 | 50 | 17 | 31 | 30 |
+| #1987 | I3c | F | 0.1.20 | 50 | 0 | 0 | 0 |
 
-On the releases that have the bug: 66 trials flagged, 40 of them while every API answer was ok; for 4 of the 7 bugs flagged, every flagged trial was silent.
+On the releases that have the bug: 244 trials flagged, 167 of them while every API answer was ok; for 4 of the 7 bugs flagged, every flagged trial was silent.

@@ -19,7 +19,7 @@ Stage 1: each row is a real virtax bug, run 50 times on the release that has it 
 Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](results/tables/calibration.md)).
 <!-- headline:end -->
 
-Against the API's own word: [results/tables/baseline.md](results/tables/baseline.md) sets each trial's virtax answers beside Backsight's verdict. Several of the bugs return ok for every op and are visible only from inside the guest.
+Against the API's own word ([results/tables/baseline.md](results/tables/baseline.md)): on the releases that have the bug, 167 of the 244 flagged trials had every virtax answer ok. #2447 was flagged in 50 of 50 Stage 1 trials and the API reported an error in none; #1987 in 31, 30 of them silent. A harness that trusts the API's answers sees neither bug; only the guest's view does.
 
 Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and a restored guest's wall clock left up to 0.3 s behind for good (I1b). Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
@@ -31,7 +31,7 @@ python -m pytest -q        # about 2.5 minutes; probe tests skip off Linux
 python -m stats.power      # the preregistered power numbers
 ```
 
-The same checker and its tests also run in your browser on the [site](https://dakshhhhh-ops.github.io/virtax-backsight/run.html). Running virtax itself needs KVM, so trials run on GitHub runners: [docs/reproduce.md](docs/reproduce.md).
+The same checker and its tests also run in your browser on the [site](https://dakshhhhh-ops.github.io/virtax-backsight/run.html). Running virtax itself needs KVM, so trials run on GitHub runners: [docs/reproduce.md](docs/reproduce.md). To recheck every published history without downloading anything, fork and run the `recheck` workflow: it verifies all of them against their committed verdicts and recomputes the [API baseline](results/tables/baseline.md).
 
 ## How it fits together
 
