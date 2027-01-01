@@ -9,6 +9,7 @@ image: null
 workers: 1           # single node: every preregistered row runs on one worker
 wall_s: 90           # a trial's schedule runs for at least this long (seconds)
 settle_s: 5          # quiet time after the schedule before the harness 'settled' marker (seconds)
+observe_s: 10        # quiet time after the 'settled' marker before cleanup: the window settled clauses (I1b, I6b) read (seconds)
 recorder_port: 9000  # the recorder's TCP sink; scripts/services.toml points the host service here
 void_fraction: 0.10  # a block with more harness errors than this is voided and run again (docs/method.md)
 seeds: prereg/seeds.txt

@@ -7,7 +7,7 @@
 Reads two files and results/gate/gate.json (matrix/gate.py: "usable"):
     --prereg prereg/prereg.yaml   the checker's thresholds, flat: epsilon_rt, epsilon_t, pi, k_inflight, B, epsilon_ev,
                                   delta_pool, M (committed before the first trial); passed to checker.check as is
-    --run matrix/run.yaml         how trials run: image (or --image), workers, wall_s, settle_s, recorder_port,
+    --run matrix/run.yaml         how trials run: image (or --image), workers, wall_s, settle_s, observe_s, recorder_port,
                                   void_fraction, seeds, rows {"2058": {P: .., F: ..}}, queue {CAL: .., S1: {rows |
                                   rows_from, arms, n, block}}
 Both are validated on load (load_config): a missing threshold, an unknown run key or a nested `params` is refused.
@@ -40,7 +40,7 @@ from store import history  # noqa: E402
 RAW = os.path.join(ROOT, "results", "raw")
 MAX_RERUNS = 2
 PARAMS = ("epsilon_rt", "epsilon_t", "pi", "k_inflight", "B", "epsilon_ev", "delta_pool", "M")  # what checker.check reads
-RUN_KEYS = ("image", "workers", "wall_s", "settle_s", "recorder_port", "void_fraction", "seeds", "rows", "queue")
+RUN_KEYS = ("image", "workers", "wall_s", "settle_s", "observe_s", "recorder_port", "void_fraction", "seeds", "rows", "queue")
 
 
 def load_yaml(path: str) -> dict:
@@ -236,6 +236,9 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
         faults.heal()
     time.sleep(float(cfg.get("settle_s", 5)))
     rec.emit({**head, "kind": "settled"})
+    # settled(t) holds only until the next op, so without this hold cleanup's first remove closed the window ~5 ms in
+    # and I1b and I6b's settled parts judged almost nothing; the machines keep running and the probe keeps sampling.
+    time.sleep(float(cfg.get("observe_s", 10)))
     try:
         drv.cleanup()
         sample_pool(rec, client, head, baseline, float(params["B"]), float(params["delta_pool"]))

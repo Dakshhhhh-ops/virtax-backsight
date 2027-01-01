@@ -39,7 +39,7 @@ The checker is a pure function, `checker.check(history, env, params) -> [Violati
 - `B`, `pi`, `epsilon_rt`, `epsilon_t`, `k_inflight`, `epsilon_ev`, `delta_pool`, `M`: the thresholds in `prereg/prereg.yaml` (seconds unless noted; `pi = 0.02`, `B = 30.0`, `epsilon_ev = 2.0`, `M = 256`).
 - `bound(o)`: `B`, plus the stop grace (`args.grace_s`, virtax's default 10 s) for a stop that is not forced, since virtax gives a running machine that long to shut down before ending it.
 - `W(o) = [t_req(o), end(o)]`: the window in which op `o`'s terminal event must reach the recorder. For an op the driver waited for, `end(o) = t_ack(o) + epsilon_ev`: the SDK decides arrival from its own reads of the machine, and the events stream can deliver the same phase change a little later, even after the next op on the machine was asked. For an op not waited for (`args.wait` false), `end(o) = min(t_req(o) + bound(o), t_ack(next op on the same machine) + epsilon_ev)`: once the next op was answered, what happens to the machine can be its doing. The driver serialises operations per machine.
-- `settled(t)`: a harness `settled` marker precedes `t` and no op `t_req` or fault `t_send` lies between the marker and `t`.
+- `settled(t)`: a harness `settled` marker precedes `t` and no op `t_req` or fault `t_send` lies between the marker and `t`. The runner emits the marker `settle_s` (5 s) after the schedule and faults end, then holds `observe_s` (10 s, `matrix/run.yaml`) with no op before cleanup, so every machine still running gives about `observe_s / pi` clock samples and heartbeats inside the settled window.
 - `ancestors(L)`: the chain of parents of lineage `L` in `lineage_parent`.
 
 ## 3. The invariants
