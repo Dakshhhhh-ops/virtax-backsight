@@ -1066,7 +1066,7 @@ def viewer_page(build) -> str:
     </div>
     <button type="button" class="act" data-view-table aria-pressed="false">[ Table view ]</button>
   </div>
-  <div class="vw-descw"><p class="vw-desc clamp" data-desc></p></div>
+  <div class="vw-descw"><p class="vw-desc clamp" data-desc>Loading the history…</p></div>
   <div class="vw-main">
     <aside class="vw-side" aria-label="Lineage and filters">
       <section><h2 class="lab">Lineage</h2><div class="tree" data-tree></div></section>

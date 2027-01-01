@@ -477,7 +477,7 @@ main [id] { scroll-margin-top: 72px; }
   .vw { height: auto; min-height: 0; }
   .vw-main { grid-template-columns: 1fr; }
   .vw-stage { order: 1; }
-  .vw-canvas { height: min(62vh, var(--tl-h, 62vh)); min-height: 240px; flex: none; }
+  .vw-canvas { height: 62vh; min-height: 360px; flex: none; }  /* fixed: sizing to lanes after load would shift the page */
   .vw-right { order: 2; border-left: 0; border-top: 1px solid var(--rule); }
   .vw-side { order: 3; border-right: 0; border-top: 1px solid var(--rule); }
   .vw-bar .fld, .vw-bar .fld select { width: 100%; min-width: 0; }
