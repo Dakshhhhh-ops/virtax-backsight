@@ -94,6 +94,8 @@ Heartbeats carry a strictly increasing `seq` kept in guest memory.
 
 Detection floor: a double-running window shorter than `pi` (20 ms) is not seen.
 
+Row #3140 is preregistered under I4c but I4c cannot detect it: the bug is placement counting a stopping machine's memory as free, so a second machine is placed beside one that is still running inside its stop grace. The stopping machine is allowed to run until its grace ends, and virtax reports its phase correctly on both P and F, so no heartbeat follows a `stopped` event on either arm. The row stays a candidate so the selection rule runs as written, and is expected to calibrate at 0 of 10 (`prereg/ground_truth.yaml` `known_limit`). Detecting it would need a placement-capacity clause, with each worker's memory and overcommit recorded in the history.
+
 ### I5 Fork entropy (`checker/i5_entropy.py`)
 
 For an `entropy` record `r` of machine `m`, `origin(r)` is the latest ok fork, start from point or wake on `m` with `t_req <= R(r)`; only the first entropy record per `(m, origin)` counts, and origins with no point are skipped.
@@ -107,7 +109,7 @@ For an `entropy` record `r` of machine `m`, `origin(r)` is the latest ok fork, s
   An operation virtax accepted must finish or fail within `B`; a hang is a bug (issues #2058, #2051, #2726).
 - **I6a'** (no exit without cause) For every event `e` of machine `m` in a leave state (`paused, hibernated, stopped, removed, exited, error, failed`): some op on `m` has `t_req ∈ [R(e) - B, R(e)]`, or some fault `f` with `t_send ∈ [R(e) - B, R(e)]` has a `pid_map` that names `m`.
   A machine must not stop, pause or die on its own (issue #3073).
-- **I6b** (record agrees with guest, at settled instants) A `size` record's `disk_bytes` equals the size from the latest ok create, fork, start from point or grow on `m`; no heartbeat of `m` arrives later than `t_settle(e) + 2·pi` when `m`'s latest event is a leave state; an `echo` to address `X` is answered by the machine that holds `X` (latest ok create, fork or start from point with `args.addr = X`, not removed since).
+- **I6b** (record agrees with guest, at settled instants) A `size` record's `disk_bytes` equals the size from the latest ok create, fork, start from point or grow on `m`; no heartbeat of `m` arrives later than `t_settle(e) + 2·pi` when `m`'s latest event is a leave state; an `echo` record carrying token `T` is received by a machine that sent an `echo_req` with token `T` (at any instant, settled or not). The echo client (`probe/src/echo.rs`) sends its token to an echo peer outside the cluster (`driver/echo_peer.py`), which answers each flow until 30 s after its last request; the host service, not the probe, says which machine sent each `echo_req` and received each `echo`. Keying on the request rather than on who holds the address is what catches #2979: after the address is re-used, the new machine does hold it, but the replies it receives answer the old machine's token.
   What the API reports (size, state, address) must match what the guest experiences (issues #2821, #2979). Only these three directions are checked; see [limits.md](limits.md).
 - **I6c** (hygiene) If every created machine has an ok remove, with `t_rm` the last remove ack: some harness record carrying `pool_used` with `R ∈ [t_rm, t_rm + B]` has `|pool_used - pool_baseline| <= delta_pool`. With no `pool_used` record there is nothing to judge.
   Removing everything must give the storage pool back, or a long-running cluster fills up.
@@ -125,13 +127,23 @@ The question is never "does the checker fire on virtax", which would say nothing
 
 A row is bug-level only if exactly one fix between P and F matches its clause and signature (`fix_map.yaml` rule, taken from K2.3 of the design). Otherwise its hits are attributed to the release, not the bug. `fix_map.yaml` states that the other issues listed in each F are not yet classified clause by clause, so every bug-level attribution is provisional.
 
-For a row, P and F run the same schedules: trial `j` of every arm uses line `j` of `prereg/seeds.txt`, the schedule depends only on (row, seed, workers), never on the arm, and the runner asserts one `schedule_hash` per seed across the whole campaign (`matrix/runner.py:check_hash`). The only difference between arms is the virtax release. Arms alternate in blocks of 10 trials (P, F, P, F, ...), each block on a fresh runner install, so a slow or broken runner affects both arms rather than one. A block with more than 10% harness errors is voided, moved to `results/raw/void/` and run again (at most twice); void trials never count.
+For a row, P and F run the same schedules: trial `j` of every arm uses line `j` of `prereg/seeds.txt`, the schedule depends only on (row, seed, workers), never on the arm, and the runner asserts one `schedule_hash` per seed across the whole campaign (`matrix/runner.py:check_hash`). The only difference between arms is the virtax release. Arms alternate in blocks of 10 trials (P, F, P, F, ...), each block on a fresh runner install, so a slow or broken runner affects both arms rather than one. A block with more than 10% harness errors is voided and moved to `results/raw/void/`; void trials never count.
+
+Each arm needs exactly `n` valid trials (10 in calibration, 50 in S1). A trial is valid when it has a verdict without a harness error and its block was not voided; a virtax answer (an op error, a timeout of the liveness bound) is an outcome, never a harness error (`driver/driver.py:error_status`). The top-up rule (`matrix/seeds.py:top_up`, preregistered in `prereg/s1_selection.yaml` `top_up`, amended 2027-01-01 before any trial, `prereg/CHANGELOG.md`) fills the arm:
+
+- the arm's seeds are the first `n + extra_seeds_max` lines of `seeds.txt` (`extra_seeds_max` is 10 for calibration, 50 for S1);
+- every seed that ran, valid or not, is used up and never runs again for that arm;
+- while fewer than `n` are valid, the next seeds to run are the first `n - valid` unused lines in file order, so P and F replace a failed trial with the same next line;
+- the trials counted are the first `n` valid seeds in file order; a valid trial past `n` is ignored by that order;
+- an arm that cannot reach `n` inside its window is reported as incomplete with the reason, and no test is run on it.
+
+So the test always runs on `x_P/n` against `x_F/n`, and which trials count follows from the file order and the verdicts alone. `report/tables.py` applies the same function to what `results/raw/` holds, and refuses a trial whose seed lies outside the window. The rule assumes a harness error is independent of the outcome; a virtax bug that crashed the harness itself (rather than answering an op) would be replaced away, which is why the driver records every virtax answer as an outcome.
 
 The verdict of a trial for a row is: the checker reported the row's own clause. Violations of other clauses are kept in the verdict file but do not count for that row.
 
 ## 5. Statistics
 
-Stage 1 (S1) tests `m` rows, at most 4, chosen by the rule in section 6. Each row is a one-sided Fisher exact test of `x_P/50` against `x_F/50` (H1: the P rate is greater), computed exactly with integer arithmetic (`stats/fisher.py`, checked against `scipy.stats.fisher_exact` in `tests/test_stats.py` when scipy is installed; the test is skipped otherwise). The family-wise error rate is held at `alpha = 0.05` with Holm's step-down over exactly the `m` committed rows (`stats/holm.py`). A committed row that cannot finish for a reason other than its outcome is reported as "not run", enters Holm with `p = 1`, and `m` stays as committed, which can only make the other rows harder to reject.
+Stage 1 (S1) tests `m` rows, at most 4, chosen by the rule in section 6. Each row is a one-sided Fisher exact test of `x_P/50` against `x_F/50` (H1: the P rate is greater), computed exactly with integer arithmetic (`stats/fisher.py`, checked against `scipy.stats.fisher_exact` in `tests/test_stats.py` when scipy is installed; the test is skipped otherwise). The family-wise error rate is held at `alpha = 0.05` with Holm's step-down over exactly the `m` committed rows (`stats/holm.py`). A committed row that cannot finish for a reason other than its outcome (gate, budget, or an arm left incomplete by the top-up cap) is reported with that reason, enters Holm with `p = 1`, and `m` stays as committed, which can only make the other rows harder to reject.
 
 Numbers from `python -m stats.power` and the functions it uses, with `x_F = 0`:
 
@@ -190,12 +202,16 @@ Killing mutants, each a specific lie that must be reported under its own clause:
 | M11 | an op's terminal events removed | I6a |
 | M12 | an `exited` event with no op or fault | I6a' |
 | M13 | guest disk size 4096 bytes off the API size | I6b |
-| M14 | an echo answered by another machine | I6b |
+| M14 | a reply to one copy's echo request received by another machine | I6b |
 | M15 | pool usage above baseline + `delta_pool` after remove-all | I6c |
+| M16 | guest realtime not stepped on wake: later samples lag by the hibernated time | I1b |
+| M17 | guest monotonic clock runs on through a pause or hibernate (pre-0.1.25 policy) | I1c |
+| M18 | a timer fires more than `epsilon_t` past its deadline | I1d |
+| M19 | a move reported failed after switch-over: heartbeats come from the destination | I4b |
 
-Equivalent mutants, legal behaviour that must not be flagged at all: a point losing more of its unflushed disk tail (`drop_unflushed`), events sharing one `at` arriving in another order (`reorder_same_at`), resent duplicate events (`duplicate_events`), up to `k_inflight` extra heartbeats within `2·pi` of a stop (`add_k_inflight_heartbeats`), clock records delayed within `epsilon_rt/2` (`delay_within_epsilon`).
+Equivalent mutants, legal behaviour that must not be flagged at all: a point losing more of its unflushed disk tail (`drop_unflushed`), events sharing one `at` arriving in another order (`reorder_same_at`), resent duplicate events (`duplicate_events`), up to `k_inflight` extra heartbeats within `2·pi` of a stop (`add_k_inflight_heartbeats`), clock records delayed within `epsilon_rt/2` (`delay_within_epsilon`), a settled realtime error just under `epsilon_rt + rtt/2` (`realtime_within_rtt`), a clock advance just under `pi + epsilon_t` across a suspension (`suspend_slack`), timers late by exactly 0 or exactly `epsilon_t` (`timer_edges`), a move rolled back before switch-over with the stream staying on its worker (`failed_move_stays`), more replies to a copy's own echo token arriving later and unsettled (`echo_replies_later`).
 
-Result, from `results/tables/mutation_score.json` (written by the test): 1158 mutated histories; 900 of 900 killing-mutant histories reported under the expected clause (score 1.0); 0 of 258 equivalent-mutant histories flagged. Some killing mutants also trip a related clause, which the file records: M5 and M6 each trip both I3a and I3c (60 of 60), M8 trips I4b (60), M9 trips I6b (60), M11 trips I6b (6), M1 trips I1c (2).
+Result, from `results/tables/mutation_score.json` (written by the test): 1698 mutated histories; 1140 of 1140 killing-mutant histories reported under the expected clause (score 1.0); 0 of 558 equivalent-mutant histories flagged. Some killing mutants also trip a related clause, which the file records: M5 and M6 each trip both I3a and I3c (60 of 60), M8 trips I4b (60), M9 trips I6b (60), M11 trips I6b (6), M1 trips I1c (2).
 
 These are model histories, not recordings of virtax, and some clauses have no dedicated killing mutant; [limits.md](limits.md) says which. Every clause also has hand-written positive and negative cases in `tests/test_checker_unit.py`, and `tests/test_property.py` checks with Hypothesis that legal model histories stay clean.
 

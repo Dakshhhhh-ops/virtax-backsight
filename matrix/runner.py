@@ -34,6 +34,7 @@ sys.path.insert(0, ROOT)
 
 from driver.generator import ARMS, generate, nemesis_plan  # noqa: E402
 from driver.workloads import workload  # noqa: E402
+from matrix.seeds import read_seeds  # noqa: E402 - the one seed-file parser (report/tables.py, the top-up rule)
 from store import history  # noqa: E402
 
 RAW = os.path.join(ROOT, "results", "raw")
@@ -87,9 +88,7 @@ def dump_json(path: str, obj) -> None:
 
 
 def seeds_of(cfg: dict) -> list[int]:
-    with open(os.path.join(ROOT, cfg.get("seeds", "prereg/seeds.txt")), encoding="utf-8") as f:
-        # whole comment lines are skipped, as scripts/run-row.sh does
-        return [int(x) for line in f if not line.lstrip().startswith("#") for x in line.split()]
+    return read_seeds(os.path.join(ROOT, cfg.get("seeds", "prereg/seeds.txt")))
 
 
 def releases_of(cfg: dict, row: str) -> dict:

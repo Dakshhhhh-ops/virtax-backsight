@@ -42,3 +42,16 @@ S1:
   alpha: 0.05
 not_finished_for_non_outcome_reason: reported as 'not run'; m stays as committed
 headline_wording: k of m selected rows; never recall
+# Amendment of 2027-01-01, before any calibration or S1 trial (prereg/CHANGELOG.md): the top-up rule.
+top_up:
+  rule_verbatim: 'Every arm of a row needs exactly n valid trials (n = 10 for calibration, 50 for S1). A trial is
+    valid when it has a verdict without a harness error and its block was not voided. Each non-valid trial uses up
+    its seed and is replaced by the next unused seed of prereg/seeds.txt, in file order, the same seed line for P and
+    F. The trials counted are the first n valid seeds in file order. An arm may use at most extra_seeds_max seeds
+    beyond its first n; an arm that cannot reach n valid trials within that window is reported as incomplete, with
+    its reason, enters Holm with p = 1 if it is an S1 row, and m stays as committed. Fisher is computed on the valid
+    counts x/n.'
+  code: matrix/seeds.py top_up
+  extra_seeds_max:
+    CAL: 10
+    S1: 50

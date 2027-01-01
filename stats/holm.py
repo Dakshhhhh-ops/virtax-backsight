@@ -1,4 +1,8 @@
-"""Holm-Bonferroni step-down over exactly the rows that were run (never over rows that were not)."""
+"""Holm-Bonferroni step-down over exactly the rows the caller passes.
+
+report/tables.py passes every committed S1 row (prereg/s1.yaml), finished or not: a row that did not finish enters
+with p = 1, so m stays as committed and the other rows can only get harder to reject (docs/method.md section 5).
+Holm is never run over only the rows that happened to finish."""
 
 
 def holm(pvals: dict, alpha: float = 0.05) -> dict:

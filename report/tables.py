@@ -8,8 +8,11 @@ Inputs (all optional except ground_truth.yaml; a missing input turns into an exp
   results/gate/gate.json         matrix/gate.py output ("usable" / per-release "status")
   results/raw/<row>/<arm>/<release>/<seed>.verdict.json   one per checked trial:
       either {"violated": bool, "void": bool} or the runner's own {"harness_error": str|None, "violations": [...]}
-      (matrix/runner.py). violated = the checker flagged the row's own clause; void = harness error (excluded).
+      (matrix/runner.py). violated = the checker flagged the row's own clause; void = harness error (not valid).
       Arms: P, F (S1/S2), CAL (calibration, never counted in S1/S2).
+  results/raw/void/<row>-<arm>-<release>-b<block>-<time>/   trials of voided blocks: their seeds are used up
+  prereg/seeds.txt, prereg/s1_selection.yaml   the seed order and the top-up rule (matrix/seeds.py:top_up): each arm
+      counts the first n valid seeds in file order; a trial that is not valid is replaced by the next unused seed.
   results/tables/mutation_score.json   tests/test_mutation.py output (checker self-test, not a campaign result)
 Also fills README.md between <!-- results:begin --> and <!-- results:end -->.
 Output is deterministic (no clocks), so CI can diff it against the committed tables.
@@ -21,6 +24,7 @@ import os
 
 import yaml
 
+from matrix.seeds import read_seeds, top_up
 from stats.fisher import fisher_greater
 from stats.holm import holm
 from stats.intervals import wilson
@@ -57,18 +61,56 @@ def clauses_of(r):
     return {c.strip() for c in str(r["clause"]).split(",")}
 
 
-def counts(root, row, arm, release, clauses=()):
-    """(violations, valid trials) for one row/arm/release; void trials are excluded."""
-    x = n = 0
-    for p in sorted(glob.glob(os.path.join(trial_dir(os.path.join(root, "results", "raw"), row, arm, release), "*.verdict.json"))):
-        with open(p, encoding="utf-8") as f:
-            v = json.load(f)
-        void, hit = verdict(v, set(clauses))
-        if void:
+TRIAL_FILES = (".jsonl", ".env.json", ".verdict.json")
+
+
+def _stems(d):
+    """{seed: path of its verdict or None} for every trial with any file in d (a history without a verdict is a trial
+    that never finished: not valid)."""
+    out = {}
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+        stem = next((f[:-len(x)] for x in TRIAL_FILES if f.endswith(x)), None)
+        if stem is not None and stem.isdigit():
+            out.setdefault(int(stem), None)
+            if f.endswith(".verdict.json"):
+                out[int(stem)] = os.path.join(d, f)
+    return out
+
+
+def outcomes(root, row, arm, release, clauses=()):
+    """({seed: valid}, {seed: hit}) for one row/arm/release: the trial dir, plus the trials of its voided blocks (not
+    valid; a seed that ran again in the trial dir keeps that later outcome)."""
+    raw = os.path.join(root, "results", "raw")
+    valid, hits = {}, {}
+    prefix = f"{row.lstrip('#')}-{arm}-{release.lstrip('v')}-b"
+    for d in sorted(glob.glob(os.path.join(raw, "void", "*"))):
+        if os.path.basename(d).startswith(prefix):
+            for seed in _stems(d):
+                valid[seed] = False
+    for seed, p in _stems(trial_dir(raw, row, arm, release)).items():
+        if p is None:
+            valid[seed] = False
             continue
-        n += 1
-        x += hit
-    return x, n
+        with open(p, encoding="utf-8") as f:
+            void, hit = verdict(json.load(f), set(clauses))
+        valid[seed], hits[seed] = not void, hit and not void
+    return valid, hits
+
+
+def counts(root, row, arm, release, clauses=(), n=None, step="S1"):
+    """The arm under the top-up rule: {"x": hits among the counted trials, "n": counted valid trials, "complete",
+    "exhausted", "reason", "used", "need"}. n defaults to the step's preregistered trials per arm."""
+    sel = _yaml(os.path.join(root, "prereg", "s1_selection.yaml")) or {}
+    if n is None:
+        n = sel["calibration"]["trials_per_row"] if step == "CAL" else sel["S1"]["n_per_arm"]
+    extra = int(sel["top_up"]["extra_seeds_max"][step])
+    valid, hits = outcomes(root, row, arm, release, clauses)
+    try:
+        t = top_up(read_seeds(os.path.join(root, "prereg", "seeds.txt")), int(n), extra, valid)
+    except ValueError as e:
+        raise SystemExit(f"{trial_dir(os.path.join(root, 'results', 'raw'), row, arm, release)}: {e}") from None
+    return {"x": sum(hits[s] for s in t["counted"]), "n": t["valid"], "need": int(n), "complete": t["complete"],
+            "exhausted": t["exhausted"], "reason": t["reason"], "used": t["used"]}
 
 
 def gate_reason(gate, r):
@@ -98,17 +140,23 @@ def build(root):
     out = {}
 
     # calibration
-    cal = {c: counts(root, c, "CAL", gt[c]["P"], clauses_of(gt[c])) for c in CANDIDATES + ["#2017/#2057"]}
-    lines = ["# Calibration (10 P-arm trials per candidate; never counted in S1 or S2)", "",
+    arms = {c: counts(root, c, "CAL", gt[c]["P"], clauses_of(gt[c]), step="CAL") for c in CANDIDATES + ["#2017/#2057"]}
+    cal = {c: (a["x"], a["n"]) for c, a in arms.items()}
+    lines = ["# Calibration (10 valid P-arm trials per candidate; never counted in S1 or S2)", "",
              "| row | clause | P | hits / trials | note |", "|---|---|---|---|---|"]
-    for c, (x, n) in cal.items():
-        r = gt[c]
-        if n == 0:
+    for c, a in arms.items():
+        r, (x, n) = gt[c], cal[c]
+        if a["used"] == 0:
             note = gate_reason(gate, r) or "not run (budget)"
+        elif a["exhausted"]:
+            note = a["reason"]
+        elif not a["complete"]:
+            note = f"in progress: {n} valid of {a['need']}"
         else:
             note = "release-level, own column" if c == "#2017/#2057" else ("not eligible (0 hits)" if x == 0 else "eligible")
         lines.append(f"| {c} | {r['clause']} | {r['P']} | {x}/{n} | {note} |")
-    done = all(cal[c][1] > 0 for c in CANDIDATES)
+    # an exhausted candidate is finished for the rule: it counts with the hits it has (0 valid trials -> 0 hits)
+    done = all(arms[c]["complete"] or arms[c]["exhausted"] for c in CANDIDATES)
     lines += ["", f"Rule applied to these counts: {', '.join(select_s1(cal)) or 'none eligible'}" if done
               else "Rule not applied yet: calibration incomplete."]
     if s1 is not None and done and select_s1(cal) != s1_rows:
@@ -120,13 +168,14 @@ def build(root):
     if s1 is None:
         lines.append("S1 rows not committed yet (prereg/s1.yaml absent): no S1 test has been run.")
     else:
-        res, pv = {}, {}
+        res, pv, why = {}, {}, {}
         for row in s1_rows:
             r = gt[row]
-            xp, np_ = counts(root, row, "P", r["P"], clauses_of(r))
-            xf, nf = counts(root, row, "F", r["F"], clauses_of(r))
-            res[row] = (xp, np_, xf, nf)
-            pv[row] = fisher_greater(xp, n1, xf, n1) if (np_ >= n1 and nf >= n1) else 1.0
+            P = counts(root, row, "P", r["P"], clauses_of(r), n=n1)
+            F = counts(root, row, "F", r["F"], clauses_of(r), n=n1)
+            res[row] = (P["x"], P["n"], F["x"], F["n"])
+            why[row] = "; ".join(f"{a} {t['reason']}" for a, t in (("P", P), ("F", F)) if t["exhausted"]) or None
+            pv[row] = fisher_greater(P["x"], n1, F["x"], n1) if (P["complete"] and F["complete"]) else 1.0
         h = holm(pv) if pv else {}
         lines += [f"m = {len(s1_rows)}, n = {n1} per arm, alpha = 0.05", "",
                   "| row | clause | P | F | x_P/n | x_F/n | p | Holm p | q (Wilson 95%) | result |",
@@ -135,7 +184,8 @@ def build(root):
         for row in s1_rows:
             r, (xp, np_, xf, nf) = gt[row], res[row]
             if np_ < n1 or nf < n1:
-                reason = gate_reason(gate, r) or f"not run (budget): {np_}/{n1} P, {nf}/{n1} F done; no test"
+                reason = ((why[row] and f"{why[row]}; no test, p = 1 in Holm") or gate_reason(gate, r)
+                          or f"not run (budget): {np_}/{n1} P, {nf}/{n1} F valid; no test")
                 lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {xp}/{np_} | {xf}/{nf} | - | - | - | {reason} |")
                 continue
             hit = h[row]["reject"]
@@ -146,13 +196,15 @@ def build(root):
                          f"{h[row]['p_holm']:.4g} | {fmt_ci(xp, n1)} | {'detected' if hit else f'inconclusive at n={n1}'} |")
         lines += ["", f"Headline: {k} of {len(s1_rows)} selected rows detected; {f} violations in {f_trials} F-arm trials of completed rows."]
     rl = gt["#2017/#2057"]
-    xp, np_ = counts(root, rl["row"], "P", rl["P"], clauses_of(rl))
-    xf, nf = counts(root, rl["row"], "F", rl["F"], clauses_of(rl))
+    P = counts(root, rl["row"], "P", rl["P"], clauses_of(rl), n=n1)
+    F = counts(root, rl["row"], "F", rl["F"], clauses_of(rl), n=n1)
+    xp, np_, xf, nf = P["x"], P["n"], F["x"], F["n"]
     lines += ["", "## Release-level row (own column, never counted in k)", ""]
-    if np_ >= n1 and nf >= n1:
+    if P["complete"] and F["complete"]:
         lines.append(f"{rl['row']} ({rl['P']} vs {rl['F']}): {xp}/{n1} vs {xf}/{n1}, unadjusted p = {fisher_greater(xp, n1, xf, n1):.4g}")
     else:
-        lines.append(f"{rl['row']}: {gate_reason(gate, rl) or f'not run (budget): {np_}/{n1} P, {nf}/{n1} F done'}")
+        rl_why = "; ".join(f"{a} {t['reason']}" for a, t in (("P", P), ("F", F)) if t["exhausted"])
+        lines.append(f"{rl['row']}: {rl_why or gate_reason(gate, rl) or f'not run (budget): {np_}/{n1} P, {nf}/{n1} F valid'}")
     out["s1.md"] = "\n".join(lines) + "\n"
     trials = sum(n for _, n in cal.values()) + sum(v[1] + v[3] for v in (res.values() if s1 is not None else [])) + np_ + nf
 

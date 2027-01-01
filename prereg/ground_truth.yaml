@@ -161,6 +161,12 @@ rows:
     signature: "stop or hibernate; I4c"
     where: single_node
     tier: 1
+    known_limit: "added 2027-01-01 before any trial (prereg/CHANGELOG.md): the bug is placement counting a stopping
+      machine's memory as free, so a second machine is placed beside one that still runs. The stopping machine is
+      legitimately running until its grace ends and virtax reports its phase correctly on P and F, so I4c (heartbeats
+      after a stopped or hibernated event) cannot tell P from F here; calibration is expected to give 0 of 10. A
+      detector needs a placement-capacity clause (memory of machines heartbeating on one worker against what it may
+      give), which needs the worker's memory and overcommit in the history; not built."
 
   - row: "#2017/#2057"
     issues: [2017, 2057]

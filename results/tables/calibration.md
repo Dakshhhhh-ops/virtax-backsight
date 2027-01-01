@@ -1,4 +1,4 @@
-# Calibration (10 P-arm trials per candidate; never counted in S1 or S2)
+# Calibration (10 valid P-arm trials per candidate; never counted in S1 or S2)
 
 | row | clause | P | hits / trials | note |
 |---|---|---|---|---|
