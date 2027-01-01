@@ -9,10 +9,16 @@ I1b  forall clock samples r with settled(R(r)):
      (rtt(r): the probe's last measured probe -> host service round trip, ns;
      0 if not recorded. The host service -> recorder leg is inside epsilon_rt.)
 I1c  forall c, forall consecutive s_i, s_{i+1} in S_c that straddle a suspension
-     instant u of c's machine (t_req of a pause / hibernate / move / back op, or
-     the R of a Moving SWITCHING_OVER step), i.e. R(s_i) <= u <= R(s_{i+1}):
+     instant u of c's machine, i.e. R(s_i) <= u <= R(s_{i+1}):
          mono(s_{i+1}) - mono(s_i) <= pi + epsilon_t
      (the 0.1.25+ policy: the guest clock stands still while suspended).
+     A suspension instant is a moment virtax has reported the machine suspended:
+     for an ok pause or hibernate o, t_ack(o) when the driver waited for it, else
+     the R of its terminal event (checker._history.Index.terminal_record) if that
+     precedes the next op on the machine; for a move or back, the R of a Moving
+     SWITCHING_OVER step. (The request t_req is not one: virtax runs the guest on
+     after it, for seconds before a hibernation, so the pair around t_req can be
+     two samples of a running guest while the suspended pair goes unjudged.)
 I1d  forall `timer` records: 0 <= t1 - (t0 + d) <= epsilon_t.
 
 settled(t): a harness 'settled' marker precedes t with no op t_req or fault
@@ -20,7 +26,7 @@ t_send in between.  All params are seconds; guest values are ns. The clock
 record's `tsc` is raw cycles and no clause reads it.
 """
 from bisect import bisect_left
-from ._history import NS, SUSPEND_OPS, V
+from ._history import NS, V, ok
 
 
 def i1a(ix):
@@ -45,7 +51,16 @@ def i1b(ix):
 
 
 def _suspension_instants(ix, machine):
-    u = [o["t_req"] for o in ix.ops_on[machine] if o["op"] in SUSPEND_OPS]
+    u = []
+    for o in ix.ops_on[machine]:
+        if o["op"] not in ("pause", "hibernate") or not ok(o):
+            continue
+        if (o.get("args") or {}).get("wait", True) is not False and o.get("t_ack") is not None:
+            u.append(o["t_ack"])
+        else:
+            e = ix.terminal_record(o)
+            if e is not None and e.get("state") in ("paused", "hibernated") and e["rt"] < ix.next_op_t(o):
+                u.append(e["rt"])
     u += [s["rt"] for s in ix.moving_on[machine] if s.get("step") == "SWITCHING_OVER"]
     return sorted(u)
 

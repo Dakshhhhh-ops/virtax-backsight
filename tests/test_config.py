@@ -75,3 +75,13 @@ def test_trial_without_image_stops_before_the_cluster(tmp_path):
     with pytest.raises(SystemExit, match="no probe image"):
         runner.run_trial(cfg, "2058", "P", "0.1.20", 1, root=str(tmp_path))
     assert not os.listdir(tmp_path)
+
+
+def test_probe_periods_are_the_preregistered_pi():
+    """I1c allows pi + epsilon_t between consecutive clock samples across a suspension, and I4 reads heartbeats at pi:
+    the probe's default periods must be pi itself (a 100 ms clock period tripped I1c on every suspension of #2447 F,
+    run 53148413090)."""
+    src = _src(os.path.join(ROOT, "probe", "src", "main.rs"))
+    pi = yaml.safe_load(open(PREREG, encoding="utf-8"))["pi"]
+    assert int(re.search(r"const PI_MS: u64 = (\d+);", src).group(1)) == round(pi * 1000)
+    assert re.search(r"pi_ms: PI_MS,\s*clock_ms: None,", src), "the default clock period is not pi"

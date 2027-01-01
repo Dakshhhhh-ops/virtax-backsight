@@ -58,3 +58,21 @@ every copy started from such a point began after the ack's window end, so a corr
 every trial. The clause means "one instant of the parent's memory, taken while the capture was in progress"; a
 capture not waited for is in progress until its point is ready. Regression tests from those histories:
 `tests/test_real_false_alarms.py`.
+
+## 2027-01-01: I1c judges the pair across the suspension, and the probe samples the clock every pi
+
+What changed: (1) the probe's clock period was 100 ms; it is now `pi` (20 ms, `probe/src/main.rs` `PI_MS`, held to
+`prereg.yaml` by `tests/test_config.py`), on fixed deadlines so the loop's own work does not stretch it. (2) I1c's
+suspension instant for a pause or hibernate was the op's `t_req`; it is now a moment virtax has reported the machine
+suspended: the op's `t_ack` when the driver waited for it, else the `R` of its terminal event if that came before
+the next op on the machine. A move's or back's instant stays its SWITCHING_OVER step (its `t_req` is dropped: the
+guest runs on through pre-copy). `pi` and `epsilon_t` unchanged.
+
+Why: (1) I1c allows `pi + epsilon_t` (25 ms) of guest clock advance between consecutive samples across a
+suspension, which assumes a sample every `pi`. At 100 ms every suspension of #2447 F (0.1.25, run 53148413090, 4 of 4
+in each of 3 trials) was reported although the clock had stood still (0.100 to 0.102 s of advance across 10 to 25
+s). (2) virtax runs the guest on after the request: #2051's hibernations acked 12 to 14 s after it (run 53144821752),
+so the pair around `t_req` was two samples of a running guest (reported at 100 ms apart, once per hibernation),
+while the pair that spans the hibernation was never judged. The clause is about the clock across the time the machine
+is suspended; the reported suspension is inside that time. Regression tests from both histories:
+`tests/test_real_false_alarms.py`.

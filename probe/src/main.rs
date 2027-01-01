@@ -37,13 +37,18 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// prereg/prereg.yaml `pi`, in ms (tests/test_config.py holds the two equal).
+const PI_MS: u64 = 20;
+
 struct Opts {
     to: String,
     disk: Option<String>,
     state: PathBuf,
     lies: Vec<Lie>,
+    /// Heartbeat period and clock period: prereg/prereg.yaml `pi` (20 ms).
     pi_ms: u64,
-    clock_ms: u64,
+    /// Clock sample period; None = every pi, as I1c assumes (it allows pi + epsilon_t across a suspension).
+    clock_ms: Option<u64>,
     timer_ms: u64,
     disk_ms: u64,
     batch_us: u64,
@@ -62,8 +67,8 @@ fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
         disk: env("BACKSIGHT_DISK"),
         state: PathBuf::from("/run/backsight"),
         lies: vec![],
-        pi_ms: 20,
-        clock_ms: 100,
+        pi_ms: PI_MS,
+        clock_ms: None,
         timer_ms: 50,
         disk_ms: 50,
         batch_us: 1000,
@@ -100,7 +105,7 @@ fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
                 }
             }
             "--pi-ms" => o.pi_ms = num(&v)?,
-            "--clock-ms" => o.clock_ms = num(&v)?,
+            "--clock-ms" => o.clock_ms = Some(num(&v)?),
             "--timer-ms" => o.timer_ms = num(&v)?,
             "--disk-ms" => o.disk_ms = num(&v)?,
             "--batch-us" => o.batch_us = num(&v)?,
@@ -340,23 +345,29 @@ fn read_record(c: &canary::Canary, before_first_write: bool) -> Value {
     json!({"pages": pages, "before_first_write": before_first_write})
 }
 
-/// Heartbeat every pi, clock every clock_ms, size every size_ms and on each new copy.
+/// Heartbeat every pi, clock every clock_ms (every pi by default), size every size_ms and on each
+/// new copy. Ticks are kept on absolute deadlines, so the loop's own work does not stretch the
+/// period: consecutive clock samples of a running guest are one period apart plus its wake-up
+/// jitter, which is what I1c compares against pi + epsilon_t.
 fn ticker(sh: &Shared, o: &Opts) {
+    let period = Duration::from_millis(o.pi_ms.max(1));
+    let clock_every = clock_every(o);
     let mut prev_mono = None;
-    let mut last_clock = Instant::now() - Duration::from_secs(3600);
-    let mut last_size = last_clock;
+    let mut tick = 0u64;
+    let mut last_size = Instant::now() - Duration::from_secs(3600);
     let mut seen_epoch = u64::MAX;
     let mut fast_from = None;
+    let mut next = Instant::now();
     loop {
         sh.emit("heartbeat", lie::heartbeat_fields(&sh.lies));
-        if last_clock.elapsed() >= Duration::from_millis(o.clock_ms) {
+        if tick % clock_every == 0 {
             let mut s = sys::sample();
             s.real = lie::real(&sh.lies, s.real);
             let mono = lie::clock(&sh.lies, prev_mono, s.mono, &mut fast_from);
             prev_mono = Some(s.mono.max(mono));
             sh.emit("clock", clock_record(mono, &s, sh.rtt_ns.load(Ordering::SeqCst)));
-            last_clock = Instant::now();
         }
+        tick += 1;
         let e = sh.epoch.load(Ordering::SeqCst);
         if e != seen_epoch || last_size.elapsed() >= Duration::from_millis(o.size_ms) {
             seen_epoch = e;
@@ -364,8 +375,23 @@ fn ticker(sh: &Shared, o: &Opts) {
             sh.emit("size", json!({"mem_bytes": sys::mem_bytes(), "disk_bytes": lie::disk_size(&sh.lies, disk)}));
             last_size = Instant::now();
         }
-        thread::sleep(Duration::from_millis(o.pi_ms));
+        next = next_deadline(next, period, Instant::now());
+        thread::sleep(next.saturating_duration_since(Instant::now()));
     }
+}
+
+/// Ticks per clock sample: clock_ms rounded to a whole number of pi, at least 1.
+fn clock_every(o: &Opts) -> u64 {
+    let pi = o.pi_ms.max(1);
+    ((o.clock_ms.unwrap_or(pi) + pi / 2) / pi).max(1)
+}
+
+/// The next tick: one period after the last deadline, or one period from now when the loop fell
+/// behind by a period or more (a stalled vCPU, or a clock that ran on through a suspension), so
+/// missed ticks are not made up in a burst.
+fn next_deadline(last: Instant, period: Duration, now: Instant) -> Instant {
+    let n = last + period;
+    if n + period <= now { now + period } else { n }
 }
 
 /// `tsc` is raw cycles (no trusted frequency in the guest); `rtt` is ns and only present once measured.
@@ -644,6 +670,29 @@ mod tests {
         assert_eq!(o.pi_ms, 7);
         assert_eq!(rest, vec!["sock".to_string()]);
         assert!(parse_opts(&["--lie".into(), "bogus".into()]).is_err());
+    }
+
+    #[test]
+    fn clock_every_pi_by_default() {
+        let (o, _) = parse_opts(&[]).unwrap();
+        assert_eq!((o.pi_ms, o.clock_ms, clock_every(&o)), (20, None, 1));
+        let (o, _) = parse_opts(&["--clock-ms".into(), "100".into()]).unwrap();
+        assert_eq!(clock_every(&o), 5);
+        let (o, _) = parse_opts(&["--clock-ms=20".into(), "--pi-ms=10".into()]).unwrap();
+        assert_eq!(clock_every(&o), 2);
+    }
+
+    #[test]
+    fn deadlines_keep_the_period_and_never_burst() {
+        let p = Duration::from_millis(20);
+        let t0 = Instant::now();
+        // the loop's own work (3 ms here) does not move the next deadline
+        assert_eq!(next_deadline(t0, p, t0 + Duration::from_millis(3)), t0 + p);
+        // late by less than a period: keep the grid
+        assert_eq!(next_deadline(t0, p, t0 + Duration::from_millis(30)), t0 + p);
+        // behind by a period or more: one period from now
+        let now = t0 + Duration::from_millis(500);
+        assert_eq!(next_deadline(t0, p, now), now + p);
     }
 
     #[test]
