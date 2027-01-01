@@ -1,0 +1,64 @@
+# The Backsight site (site/): built from this commit's results/, prereg/, docs/ and checker/ by site/build.py,
+# smoke-tested in Chromium (every page, link and sample; the Python checker and its tests under Pyodide), then
+# deployed to GitHub Pages. Nothing on the site is hand-typed: rebuild, and it says what the repository says.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # provenance: the last commit that touched each results file
+          persist-credentials: false
+      - name: Install build deps
+        run: python3 -m pip install --user -r requirements.txt
+      - name: Build the site
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # read-only lookup of the workflow runs behind each results commit
+        run: python3 site/build.py
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Smoke test (Chromium)
+        working-directory: site
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node tests/smoke.mjs
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

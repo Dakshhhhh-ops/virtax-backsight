@@ -1,0 +1,12 @@
+{
+ "title": "Real probe check on virtax 0.1.20",
+ "description": "Every record the recorder took during the probe path check of trial.yml run 53137437462 on a GitHub runner: machine A booted from the probe image, captured, and machine B started from its point, each record tagged by the host service with the machine virtax says sent it. It holds only guest records: no driver operations and no events, so the checker's verdict on it is reported, not judged (scripts/probe-check.py).",
+ "source": "trial.yml run 53137437462, artifact trial-2058-P-0.1.20, trial/probe-check.jsonl",
+ "run": 53137437462,
+ "sha": "a016ffe547c524116000db85ebb398de7a4fe5d9",
+ "release": "0.1.20",
+ "machines": {
+  "first": "mch_c425b5ea2c19213b13c1",
+  "fork": "mch_f14a156ee358dc8c638c"
+ }
+}

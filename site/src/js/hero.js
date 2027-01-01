@@ -1,0 +1,50 @@
+// Overview figure: a real sample history drawn by the viewer's engine; one scan sweeps it and stops on the
+// record the checker cites. Reduced motion shows the final frame.
+import { siteData, fetchText, reducedMotion } from './common.js';
+import { Timeline, buildModel, parseJSONL } from './timeline.js';
+
+const box = document.querySelector('[data-hero]');
+if (box) start().catch(() => { box.classList.add('hero-fail'); });
+
+async function start() {
+  const site = await siteData();
+  const meta = site.samples.find(s => s.id === box.dataset.sample) || site.samples.find(s => s.kind === 'synthetic' && s.violations.length);
+  if (!meta) return;
+  const [text, envText] = await Promise.all([fetchText(meta.file), meta.env ? fetchText(meta.env) : null]);
+  const model = buildModel(parseJSONL(text), envText ? JSON.parse(envText) : {}, meta.violations);
+  const canvas = box.querySelector('canvas');
+  const tl = new Timeline(canvas, { compact: true, labelW: 92, axisH: 22 });
+  tl.hidden.add('harness');
+  tl.setModel(model);
+  // show only what the story needs: fewer probe sublanes on small screens
+  const resize = () => { tl.opts.labelW = box.clientWidth < 520 ? 72 : 92; tl.resize(); };
+  resize();
+  new ResizeObserver(resize).observe(box);
+  window.addEventListener('bs-theme', () => { tl.readColors(); tl.draw(); });
+  const v = meta.violations[0];
+  const hit = v && model.itemOf.get(v.record_ids[0]);
+  const call = box.querySelector('.hero-call');
+  const cited = new Map(model.cited);
+  const stopAt = hit ? hit.it.t : model.t1;
+  const finish = () => {
+    tl.scan = null; model.cited = cited; tl.focusViol = v ? 0 : null; if (hit) tl.selected = null;
+    tl.draw(); if (call && v) call.hidden = false;
+  };
+  if (reducedMotion() || !v) { finish(); return; }
+  model.cited = new Map();
+  const dur = 2400;
+  const from = tl.v0;
+  const io = new IntersectionObserver((es) => {
+    if (!es[0].isIntersecting) return;
+    io.disconnect();
+    const begin = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - begin) / dur);
+      tl.scan = from + (stopAt - from) * p;
+      tl.draw();
+      if (p < 1) requestAnimationFrame(step); else setTimeout(finish, 120);
+    };
+    requestAnimationFrame(step);
+  }, { threshold: 0.4 });
+  io.observe(box);
+}

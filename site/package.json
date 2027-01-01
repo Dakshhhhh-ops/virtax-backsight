@@ -1,0 +1,12 @@
+{
+  "name": "backsight-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python build.py",
+    "smoke": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
