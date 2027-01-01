@@ -130,8 +130,12 @@ jobs:
         timeout-minutes: 15
         env:
           CLUSTER_EXTRA: results/trial/services.toml
+          ROW: ${{ inputs.row }}
         run: |
           uname -r; nproc; free -h
+          # the row's own install settings (driver/workloads INSTALL_ENV), as matrix/runner.py applies them
+          settings=$(python3 scripts/install-env.py "$ROW")
+          while IFS= read -r kv; do [ -n "$kv" ] && { echo "install setting for row $ROW: $kv"; export "$kv"; }; done <<<"$settings"
           bash matrix/install.sh
           python3 -m pip install --user --quiet pyyaml
           source .virtax/env
