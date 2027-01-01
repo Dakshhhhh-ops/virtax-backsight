@@ -207,7 +207,7 @@ Killing mutants, each a specific lie that must be reported under its own clause:
 | M9 | a heartbeat `3·pi` after a stop or hibernate settled | I4c |
 | M10 | two machines from one point given the same entropy sample | I5 |
 | M11 | an op's terminal events removed | I6a |
-| M12 | an `exited` event with no op or fault | I6a' |
+| M12 | a `stopped` event, inside the history, for a machine no op touched in the `B` before it | I6a' |
 | M13 | guest disk size 4096 bytes off the API size | I6b |
 | M14 | a reply to one copy's echo request received by another machine | I6b |
 | M15 | pool usage above baseline + `delta_pool` after remove-all | I6c |

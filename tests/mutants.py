@@ -241,11 +241,21 @@ def m11(h, env, p, rng):
 
 
 def m12(h, env, p, rng):
-    ms = sorted({o["machine"] for o in _ops(h, "create", "fork", "start_from_point")})
-    t = max(r["rt"] for r in h) + float(p["B"]) + 1
+    """A `stopped` event inside the history for a machine no op touched in the B before it: one that is created later."""
+    t0 = min(r["rt"] for r in h)
+    first = {}
+    for x in h:
+        if x["src"] == "driver" and x.get("machine") is not None:
+            first[x["machine"]] = min(first.get(x["machine"], x["t_req"]), x["t_req"])
+    late = sorted(m for m, t in first.items() if t > t0)
+    if not late:
+        return None
+    m = rng.choice(late)
+    t = t0 + (first[m] - t0) * rng.uniform(0.2, 0.8)
     ev = {"src": "event", "rt": t, "id": _fresh_id(h, "m12"), "at": round(t, 6), "event_id": "mut-exit",
-          "kind": "machine", "machine": rng.choice(ms), "state": "stopped", "raw": {}}
-    return h + [ev], env
+          "kind": "machine", "machine": m, "state": "stopped", "raw": {}}
+    i = max((j + 1 for j, r in enumerate(h) if r["rt"] <= t), default=0)
+    return h[:i] + [ev] + h[i:], env
 
 
 def m13(h, env, p, rng):
