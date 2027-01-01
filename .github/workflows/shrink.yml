@@ -1,0 +1,167 @@
+# Shrinks one violating trial on real virtax (shrink/real.py): ddmin over the seed's ops, each candidate a real trial
+# of matrix/runner.py on one fresh runner and one install of the release, kept when the clause fires in a strict
+# majority of `repeats` trials; the core is then scored in 10 fresh trials. Uploads the minimal schedule (core.json),
+# every candidate's and the core's histories, and report.json / the step summary.
+# The images, the install and the probe check are trial.yml's steps, copied: works from a fork with no secrets.
+# Budget: a trial takes about 2 min (wall_s 90 + settle 5 + observe 10 + cleanup), a legal candidate 2 to `repeats`
+# of them, so a 6-op schedule at repeats 3 takes 1 to 2 hours; the job stops at GitHub's 6 h limit.
+name: shrink
+
+on:
+  workflow_dispatch:
+    inputs:
+      row:
+        description: row of driver/workloads (e.g. 2058)
+        default: "2058"
+      arm:
+        description: P, F, A0, AU or CAL
+        default: P
+      release:
+        description: virtax release
+        default: "0.1.20"
+      seed:
+        description: the violating trial's seed (a value of prereg/seeds.txt, not a line number)
+        required: true
+      clause:
+        description: the clause that fired (e.g. I6a)
+        default: I6a
+      repeats:
+        description: trials per candidate; kept when the clause fires in more than half
+        default: "3"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REGISTRY: ttl.sh
+  VIRTAX_VERSION: ${{ inputs.release }}
+
+jobs:
+  shrink:
+    name: shrink ${{ inputs.row }} ${{ inputs.arm }} ${{ inputs.release }} ${{ inputs.clause }} seed ${{ inputs.seed }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check inputs
+        env:
+          ROW: ${{ inputs.row }}
+          ARM: ${{ inputs.arm }}
+          RELEASE: ${{ inputs.release }}
+          SEED: ${{ inputs.seed }}
+          CLAUSE: ${{ inputs.clause }}
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          [[ $ROW =~ ^[0-9]+$ && -f driver/workloads/r$ROW.py ]] || { echo "no workload for row '$ROW'"; exit 1; }
+          [[ $ARM =~ ^(P|F|A0|AU|CAL)$ ]] || { echo "arm must be P, F, A0, AU or CAL"; exit 1; }
+          [[ ${RELEASE#v} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release must look like 0.1.20"; exit 1; }
+          [[ $SEED =~ ^[0-9]+$ ]] || { echo "seed must be a seed value"; exit 1; }
+          [[ $CLAUSE =~ ^I[0-9][a-z]?\'?$ ]] || { echo "clause must look like I6a"; exit 1; }
+          [[ $REPEATS =~ ^[1-9][0-9]?$ ]] || { echo "repeats must be 1 to 99"; exit 1; }
+
+      - name: Check the runner
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error title=No nested KVM::this runner has no /dev/kvm. Run on a GitHub-hosted ubuntu-26.04 runner (runs-on: ubuntu-26.04), which has nested KVM; self-hosted runners need KVM enabled."
+            exit 1
+          fi
+          if [ "$(printf '%s\n' 6.17 "$(uname -r)" | sort -V | head -n 1)" != 6.17 ]; then
+            echo "::error title=Kernel too old::virtax needs Linux 6.17 or later; this runner has $(uname -r). Use runs-on: ubuntu-26.04."
+            exit 1
+          fi
+          echo "runner ok: $(uname -r), $(nproc) cpus, /dev/kvm present"
+
+      - name: Make room for the storage pool
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h / | tail -1
+
+      - name: Build and push the images
+        run: |
+          # names from this repository and run, so forks never collide; pinned by digest below
+          slug=$(tr 'A-Z/' 'a-z-' <<<"$GITHUB_REPOSITORY")
+          tag=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$(uuidgen | cut -c1-8)
+          for target in probe hostsvc; do
+            ref=$REGISTRY/$slug-$target-$tag:4h
+            docker build -f image/Dockerfile --target "$target" -t "$ref" . \
+              || { echo "::error title=Image build failed::docker build of the $target image failed (log above)"; exit 1; }
+            pushed=
+            for try in 1 2 3; do
+              if docker push "$ref"; then pushed=1; break; fi
+              sleep $((try * 10))
+            done
+            [ -n "$pushed" ] || { echo "::error title=Registry push failed::$REGISTRY refused the $target image 3 times. It is an anonymous public registry; re-run the job, or set REGISTRY to a public registry you can push to."; exit 1; }
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")
+            [[ $digest == *@sha256:* ]] || { echo "::error title=No image digest::$REGISTRY gave no digest for $ref"; exit 1; }
+            echo "${target^^}_IMAGE=$digest" | tee -a "$GITHUB_ENV"
+          done
+
+      - name: Wire the services into cluster.toml
+        run: |
+          mkdir -p results/trial
+          sed -e "s|@PROBE_IMAGE@|$PROBE_IMAGE|" -e "s|@HOSTSVC_IMAGE@|$HOSTSVC_IMAGE|" scripts/services.toml >results/trial/services.toml
+          cat results/trial/services.toml
+
+      - name: Install virtax
+        id: install
+        timeout-minutes: 15
+        env:
+          CLUSTER_EXTRA: results/trial/services.toml
+          ROW: ${{ inputs.row }}
+        run: |
+          uname -r; nproc; free -h
+          # the row's own install settings (driver/workloads INSTALL_ENV), as matrix/runner.py applies them
+          settings=$(python3 scripts/install-env.py "$ROW")
+          while IFS= read -r kv; do [ -n "$kv" ] && { echo "install setting for row $ROW: $kv"; export "$kv"; }; done <<<"$settings"
+          bash matrix/install.sh
+          python3 -m pip install --user --quiet pyyaml
+          source .virtax/env
+          vx host-service list
+          vx guest-service list
+
+      - name: Probe path check
+        timeout-minutes: 15
+        run: |
+          source .virtax/env
+          echo "::add-mask::$VIRTAX_API_KEY"
+          python3 scripts/probe-check.py --image "$PROBE_IMAGE" --port 9000
+
+      - name: Shrink
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 330
+        env:
+          ROW: ${{ inputs.row }}
+          ARM: ${{ inputs.arm }}
+          SEED: ${{ inputs.seed }}
+          CLAUSE: ${{ inputs.clause }}
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          source .virtax/env
+          echo "::add-mask::$VIRTAX_API_KEY"
+          python3 -m shrink.real --image "$PROBE_IMAGE" --row "$ROW" --arm "$ARM" --release "$VIRTAX_VERSION" \
+            --seed "$SEED" --clause "$CLAUSE" --repeats "$REPEATS" --out results/shrink --markdown "$GITHUB_STEP_SUMMARY"
+
+      - name: Logs of virtax and the host service
+        if: always()
+        run: |
+          sudo cat /var/lib/virtax/services/host/backsight/log 2>/dev/null | tail -n 100 || true
+          sudo journalctl --no-pager -n 200 -u 'virtax-*' || true
+          sudo dmesg | tail -n 40 || true
+
+      # results/ only: .virtax/ holds the cluster's keys.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shrink-${{ inputs.row }}-${{ inputs.arm }}-${{ inputs.release }}-${{ inputs.seed }}
+          path: |
+            results/shrink/
+            results/trial/
+            results/matrix/
+          if-no-files-found: ignore

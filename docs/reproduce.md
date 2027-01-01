@@ -14,7 +14,7 @@ sleep 5; RUN_ID=$(gh run list -R Dakshhhhh-ops/virtax-backsight --workflow ci.ym
 gh run watch $RUN_ID -R Dakshhhhh-ops/virtax-backsight
 ```
 
-Job `python`: `matrix/gate.py --self-test`, then `pytest` over the whole repository, which includes the checker unit tests, the Hypothesis property test, the mutation test (it rewrites `results/tables/mutation_score.json`), the stats tests, the shrink tests and `report/test_tables.py`. Job `rust`: `cargo test` in `probe/` and `hostsvc/`, which on Linux includes the probe's end-to-end liar-mode test (`probe/tests/e2e_linux.rs`). No KVM and no virtax are needed for this step.
+Job `python`: `matrix/gate.py --self-test`, then `pytest` over the whole repository, which includes the checker unit tests, the Hypothesis property test, the mutation test (it rewrites `results/tables/mutation_score.json`), the stats tests, the shrink tests (ddmin on a synthetic stand-in, and `tests/test_shrink_real.py`: the legality check, the fault filter and the keep rule with a fake trial runner) and `report/test_tables.py`. Job `rust`: `cargo test` in `probe/` and `hostsvc/`, which on Linux includes the probe's end-to-end liar-mode test (`probe/tests/e2e_linux.rs`). No KVM and no virtax are needed for this step.
 
 To run the same locally, if you prefer (off Linux, the 38 probe tests skip): Python 3 with `pytest`, `pyyaml` and `hypothesis` (`scipy` optional, for the cross-check in `tests/test_stats.py`), then from the repository root:
 
@@ -83,6 +83,17 @@ python -m matrix.plan status cal            # per arm: valid trials, flagged, no
 ```
 
 Dispatch again to run what is still needed: every non-valid trial (harness error, or in a voided block) uses up its seed and is replaced by the next unused seed line, up to `extra_seeds_max` per arm (`prereg/s1_selection.yaml`); an arm that cannot reach n within that is reported `incomplete` and gets no more jobs. The `seeds` input (the first K seeds per arm) is only for smoke-testing the machinery; like `quick`, it keeps its results in `results/quick/`, which no table reads, and its artifact is named `campaign-<stage>-smoke-<run id>`.
+
+### Shrinking a violation (`shrink.yml`)
+
+Actions > shrink > Run workflow, with the violating trial's `row`, `arm`, `release`, `seed` (the seed value as in `prereg/seeds.txt` and the history's file name, not a line number), the `clause` that fired and `repeats` (trials per candidate, default 3). From the command line:
+
+```sh
+gh workflow run shrink.yml -R Dakshhhhh-ops/virtax-backsight -f row=2058 -f arm=P -f release=0.1.20 \
+  -f seed=14502255285767560638 -f clause=I6a -f repeats=3
+```
+
+It builds the images, installs the release and checks the probe path as `trial.yml` does (no secrets; ttl.sh), then runs `python -m shrink.real` on that one runner: ddmin over the seed's ops, every legal candidate a real trial of `matrix/runner.py`, kept by the rule in [method.md](method.md) section 9, the core then scored in 10 fresh trials. The artifact `shrink-<row>-<arm>-<release>-<seed>` holds `results/shrink/report.json` (rule, original and core op ids, every trial with the clauses it fired, the score), `core.json` (the minimal schedule, runnable as is by `run_trial(..., schedule=)`), and every trial's history, env stamp and verdict under `results/shrink/shrink/` (candidates) and `results/shrink/score/` (the core). The step summary gives ops before and after. A schedule that does not reproduce by the rule in the first place ends the job as failed with `status: not_reproduced`. Shrink trials are never written under `results/raw/`, so no table reads them.
 
 ## 4. Tables and the README Results section
 

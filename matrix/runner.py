@@ -190,7 +190,10 @@ def env_stamp(cfg, row, arm, release, seed, schedule, client, pool_baseline=None
             "wall_s": cfg.get("wall_s", 90), "command": sys.argv, "params": cfg["params"]}
 
 
-def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str = RAW) -> dict:
+def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str = RAW,
+              schedule: dict | None = None) -> dict:
+    """One trial of the seed's schedule, or of `schedule` when given (a shrink candidate, shrink/real.py: a
+    sub-schedule of the seed's, with its own hash, so it is not held to the campaign's one hash per seed)."""
     if not cfg.get("image"):
         raise SystemExit("no probe image: set `image` in the run file or pass --image")
     import virtax
@@ -208,8 +211,9 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
         os.replace(path, path + f".crashed-{int(time.time())}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     workers = cfg.get("workers", 1)
-    sched = generate(seed, row, workers=workers)
-    check_hash(row, seed, sched["schedule_hash"])
+    sched = schedule if schedule is not None else generate(seed, row, workers=workers)
+    if schedule is None:
+        check_hash(row, seed, sched["schedule_hash"])
     wall_s = float(cfg.get("wall_s", 90))
     rec = Recorder(path)
     rec.serve(port=int(cfg.get("recorder_port", 7070)))

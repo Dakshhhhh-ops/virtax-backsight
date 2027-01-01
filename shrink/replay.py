@@ -11,10 +11,19 @@ from stats.intervals import wilson
 MAX_REPLAYS = 20
 
 
-def reproduces(replay, schedule, max_replays: int = MAX_REPLAYS) -> bool:
-    """Keep rule: a candidate is kept if it reproduces in >= 1 of up to 20 replays.
-    Stopping at the first reproduction is allowed because this is not a test."""
-    return any(replay(schedule, a) for a in range(max_replays))
+def reproduces(replay, schedule, max_replays: int = MAX_REPLAYS, need: int = 1) -> bool:
+    """Keep rule: a candidate is kept if it reproduces in >= need of max_replays replays (default >= 1 of 20).
+    Replays stop as soon as the outcome is decided, either way; allowed because this is not a test."""
+    if not 1 <= need <= max_replays:
+        raise ValueError(f"need must be in 1..{max_replays}, got {need}")
+    hits = 0
+    for a in range(max_replays):
+        hits += bool(replay(schedule, a))
+        if hits >= need:
+            return True
+        if hits + max_replays - a - 1 < need:
+            return False
+    return False
 
 
 def score(replay, core, n: int = MAX_REPLAYS) -> dict:
