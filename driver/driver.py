@@ -68,7 +68,7 @@ MAKES_MACHINE = ("create", "start_from_point", "fork")
 
 def needs(o: dict) -> list:
     """The symbols an op must find made: its point for start_from_point and point.remove, else its machine (create
-    makes one), and the disk it grows or plugs."""
+    makes one), the disk it grows or plugs, and the machine an `on: same_as:<m>` placement names."""
     op, a = o["op"], o["args"]
     if op == "start_from_point" or (op == "remove" and o["machine"] is None):
         syms = [o["point"]]
@@ -76,6 +76,8 @@ def needs(o: dict) -> list:
         syms = [] if op == "create" else [o["machine"]]
     if op in ("grow", "plug"):
         syms.append(a["disk"])
+    if isinstance(a.get("on"), str) and a["on"].startswith("same_as:"):
+        syms.append(a["on"].split(":", 1)[1])
     return [s for s in syms if s is not None]
 
 

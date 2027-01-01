@@ -141,6 +141,23 @@ def test_an_op_on_a_point_a_timed_out_capture_never_made_is_not_sent_and_the_tri
     assert ops["o3"]["status"] == "ok"  # the machine that was made is still driven
 
 
+def test_a_placement_beside_a_machine_never_made_is_not_sent():
+    """on="same_as:m0" (#3073, #3140) when m0's create failed: recorded not_sent, not a KeyError that voids the trial."""
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    pm.apply("create", on="same_as:m0")
+
+    def hang(*a, **k):
+        raise TimeoutError("no answer within 30 s")
+    fake.machine.create = hang
+    d.run({"ops": pm.ops})
+    ops = ops_of(rec)
+    assert ops["o0"]["status"] == "error:timeout"
+    assert ops["o1"]["status"] == "not_sent" and ops["o1"]["args"]["missing"] == ["m0"]
+
+
 def test_an_op_naming_a_symbol_no_op_tried_to_make_is_a_schedule_error():
     fake = FakeCluster([0.0])
     d, rec = driver(fake)
