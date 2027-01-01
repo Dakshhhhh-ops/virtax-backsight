@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge downloaded artifacts into results/raw, void blocks over void_fraction, regenerate the tables:
 #   scripts/collect.sh STAGE DIR...        STAGE cal, s1 or quick; each DIR a block artifact (raw/) or a campaign one (results/raw/)
-#   SEEDS=K scripts/collect.sh ...         a smoke campaign that ran only K seeds per block
+#   SEEDS=K scripts/collect.sh ...         a smoke campaign that ran only K seeds per arm (kept in results/quick/)
 # campaign.yml's collect job runs this on its block artifacts; locally, on a downloaded campaign artifact:
 #   gh run download RUN_ID -n campaign-cal-RUN_ID -D ../campaign && scripts/collect.sh cal ../campaign
 # A file already in results/raw is never overwritten (matrix/plan.py:merge). PYTHON=python runs another interpreter.
@@ -16,4 +16,5 @@ done
 cd "$(dirname "$0")/.."
 PY=${PYTHON:-python3}
 "$PY" -m matrix.plan collect "$stage" ${SEEDS:+--seeds "$SEEDS"} "${dirs[@]}"
-[ "$stage" = quick ] || PYTHON=$PY bash report/report.sh --write  # quick results sit outside results/raw
+# quick and smoke (SEEDS=K) runs live in results/quick/, which the tables never read
+[ "$stage" = quick ] || [ -n "${SEEDS:-}" ] || PYTHON=$PY bash report/report.sh --write

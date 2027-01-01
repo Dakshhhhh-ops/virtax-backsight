@@ -1,12 +1,13 @@
 # The preregistered experiment as one run: calibration (stage cal) or Stage 1 (stage s1), one job per block; stage
 # quick runs row #2058 with 2 seeds on its P and on its F release (~15 min) to show the whole pipeline on a fork.
 # Needs no secrets and no repository settings: images go to ttl.sh (see trial.yml), results to artifacts.
-# plan:    matrix/plan.py reads prereg/ and matrix/run.yaml and lists the blocks results/raw does not hold yet, in
-#          the runner's order (per row, arms alternate P, F, P, F ...), so jobs started in order interleave the arms.
+# plan:    matrix/plan.py applies the preregistered top-up rule (matrix/seeds.py) to what results/raw holds: the
+#          seeds every arm still needs, in blocks of 10, per row arms alternating P, F, P, F ... so jobs started in
+#          order interleave the arms in time. Dispatch again after a run to fill what the last one left.
 # block:   trial.yml (workflow_call), the same steps a single trial run uses, on a fresh runner per block.
-# collect: merges every block's artifact into results/raw (scripts/collect.sh: never overwrites, voids blocks over
-#          void_fraction into results/raw/void/ so the next campaign re-runs them), regenerates the tables, and
-#          uploads one campaign artifact. Nothing is pushed: results are committed by hand after inspection.
+# collect: merges every block's artifact into results/raw (scripts/collect.sh: never overwrites; a block over
+#          void_fraction moves to results/raw/void/ and its seeds are replaced by the next ones), regenerates the
+#          tables, and uploads one campaign artifact. Nothing is pushed: results are committed after inspection.
 # Limits: a block is 10 trials (prereg/s1_selection.yaml, ~20 min plus ~4 min setup) and S1 is at most 40 blocks,
 # far from GitHub's 256 jobs per matrix and 6 h per job; max-parallel stays within the 20 concurrent jobs of a
 # free public repo.
@@ -25,7 +26,7 @@ on:
         type: number
         default: 10
       seeds:
-        description: smoke run only - the first K seeds of every block (empty = the preregistered block)
+        description: smoke run only - the first K seeds per arm, kept in results/quick/ (empty = the preregistered run)
         default: ""
 
 permissions:

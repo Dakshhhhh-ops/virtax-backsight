@@ -1,4 +1,4 @@
-"""matrix/plan.py: the campaign's block plan, resume, voiding and merge, on a temporary results/raw."""
+"""matrix/plan.py: blocks from the top-up rule, resume, voiding and merge, on a temporary results tree."""
 import json
 import os
 
@@ -25,113 +25,108 @@ def gate_for(cfg):
     return {"usable": sorted({v for r in rows for v in runner.releases_of(cfg, r).values()})}
 
 
-def blocks_of(step, seeds=None):
+def setup(step, seeds=None):
     cfg = cfg_for(step, seeds)
-    return cfg, plan.blocks(cfg, gate_for(cfg), step)
+    return cfg, gate_for(cfg), runner.seeds_of(cfg)
 
 
-def write_block(raw, blk, errors=(), missing=()):
-    d = os.path.join(raw, blk["row"], blk["arm"], blk["release"])
+def run_block(root, row, arm, release, seeds, errors=(), missing=(), flagged=(), clause="I6a"):
+    """What one runner leaves: history, env stamp (its command names the block's seeds) and verdict per seed."""
+    d = os.path.join(str(root), "results", "raw", row, arm, release)
     os.makedirs(d, exist_ok=True)
-    for i, s in enumerate(blk["seeds"]):
-        if i in missing:
+    cmd = ["matrix/runner.py", "trial", "--row", row, "--arm", arm, "--seeds", ",".join(map(str, seeds))]
+    for s in seeds:
+        if s in missing:
             continue
         open(os.path.join(d, f"{s}.jsonl"), "w").write("{}\n")
-        json.dump({"harness_error": "boom" if i in errors else None, "violations": []},
+        json.dump({"seed": s, "command": cmd}, open(os.path.join(d, f"{s}.env.json"), "w"))
+        json.dump({"harness_error": "boom" if s in errors else None,
+                   "violations": [{"clause": clause}] if s in flagged else []},
                   open(os.path.join(d, f"{s}.verdict.json"), "w"))
 
 
-def test_cal_plan_is_one_block_per_candidate_on_the_first_seeds():
-    cfg, p = blocks_of("CAL")
-    seeds = runner.seeds_of(cfg)
-    assert [b["row"] for b in p["blocks"]] == cfg["queue"]["CAL"]["rows"] and not p["not_runnable"]
-    assert all(b["arm"] == "CAL" and b["first"] == 0 and b["seeds"] == seeds[:10] for b in p["blocks"])
-    assert all(b["release"] == runner.release_for(cfg, b["row"], "P") for b in p["blocks"])  # calibration on P
+def jobs(cfg, step, root, gate):
+    return plan.job_matrix(cfg, step, plan.status(cfg, step, str(root), gate)["arms"])
 
 
-def test_s1_plan_alternates_arms_and_shares_seeds_as_preregistered():
-    cfg, p = blocks_of("S1")
-    seeds = runner.seeds_of(cfg)
-    bl = p["blocks"]
-    assert len(bl) == len(ROWS) * 2 * 5
-    assert [b["arm"] for b in bl] == ["P", "F"] * (len(bl) // 2)  # ABAB in matrix order, so in start order
-    assert [b["first"] for b in bl[:10]] == [0, 0, 10, 10, 20, 20, 30, 30, 40, 40]
-    for row in ROWS:
-        for arm in ("P", "F"):
-            mine = [s for b in bl if (b["row"], b["arm"]) == (row, arm) for s in b["seeds"]]
-            assert mine == seeds[:50]  # each (row, arm) runs seeds 0..49 once: no reuse within an arm
-    assert {b["release"] for b in bl if b["row"] == "2058" and b["arm"] == "F"} == {runner.release_for(cfg, "2058", "F")}
+def test_cal_plan_is_one_block_per_candidate_on_the_first_seeds(tmp_path):
+    cfg, gate, _ = setup("CAL")
+    j = jobs(cfg, "CAL", tmp_path, gate)
+    assert [b["row"] for b in j] == cfg["queue"]["CAL"]["rows"]
+    assert all((b["arm"], b["first"], b["seeds"]) == ("CAL", "0", "10") for b in j)
+    assert all(b["release"] == runner.release_for(cfg, b["row"], "P") for b in j)  # calibration on P
 
 
-def test_rows_not_passing_the_gate_are_not_planned_but_reported():
-    cfg = cfg_for("CAL")
-    gate = gate_for(cfg)
+def test_s1_plan_alternates_arms_on_the_same_seed_lines(tmp_path):
+    cfg, gate, _ = setup("S1")
+    j = jobs(cfg, "S1", tmp_path, gate)
+    assert len(j) == len(ROWS) * 2 * 5 and [b["block"] for b in j] == list(range(len(j)))
+    assert [b["arm"] for b in j] == ["P", "F"] * (len(j) // 2)  # ABAB in matrix order, so in start order
+    assert [b["first"] for b in j[:10]] == ["0", "0", "10", "10", "20", "20", "30", "30", "40", "40"]
+    assert [b["row"] for b in j] == ["2058"] * 10 + ["2051"] * 10
+
+
+def test_rows_not_passing_the_gate_are_not_planned_but_reported(tmp_path):
+    cfg, gate, _ = setup("CAL")
     gate["usable"].remove(runner.release_for(cfg, "2058", "P"))
-    p = plan.blocks(cfg, gate, "CAL")
-    assert "2058" in {r["row"] for r in p["not_runnable"]}
-    assert all(b["row"] != "2058" for b in p["blocks"])
-    assert "2058 not run" in plan.markdown(plan.status(cfg, p, "/nonexistent")).replace("#", "")
+    st = plan.status(cfg, "CAL", str(tmp_path), gate)
+    assert "2058" in {r["row"] for r in st["not_runnable"]} and all(a["row"] != "2058" for a in st["arms"])
+    assert "Row #2058 not run" in plan.markdown(st)
 
 
-def test_resume_skips_done_blocks(tmp_path):
-    cfg, p = blocks_of("S1")
-    raw = str(tmp_path)
-    write_block(raw, p["blocks"][0])
-    write_block(raw, p["blocks"][3], errors=[4])  # 1 of 10 = void_fraction, not over it: accepted
-    st = plan.status(cfg, p, raw)
-    jobs = plan.job_matrix(p, st)
-    assert {j["block"] for j in jobs} == set(range(len(p["blocks"]))) - {0, 3}
-    assert st["totals"]["done"] == 2 and st["blocks"][3]["harness_errors"] == 1
-    assert jobs[0] == {"block": 1, "row": "2058", "arm": "F", "release": p["blocks"][1]["release"],
-                       "first": "0", "seeds": "10"}
+def test_resume_plans_only_what_is_missing(tmp_path):
+    cfg, gate, S = setup("S1")
+    rel = runner.release_for(cfg, "2058", "P")
+    run_block(tmp_path, "2058", "P", rel, S[0:10])
+    run_block(tmp_path, "2058", "P", rel, S[10:20], errors=[S[14]])  # 1 of 10: kept, and its seed is replaced
+    p = [b for b in jobs(cfg, "S1", tmp_path, gate) if (b["row"], b["arm"]) == ("2058", "P")]
+    assert [(b["first"], b["seeds"]) for b in p] == [("20", "10"), ("30", "10"), ("40", "10"), ("50", "1")]
+    a = plan.status(cfg, "S1", str(tmp_path), gate)["arms"][0]
+    assert (a["valid"], a["not_valid"], a["state"]) == (19, 1, "running")
 
 
-@pytest.mark.parametrize("errors,missing", [((1, 2), ()), ((), (8, 9)), ((0,), (9,))])
-def test_a_block_over_void_fraction_is_voided_and_rerun(tmp_path, errors, missing):
-    cfg, p = blocks_of("S1")
-    raw, blk = str(tmp_path), p["blocks"][2]
-    write_block(raw, blk, errors=errors, missing=missing)
-    st = plan.status(cfg, p, raw)
-    assert st["blocks"][2]["state"] == "void_due"
-    with pytest.raises(SystemExit, match="not voided yet"):
-        plan.check_clean(st)  # the plan never schedules over results that still sit in the trial dir
-    voided = plan.void_pass(cfg, p, raw)
-    assert [v["block"] for v in voided] == [2] and voided[0]["moved_to"].startswith("void/2058-P-")
-    st = plan.status(cfg, p, raw)
-    assert st["blocks"][2]["state"] == "pending" and st["blocks"][2]["voids"] == 1
-    assert st["totals"]["voided_blocks"] == 1 and 2 in {j["block"] for j in plan.job_matrix(p, st)}
-    assert not os.listdir(os.path.join(raw, "2058", "P", blk["release"]))
+def test_a_block_over_void_fraction_is_voided_and_its_seeds_replaced(tmp_path):
+    cfg, gate, S = setup("CAL")
+    rel = runner.release_for(cfg, "2058", "P")
+    run_block(tmp_path, "2058", "CAL", rel, S[:10], errors=[S[1]], missing=[S[9]])  # 2 of 10 not valid
+    st = plan.status(cfg, "CAL", str(tmp_path), gate)
+    assert [(v["row"], v["seeds"]) for v in st["void_due"]] == [("2058", S[:10])]
+    with pytest.raises(SystemExit, match="not voided yet"):  # the plan never schedules over an unvoided block
+        plan.main(["plan", "cal", "--root", str(tmp_path), "--gate", write_gate(tmp_path, gate)])
+    voided = plan.void_pass(cfg, str(tmp_path), plan.arms_of(cfg, gate, "CAL")[0])
+    assert [v["moved_to"].split("/")[1].startswith("2058-CAL-") for v in voided] == [True]
+    a = plan.status(cfg, "CAL", str(tmp_path), gate)["arms"][0]
+    # the 9 that ran are used up for good; S[9] never ran, so it is still the first unused seed
+    assert (a["valid"], a["not_valid"], a["next"]) == (0, 9, S[9:19])
+    assert [(b["first"], b["seeds"]) for b in jobs(cfg, "CAL", tmp_path, gate) if b["row"] == "2058"] == [("9", "10")]
 
 
-def test_a_block_voided_past_the_rerun_cap_is_not_run(tmp_path, monkeypatch):
-    cfg, p = blocks_of("CAL")
-    raw, blk = str(tmp_path), p["blocks"][0]
-    clock = iter(range(10))
-    monkeypatch.setattr(runner.time, "time", lambda: next(clock))  # distinct void dirs without waiting
-    for _ in range(runner.MAX_RERUNS + 1):
-        write_block(raw, blk, errors=range(10))
-        assert len(plan.void_pass(cfg, p, raw)) == 1
-    st = plan.status(cfg, p, raw)
-    assert st["blocks"][0]["state"] == "not_run" and st["blocks"][0]["voids"] == runner.MAX_RERUNS + 1
-    assert 0 not in {j["block"] for j in plan.job_matrix(p, st)}
-    assert st["totals"]["not_run"] == 1
+def test_an_arm_short_after_all_extra_seeds_is_incomplete(tmp_path):
+    cfg, gate, S = setup("CAL")
+    rel = runner.release_for(cfg, "2051", "P")
+    run_block(tmp_path, "2051", "CAL", rel, S[:10], errors=[S[0]])
+    run_block(tmp_path, "2051", "CAL", rel, S[10:11], errors=S[10:11])
+    for i in range(11, 20):  # every replacement fails, one block per seed
+        run_block(tmp_path, "2051", "CAL", rel, [S[i]], errors=[S[i]])
+    a = next(x for x in plan.status(cfg, "CAL", str(tmp_path), gate)["arms"] if x["row"] == "2051")
+    assert a["state"] == "incomplete" and a["next"] == [] and a["extra_used"] == 10 and "incomplete" in a["reason"]
+    assert "2051" not in {b["row"] for b in jobs(cfg, "CAL", tmp_path, gate)}
 
 
-def test_stray_trials_are_refused(tmp_path):
-    cfg, p = blocks_of("CAL", seeds=2)
-    raw = str(tmp_path)
-    write_block(raw, {**p["blocks"][0], "seeds": runner.seeds_of(cfg)[:3]})  # seed 2 is outside the 2-seed plan
-    st = plan.status(cfg, p, raw)
-    assert [os.path.basename(s) for s in st["strays"]] == [f"{runner.seeds_of(cfg)[2]}{x}" for x in (".jsonl", ".verdict.json")]
-    with pytest.raises(SystemExit, match="outside every planned block"):
-        plan.check_clean(st)
+def test_a_seed_outside_the_window_is_refused(tmp_path):
+    cfg, gate, S = setup("CAL")
+    run_block(tmp_path, "2058", "CAL", runner.release_for(cfg, "2058", "P"), [S[25]])
+    with pytest.raises(SystemExit, match="outside"):
+        plan.status(cfg, "CAL", str(tmp_path), gate)
 
 
-def test_smoke_seeds_shrink_every_block():
-    cfg, p = blocks_of("CAL", seeds=2)
-    assert all(len(b["seeds"]) == 2 and b["first"] == 0 for b in p["blocks"])
+def test_smoke_seeds_shrink_every_arm_and_stay_out_of_results_raw():
+    cfg, _, _ = setup("CAL", seeds=2)
+    assert (cfg["queue"]["CAL"]["n"], cfg["queue"]["CAL"]["block"], cfg["extra"]) == (2, 2, 2)
     with pytest.raises(SystemExit, match="block size"):
         plan.load("CAL", 11, PREREG, RUN)
+    assert os.path.commonpath([plan.QUICK_ROOT, runner.RAW]) != runner.RAW
+    assert not plan.QUICK_ROOT.startswith(runner.RAW)
 
 
 def test_merge_never_overwrites_and_unions_schedule_hashes(tmp_path):
@@ -150,27 +145,41 @@ def test_merge_never_overwrites_and_unions_schedule_hashes(tmp_path):
         plan.merge(b, raw)
 
 
+def write_gate(tmp_path, gate):
+    p = tmp_path / "gate.json"
+    p.write_text(json.dumps(gate))
+    return str(p)
+
+
 def test_collect_end_to_end(tmp_path):
-    cfg, p = blocks_of("CAL")
-    gate = tmp_path / "gate.json"
-    gate.write_text(json.dumps(gate_for(cfg)))
-    raw = tmp_path / "raw"
+    cfg, gate, S = setup("CAL")
+    root, args = tmp_path / "root", ["--gate", write_gate(tmp_path, gate)]
     arts = []
-    for i, errs in ((0, ()), (1, (0, 1))):  # block 1 comes back with 2 harness errors
+    for i, (row, errs) in enumerate((("2058", ()), ("2051", S[:2]))):  # 2051 comes back with 2 harness errors
         art = tmp_path / f"trial-{i}"
-        write_block(str(art / "raw"), p["blocks"][i], errors=errs)
-        (art / "trial").mkdir()
+        run_block(art / "x", row, "CAL", runner.release_for(cfg, row, "P"), S[:10], errors=errs)
+        os.replace(art / "x" / "results" / "raw", art / "raw")  # a block artifact's root is results/
         arts.append(str(art))
     (tmp_path / "empty").mkdir()  # a block that stopped before any trial uploads no raw/
-    args = ["--raw", str(raw), "--gate", str(gate)]
-    assert plan.main(["collect", "cal", *arts, str(tmp_path / "empty"), *args]) == 0
-    summary = json.loads((raw / "CAL-campaign.json").read_text())
-    assert summary["totals"] == {"done": 1, "pending": 9, "not_run": 0, "void_due": 0, "voided_blocks": 1}
-    assert [v["block"] for v in summary["voided_now"]] == [1]
+    assert plan.main(["collect", "cal", *arts, str(tmp_path / "empty"), "--root", str(root), *args]) == 0
+    summary = json.loads((root / "results" / "raw" / "CAL-campaign.json").read_text())
+    assert summary["totals"]["complete"] == 1 and [v["row"] for v in summary["voided_now"]] == ["2051"]
     out = tmp_path / "out"
-    assert plan.main(["plan", "cal", "--github-output", str(out), *args]) == 0
+    assert plan.main(["plan", "cal", "--root", str(root), "--github-output", str(out), *args]) == 0
     lines = dict(line.split("=", 1) for line in out.read_text().splitlines())
-    assert lines["count"] == "9" and [j["block"] for j in json.loads(lines["matrix"])["include"]] == list(range(1, 10))
+    inc = json.loads(lines["matrix"])["include"]
+    assert lines["count"] == "9" and "2058" not in {b["row"] for b in inc}
+    assert next(b for b in inc if b["row"] == "2051")["first"] == "10"
+
+
+def test_quick_stage_reads_in_plain_words(tmp_path):
+    cfg, gate, S = setup("QUICK")
+    assert [(b["row"], b["arm"], b["seeds"]) for b in jobs(cfg, "QUICK", tmp_path, gate)] == [
+        ("2058", "P", "2"), ("2058", "F", "2")]
+    run_block(tmp_path, "2058", "P", runner.release_for(cfg, "2058", "P"), S[:2], flagged=[S[1]],
+              clause=sorted(plan.clauses("2058"))[0])
+    md = plan.markdown(plan.status(cfg, "QUICK", str(tmp_path), gate))
+    assert md.startswith("## Quick check") and "2 of 2 valid trials, 1 flagged by" in md
 
 
 def test_campaign_blocks_call_trial_with_inputs_it_declares():
@@ -185,17 +194,4 @@ def test_campaign_blocks_call_trial_with_inputs_it_declares():
     trials = next(s for s in trial["jobs"]["trial"]["steps"] if s.get("name") == "Trials")
     assert "FIRST" in trials["env"] and "scripts/run-row.sh" in trials["run"]
     assert "push" not in campaign[True] and campaign["permissions"] == {"contents": "read"}
-
-
-def test_quick_stage_is_one_row_two_seeds_per_arm_outside_results_raw(tmp_path):
-    cfg, p = blocks_of("QUICK")
-    assert [(b["row"], b["arm"], len(b["seeds"])) for b in p["blocks"]] == [("2058", "P", 2), ("2058", "F", 2)]
-    assert plan.QUICK_RAW != runner.RAW and os.path.commonpath([plan.QUICK_RAW, runner.RAW]) != runner.RAW
-    d = os.path.join(str(tmp_path), "2058", "P", p["blocks"][0]["release"])
-    write_block(str(tmp_path), p["blocks"][0])
-    json.dump({"harness_error": None, "violations": [{"clause": "I6a"}]},
-              open(os.path.join(d, f"{p['blocks'][0]['seeds'][1]}.verdict.json"), "w"))
-    st = plan.status(cfg, p, str(tmp_path))
-    assert (st["blocks"][0]["flagged"], st["blocks"][0]["clauses"]) == (1, ["I6a"])
-    md = plan.markdown(st)
-    assert md.startswith("## Quick check") and "1 of 2 valid trials flagged (I6a)" in md
+    assert campaign[True]["workflow_dispatch"]["inputs"]["stage"]["options"] == ["quick", "cal", "s1"]
