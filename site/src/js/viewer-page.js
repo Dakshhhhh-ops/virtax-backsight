@@ -50,7 +50,7 @@ async function init() {
   let id = hp.get('s');
   const clause = hp.get('clause');
   if (!id && clause) id = (site.samples.find(s => s.violations.some(v => v.clause === clause)) || {}).id;
-  if (!id || !site.samples.find(s => s.id === id)) id = (site.samples.find(s => s.id === 'contract-lost-write') || site.samples.find(s => s.violations.length) || site.samples[0] || {}).id;
+  if (!id || !site.samples.find(s => s.id === id)) id = (site.samples.filter(s => (s.kind === 'campaign' || s.kind === 'smoke') && s.violations.length).sort((a, b) => a.bytes - b.bytes)[0] || site.samples.find(s => s.id === 'contract-lost-write') || site.samples.find(s => s.violations.length) || site.samples[0] || {}).id;
   if (!id) { verdictEl.replaceChildren(el('p', { text: 'No histories were built.' })); return; }
   sel.value = id;
   await loadSample(id, hp, clause);

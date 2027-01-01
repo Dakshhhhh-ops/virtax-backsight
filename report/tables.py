@@ -202,7 +202,10 @@ def build(root):
             f_trials += n1
             lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {xp}/{n1} | {xf}/{n1} | {pv[row]:.4g} | "
                          f"{h[row]['p_holm']:.4g} | {fmt_ci(xp, n1)} | {'detected' if hit else f'inconclusive at n={n1}'} |")
-        lines += ["", f"Headline: {k} of {len(s1_rows)} selected rows detected; {f} violations in {f_trials} F-arm trials of completed rows."]
+        done_rows = sum(res[r][1] >= n1 and res[r][3] >= n1 for r in s1_rows)
+        lines += ["", f"Headline: {k} of {len(s1_rows)} selected rows detected; {f} violations in {f_trials} F-arm trials of completed rows."
+                  if done_rows == len(s1_rows) else
+                  f"Stage 1 running: {done_rows} of {len(s1_rows)} rows complete; no verdict until every row has {n1} valid trials per arm."]
     rl = gt["#2017/#2057"]
     P = counts(root, rl["row"], "P", rl["P"], clauses_of(rl), n=n1)
     F = counts(root, rl["row"], "F", rl["F"], clauses_of(rl), n=n1)

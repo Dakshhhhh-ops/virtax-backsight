@@ -112,7 +112,7 @@ m = 4, n = 50 per arm, alpha = 0.05
 | #2447 | I1c | 0.1.24 | 0.1.25 | 0/0 | 0/0 | - | - | - | running: 0/50 P, 0/50 F valid; no test yet |
 | #1987 | I3c | 0.1.19 | 0.1.20 | 0/0 | 0/0 | - | - | - | running: 0/50 P, 0/50 F valid; no test yet |
 
-Headline: 0 of 4 selected rows detected; 0 violations in 0 F-arm trials of completed rows.
+Stage 1 running: 0 of 4 rows complete; no verdict until every row has 50 valid trials per arm.
 
 #### Release-level row (own column, never counted in k)
 
