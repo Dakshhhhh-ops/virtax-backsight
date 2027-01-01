@@ -622,7 +622,7 @@ def page(name: str, title: str, desc: str, body: str, build: dict, scripts: tupl
 {head_extra}
 </head>
 <body data-page="{esc(name[:-5])}">
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">Skip to content</a>{'<a class="skip" href="#tl">Skip to the timeline</a>' if name == "viewer.html" else ""}
 <header class="bar">
   <a class="brand" href="index.html">{MARK}<span>Backsight</span></a>
   <nav aria-label="Site"><ul>{nav}</ul></nav>
@@ -1069,7 +1069,6 @@ def viewer_page(build) -> str:
     return f"""
 <h1 class="sr-only" id="h1">History viewer</h1>
 <div class="vw" data-viewer>
-  <a class="skip-tl" href="#tl">Skip to the timeline</a>
   <div class="vw-bar" role="toolbar" aria-label="History">
     <label class="fld"><span class="lab">History</span><select data-sample aria-describedby="vw-kind"></select></label>
     <label class="act file">[ Open file… ]<input type="file" accept=".jsonl,.gz,.json,application/json" multiple data-file></label>
@@ -1098,8 +1097,8 @@ def viewer_page(build) -> str:
       <div class="vw-table" data-table hidden></div>
     </div>
     <aside class="vw-right" aria-label="Violations and record">
-      <section class="viol"><h2 class="lab">Checker verdict</h2><div data-verdict aria-live="polite"></div></section>
-      <section class="insp"><h2 class="lab">Record</h2><div data-inspect aria-live="polite"><p class="dim">Select a record on the timeline.</p></div></section>
+      <section class="viol"><h2 class="lab">Checker verdict</h2><div data-verdict></div></section>
+      <section class="insp"><h2 class="lab">Record</h2><div data-inspect><p class="dim">Select a record on the timeline.</p></div></section>
     </aside>
   </div>
   <p class="sr-only" aria-live="polite" data-announce></p>

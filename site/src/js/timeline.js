@@ -369,6 +369,13 @@ export class Timeline {
     ctx.restore();
     ctx.strokeStyle = c.rule2; ctx.beginPath(); ctx.moveTo(this.plotX - 4.5, top); ctx.lineTo(this.plotX - 4.5, this.H); ctx.stroke();
 
+    // room left under the last lane: say where the lanes end, so blank paper never looks like missing data
+    const end = y0 + this.contentH;
+    if (!this.opts.compact && end < this.H - 28) {
+      ctx.fillStyle = c.sunk; ctx.fillRect(0, end, this.W, this.H - end);
+      ctx.font = `400 10.5px ${c.mono}`; ctx.textBaseline = 'middle'; ctx.fillStyle = c.ink3;
+      ctx.fillText(`end of lanes · ${this.rows.filter(r => r.lane.kind !== 'group').length} lanes · the Show filters hide sources and kinds`, 8, end + 16);
+    }
     this.drawAxis(ticks);
     if (this.scan != null) this.drawScan();
   }
@@ -402,6 +409,7 @@ export class Timeline {
     const hh = row.h;
     // more than one record per 2 px: draw thin translucent ticks so a dense point lane cannot read as a span
     const dense = (bisect(items, this.v1) - i) > this.plotW / 2;
+    const bins = new Map(); let binCol = null;
     const pts = [], boxes = [], cands = [];  // mark extents in x order, then labels placed after every mark is drawn
     this._lane = { pts, boxes, cands };
     for (; i < items.length; i++) {
@@ -433,6 +441,7 @@ export class Timeline {
         else if (cross && !this.opts.compact) this.lab(it.label, x + 7, mid, c.ink2, 60, null, pts[pts.length - 1]);
       } else {
         const px = Math.round(x);
+        if (dense && it.shape === 'tick') { const k = px >> 1; bins.set(k, (bins.get(k) || 0) + 1); binCol = col; continue; }  // counted, drawn below
         if (px === lastPx && col === lastColor && it.shape === 'tick' && !this.model.cited.has(it.rec.id)) continue;
         lastPx = px; lastColor = col;
         ctx.fillStyle = col;
@@ -446,14 +455,27 @@ export class Timeline {
           pts.push([px, px + 1]);
           if (!this.opts.compact) this.lab(it.label, px + 3, mid, c.ink3, 70, null, pts[pts.length - 1]);
         } else {
-          if (dense) { ctx.globalAlpha = dim ? .1 : .5; ctx.fillRect(px, mid - hh * .16, 1, hh * .32); }  // a point lane, never a bar
-          else ctx.fillRect(px - .5, mid - hh * .28, 1.5, hh * .56);
+          ctx.fillRect(px - .5, mid - hh * .28, 1.5, hh * .56);
           pts.push([px - .5, px + 1]);
         }
       }
       ctx.globalAlpha = 1;
     }
+    if (bins.size) this.drawDensity(bins, binCol, mid, hh);
     this.placeLabels(mid);
+  }
+
+  // A dense point lane as a comb: one 1 px tick per 2 px column, its height growing with the column's record count
+  // (square root, so a lone record still shows), and the peak count per pixel at the lane's right end.
+  drawDensity(bins, col, mid, hh) {
+    const { ctx, c } = this;
+    let max = 1; for (const n of bins.values()) max = Math.max(max, n);
+    ctx.fillStyle = col;
+    for (const [k, n] of bins) { const h = Math.max(2, hh * .56 * Math.sqrt(n / max)); ctx.fillRect(k * 2, mid - h / 2, 1, h); }
+    ctx.font = `400 9.5px ${c.mono}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    const s = `≤${Math.ceil(max / 2)}/px`, w = ctx.measureText(s).width + 6;
+    ctx.fillStyle = c.panel; ctx.fillRect(this.W - w - 4, mid - 6, w + 4, 12);
+    ctx.fillStyle = c.ink3; ctx.fillText(s, this.W - 5, mid + .5); ctx.textAlign = 'left';
   }
 
   // A label goes on only where its box (plus 3 px) clears every other label and every mark of the lane; a label

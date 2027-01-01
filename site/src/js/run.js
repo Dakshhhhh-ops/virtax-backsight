@@ -104,6 +104,8 @@ testsBtn.addEventListener('click', async () => {
         n[m.outcome] = (n[m.outcome] || 0) + 1;
         if (m.outcome === 'skipped') {
           if (/scipy/i.test(m.reason || '')) n.scipy++;
+          // pytest's words for a parametrized test with no cases: here, the liar runs that need the compiled probe
+          if (/got empty parameter set/.test(m.reason || '')) m.reason = 'no cases in the browser: they run the compiled probe binary (tests/test_liars_e2e.py), built in CI';
           // one line per skip reason, not one row per skipped parameter set
           const key = (m.nodeid.split('::')[0]) + ' · ' + (m.reason || 'skipped');
           if (!skips.has(key)) { const li = el('li', { class: 'skipped' }, el('span', { class: 'r-skipped', text: 'SKIP' }), el('span', {})); skips.set(key, { li, n: 0 }); tlist.append(li); }

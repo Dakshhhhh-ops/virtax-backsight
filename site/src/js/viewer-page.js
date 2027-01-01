@@ -1,4 +1,4 @@
-import { siteData, fetchText, blobText, el, canonical, fmtDetail } from './common.js';
+import { siteData, fetchText, blobText, el, canonical, fmtDetail, reducedMotion } from './common.js';
 import { Timeline, buildModel, parseJSONL, shortId, fmtT, fmtSpan, SOURCES } from './timeline.js';
 import { run as runPy, onStatus } from './py-client.js';
 
@@ -64,6 +64,7 @@ async function loadSample(id, hp = new URLSearchParams(), clause = null) {
     show({ meta, records, env, violations: meta.violations, verdictSource: 'build', text, envText }, hp, clause);
   } catch (e) {
     verdictEl.replaceChildren(el('p', { class: 'errbox', text: `Could not load ${meta.file}: ${e.message}` }));
+    say(`Could not load ${meta.title}: ${e.message}`);
   }
 }
 
@@ -74,7 +75,6 @@ function show(c, hp = new URLSearchParams(), clause = null) {
   const model = buildModel(c.records, c.env, c.violations || []);
   tl.hidden.clear();
   tl.setModel(model);
-  fitStage();
   tl.resize();
   const m = c.meta;
   kindEl.replaceChildren(el('span', { class: 'chip ' + (m.kind === 'real' || m.kind === 'campaign' ? 'chip-live' : 'chip-none'), text: m.kind === 'synthetic' ? 'SYNTHETIC' : m.kind === 'real' ? 'REAL RUNNER' : m.kind === 'campaign' ? 'CAMPAIGN TRIAL' : m.kind === 'liar' ? 'SELF-TEST' : 'YOUR FILE' }));
@@ -134,9 +134,7 @@ function buildFilters(model) {
   }
 }
 
-function relayout() { tl.layout(); fitStage(); tl.draw(); drawOver(); if (!tableEl.hidden) renderTable(); }
-// the canvas is as tall as its lanes (capped by the layout), so the overview strip sits right under the last lane
-function fitStage() { stage.style.setProperty('--tl-h', `${Math.max(240, Math.ceil(tl.contentH + tl.opts.axisH + 12))}px`); }
+function relayout() { tl.layout(); tl.draw(); drawOver(); if (!tableEl.hidden) renderTable(); }
 
 function buildTree(model) {
   treeEl.replaceChildren();
@@ -244,7 +242,7 @@ function focusViolation(i, zoom) {
   tl.focusViol = tl.focusViol === i && zoom ? null : i;
   if (tl.focusViol != null) {
     const v = cur.violations[i];
-    if (zoom) tl.revealMany(v.record_ids);
+    if (zoom) { tl.revealMany(v.record_ids); sweepTo(v.record_ids); }
     if (v.record_ids[0]) select(v.record_ids[0], false, true);
     say(`Violation ${v.clause}: ${fmtDetail(v.detail)}`);
   }
@@ -293,6 +291,21 @@ function renderInspector(r) {
     el('div', { class: 'links' }, el('a', { href: link.href, class: 'act' }, '[ Permalink ]'), copy),
     el('details', {}, el('summary', { text: 'Raw record' }), el('pre', { text: JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), null, 1) })));
   say(`${r.src} ${r.kind || r.op || r.state || ''} ${r.id} at ${fmtT(r.rt - m.t0)}${cites.length ? ', cited by a violation' : ''}`);
+}
+
+// the overview's scan, once: it sweeps the window up to the first cited record and stops there
+let sweepRaf = 0;
+function sweepTo(ids) {
+  cancelAnimationFrame(sweepRaf); tl.scan = null;
+  const ts = ids.map(id => tl.model.itemOf.get(id)).filter(Boolean).map(h => h.it.t);
+  if (!ts.length || reducedMotion()) return;
+  const to = Math.min(...ts), begin = performance.now(), dur = 650;
+  const step = (now) => {
+    const p = Math.min(1, (now - begin) / dur), e = 1 - (1 - p) ** 3;
+    tl.scan = tl.v0 + (to - tl.v0) * e; tl.draw();
+    if (p < 1) sweepRaf = requestAnimationFrame(step); else setTimeout(() => { tl.scan = null; tl.draw(); }, 160);
+  };
+  sweepRaf = requestAnimationFrame(step);
 }
 
 function say(t) { announce.textContent = ''; setTimeout(() => announce.textContent = t, 30); }
