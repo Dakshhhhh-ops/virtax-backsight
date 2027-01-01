@@ -1,0 +1,64 @@
+# Recheck every published result from the public releases, with nothing but this repository:
+#   1. download the full histories of releases campaign-cal and campaign-s1 and check them against SHA256SUMS;
+#   2. every history must give the verdict committed in results/raw again (python3 -m store.history verify);
+#   3. the API baseline (report/baseline.py): per row, how many flagged trials had every virtax answer ok.
+# Uploads `recheck-<run id>` with results/tables/baseline.md and the verify log. Runs from a fork with no secrets:
+# the releases are public. It needs no KVM: it only reads the histories.
+name: recheck
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: repository whose releases to check (owner/name)
+        default: Dakshhhhh-ops/virtax-backsight
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  recheck:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SRC: ${{ inputs.repo }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --user --quiet -r requirements.txt
+      - name: Download the histories and check their checksums
+        run: |
+          [[ $SRC =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::repo must look like owner/name"; exit 1; }
+          for stage in cal s1; do
+            d=dl/$stage
+            gh release download "campaign-$stage" -R "$SRC" -D "$d"
+            (cd "$d" && sha256sum -c SHA256SUMS)
+            for t in "$d"/*.tar; do
+              case $t in */void.tar) continue ;; esac  # voided blocks are kept, never counted
+              tar -xf "$t" -C results/raw
+            done
+          done
+          git status --porcelain -- results/raw | grep -v '\.jsonl\.gz$' && {
+            echo "::error::a release file differs from the verdict or env stamp committed in results/raw"; exit 1; } || true
+      - name: Every history gives its committed verdict again
+        run: |
+          python3 -m store.history verify results/raw | tee verify.log | grep -v ': verdict reproduced$' && {
+            echo "::error::a history does not give its committed verdict"; exit 1; } || true
+          echo "$(grep -c ': verdict reproduced$' verify.log) histories give their committed verdicts again" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: API baseline
+        run: |
+          python3 -m report.baseline
+          cat results/tables/baseline.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recheck-${{ github.run_id }}
+          path: |
+            results/tables/baseline.md
+            verify.log
+          if-no-files-found: error
