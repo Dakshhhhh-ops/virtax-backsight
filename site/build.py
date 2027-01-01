@@ -564,7 +564,7 @@ def page(name: str, title: str, desc: str, body: str, build: dict, scripts: tupl
   <nav aria-label="Site"><ul>{nav}</ul></nav>
   <div class="bar-end">
     <a class="gh" href="{GH}">Repository<span class="ext" aria-hidden="true">↗</span></a>
-    <button class="theme" type="button" aria-label="Colour theme: follows system" data-theme-btn><span data-theme-label>Auto</span></button>
+    <button class="theme" type="button" data-theme-btn title="Colour theme: Auto follows your system"><span class="sr-only">Theme: </span><span data-theme-label>Auto</span></button>
   </div>
 </header>
 <main id="main" tabindex="-1">
@@ -872,6 +872,34 @@ def legend_html() -> str:
             '<li><svg width="10" height="10" aria-hidden="true"><line class="cpl" x1="5" x2="5" y1="1" y2="9"/></svg>Clopper-Pearson upper</li></ul>')
 
 
+RAMP = {"light": ("#f1f6fd", "#5b8fd3", ("#16181b", "#ffffff")), "dark": ("#161d27", "#2c5b94", ("#e8eaed", "#0f1114"))}
+
+
+def _rgb(h):
+    return [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+
+
+def _lum(c):
+    lin = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def heat(v: float) -> str:
+    """Cell colours for both themes: the sequential ramp at v, and whichever ink reads best on it (WCAG contrast)."""
+    out = []
+    for theme, (a, b, inks) in RAMP.items():
+        ca, cb = _rgb(a), _rgb(b)
+        bg = [x + (y - x) * v for x, y in zip(ca, cb)]
+        ink = max(inks, key=lambda i: _contrast(_rgb(i), bg))
+        out.append(f"--bg-{theme[0]}:#{''.join(f'{round(x * 255):02x}' for x in bg)};--fg-{theme[0]}:{ink}")
+    return ";".join(out)
+
+
 def gate_matrix(g) -> str:
     rel = g["releases"]
     ops = []
@@ -898,7 +926,7 @@ def gate_matrix(g) -> str:
         vals = [(r.get(key) if key == "install_s" else r.get("timings_s", {}).get(key)) for r in rel]
         f = shade(vals)
         cells = "".join(
-            f'<td class="hm{" hm-hi" if f(v) > .55 else ""}" style="--v:{f(v):.3f}" title="{esc(r["release"])} {esc(label)}: {v:g} s">'
+            f'<td class="hm" style="{heat(f(v))}" title="{esc(r["release"])} {esc(label)}: {v:g} s">'
              f'<span>{(format(v, ".2f") if key != "install_s" else format(v, "g"))}</span></td>'
             if isinstance(v, (int, float)) else f'<td class="na" title="{esc(r["release"])}: not measured"><span aria-hidden="true">–</span><span class="sr-only">not measured</span></td>'
             for r, v in zip(rel, vals))
@@ -956,7 +984,7 @@ def viewer_page(build) -> str:
     </div>
     <button type="button" class="act" data-view-table aria-pressed="false">[ Table view ]</button>
   </div>
-  <p class="vw-desc" data-desc></p>
+  <div class="vw-descw"><p class="vw-desc clamp" data-desc></p></div>
   <div class="vw-main">
     <aside class="vw-side" aria-label="Lineage and filters">
       <section><h2 class="lab">Lineage</h2><div class="tree" data-tree></div></section>

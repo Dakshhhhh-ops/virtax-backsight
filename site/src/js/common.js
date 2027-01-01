@@ -8,7 +8,7 @@ function label() {
   if (!btn) return;
   const t = current();
   btn.querySelector('[data-theme-label]').textContent = t === 'auto' ? 'Auto' : t === 'light' ? 'Light' : 'Dark';
-  btn.setAttribute('aria-label', `Colour theme: ${t === 'auto' ? 'follows system' : t}. Change theme`);
+  btn.title = `Colour theme: ${t === 'auto' ? 'Auto follows your system' : t}. Press to change.`;
 }
 btn && btn.addEventListener('click', () => {
   const next = ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length];

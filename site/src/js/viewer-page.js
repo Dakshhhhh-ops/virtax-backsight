@@ -99,7 +99,7 @@ const moreBtn = el('button', { type: 'button', class: 'act', 'aria-expanded': 'f
   tl.resize(); drawOver();
 } }, '[ More ]');
 const moreRow = el('p', { class: 'vw-desc-more', hidden: true }, moreBtn);
-descEl.after(moreRow);
+descEl.parentElement.append(moreRow);
 function clampDesc() {
   descEl.classList.add('clamp'); moreBtn.textContent = '[ More ]'; moreBtn.setAttribute('aria-expanded', 'false');
   requestAnimationFrame(() => { moreRow.hidden = descEl.scrollHeight <= descEl.clientHeight + 2; });
