@@ -4,6 +4,23 @@ Site: **[dakshhhhh-ops.github.io/virtax-backsight](https://dakshhhhh-ops.github.
 
 Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 20 classes of injected history corruption under the right clause and stay silent on 12 classes of legal but unusual behaviour, and the in-guest probe has 16 liar modes, each a false observation that, fed through the recorder, the checker must flag under its own clause (15 run on every push; `fake-exit` needs a real cluster, see [docs/limits.md](docs/limits.md)). The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
 
+## What Backsight found
+
+<!-- headline:begin -->
+Stage 1: each row is a real virtax bug, run 50 times on the release that has it (P) and 50 times on the release that fixed it (F), fresh runner per block of 10. The bug's own clause must fire significantly more often on P (one-sided Fisher exact, Holm over the rows, alpha 0.05, all fixed in `prereg/` before the first trial).
+
+| virtax bug | clause | flagged on P | flagged on F | Holm p | verdict |
+|---|---|---|---|---|---|
+| [#2051](https://github.com/boxd-sh/virtax/issues/2051) A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost | I6a | 0/0 | 0/0 | - | running |
+| [#2980](https://github.com/boxd-sh/virtax/issues/2980) The first random number after a wake can be the same in two machines woken from one point | I5 | 0/0 | 0/0 | - | running |
+| [#2447](https://github.com/boxd-sh/virtax/issues/2447) The guest's monotonic clock goes on during a pause, but not during a hibernation | I1c | 0/0 | 0/0 | - | running |
+| [#1987](https://github.com/boxd-sh/virtax/issues/1987) A capture can become ready with memory newer than its disk, and committed writes are lost | I3c | 0/0 | 0/0 | - | running |
+
+Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](results/tables/calibration.md)).
+<!-- headline:end -->
+
+Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and a restored guest's wall clock left up to 0.3 s behind for good (I1b). Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
+
 ## Verify in a few minutes
 
 ```sh
@@ -88,16 +105,16 @@ m = 4, n = 50 per arm, alpha = 0.05
 
 | row | clause | P | F | x_P/n | x_F/n | p | Holm p | q (Wilson 95%) | result |
 |---|---|---|---|---|---|---|---|---|---|
-| #2051 | I6a | 0.1.20 | 0.1.22 | 0/0 | 0/0 | - | - | - | not run yet (calibration pending): 0/50 P, 0/50 F valid; no test |
-| #2980 | I5 | 0.1.26 | 0.1.27 | 0/0 | 0/0 | - | - | - | not run yet (calibration pending): 0/50 P, 0/50 F valid; no test |
-| #2447 | I1c | 0.1.24 | 0.1.25 | 0/0 | 0/0 | - | - | - | not run yet (calibration pending): 0/50 P, 0/50 F valid; no test |
-| #1987 | I3c | 0.1.19 | 0.1.20 | 0/0 | 0/0 | - | - | - | not run yet (calibration pending): 0/50 P, 0/50 F valid; no test |
+| #2051 | I6a | 0.1.20 | 0.1.22 | 0/0 | 0/0 | - | - | - | running: 0/50 P, 0/50 F valid; no test yet |
+| #2980 | I5 | 0.1.26 | 0.1.27 | 0/0 | 0/0 | - | - | - | running: 0/50 P, 0/50 F valid; no test yet |
+| #2447 | I1c | 0.1.24 | 0.1.25 | 0/0 | 0/0 | - | - | - | running: 0/50 P, 0/50 F valid; no test yet |
+| #1987 | I3c | 0.1.19 | 0.1.20 | 0/0 | 0/0 | - | - | - | running: 0/50 P, 0/50 F valid; no test yet |
 
 Headline: 0 of 4 selected rows detected; 0 violations in 0 F-arm trials of completed rows.
 
 #### Release-level row (own column, never counted in k)
 
-###2017/#2057: not run yet (calibration pending): 0/50 P, 0/50 F valid
+#2017/#2057: not run: no workload built (docs/limits.md)
 
 ### Calibration
 

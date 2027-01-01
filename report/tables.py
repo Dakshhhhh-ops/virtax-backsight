@@ -21,6 +21,7 @@ import argparse
 import glob
 import json
 import os
+import re
 
 import yaml
 
@@ -192,7 +193,7 @@ def build(root):
             r, (xp, np_, xf, nf) = gt[row], res[row]
             if np_ < n1 or nf < n1:
                 reason = ((why[row] and f"{why[row]}; no test, p = 1 in Holm") or gate_reason(gate, r)
-                          or f"not run yet (calibration pending): {np_}/{n1} P, {nf}/{n1} F valid; no test")
+                          or f"running: {np_}/{n1} P, {nf}/{n1} F valid; no test yet")
                 lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {xp}/{np_} | {xf}/{nf} | - | - | - | {reason} |")
                 continue
             hit = h[row]["reject"]
@@ -211,8 +212,10 @@ def build(root):
         lines.append(f"{rl['row']} ({rl['P']} vs {rl['F']}): {xp}/{n1} vs {xf}/{n1}, unadjusted p = {fisher_greater(xp, n1, xf, n1):.4g}")
     else:
         rl_why = "; ".join(f"{a} {t['reason']}" for a, t in (("P", P), ("F", F)) if t["exhausted"])
-        lines.append(f"{rl['row']}: {rl_why or gate_reason(gate, rl) or f'not run yet (calibration pending): {np_}/{n1} P, {nf}/{n1} F valid'}")
+        none = "not run: no workload built (docs/limits.md)" if P["used"] == 0 and F["used"] == 0 else f"running: {np_}/{n1} P, {nf}/{n1} F valid"
+        lines.append(f"{rl['row']}: {rl_why or gate_reason(gate, rl) or none}")
     out["s1.md"] = "\n".join(lines) + "\n"
+    out["headline.md"] = headline(gt, s1, s1_rows, n1, res if s1 is not None else {}, h if s1 is not None else {}, cal)
     trials = sum(n for _, n in cal.values()) + sum(v[1] + v[3] for v in (res.values() if s1 is not None else [])) + np_ + nf
 
     # every ground-truth row with its status
@@ -238,13 +241,41 @@ def build(root):
 
 
 README = "README.md"
+HEAD_BEGIN, HEAD_END = "<!-- headline:begin -->", "<!-- headline:end -->"
+
+
+def headline(gt, s1, s1_rows, n1, res, h, cal):
+    """The README's first table: each S1 row's bug, how often it was flagged on the release that has it and on the
+    release that fixed it, and the preregistered test's verdict; then calibration in one line."""
+    lines = ["# What Backsight found", ""]
+    if s1 is None:
+        lines.append("Stage 1 rows are not committed yet (`prereg/s1.yaml`): no P-vs-F test has run.")
+    else:
+        lines += [f"Stage 1: each row is a real virtax bug, run {n1} times on the release that has it (P) and {n1} times on "
+                  "the release that fixed it (F), fresh runner per block of 10. The bug's own clause must fire "
+                  "significantly more often on P (one-sided Fisher exact, Holm over the rows, alpha 0.05, all fixed in "
+                  "`prereg/` before the first trial).", "",
+                  "| virtax bug | clause | flagged on P | flagged on F | Holm p | verdict |", "|---|---|---|---|---|---|"]
+        for row in s1_rows:
+            r, (xp, np_, xf, nf) = gt[row], res[row]
+            bug = f"[{row}]({r['url']}) {r['title']}"
+            if np_ < n1 or nf < n1:
+                lines.append(f"| {bug} | {r['clause']} | {xp}/{np_} | {xf}/{nf} | - | running |")
+            else:
+                v = "**detected**" if h[row]["reject"] else ("fires on the fixed release too" if xf else "not detected")
+                lines.append(f"| {bug} | {r['clause']} {r['P']} vs {r['F']} | {xp}/{n1} | {xf}/{n1} | {h[row]['p_holm']:.2g} | {v} |")
+    caught = [c for c in CANDIDATES if cal.get(c, (0, 0))[0] > 0]
+    lines += ["", f"Calibration (10 trials per bug on its P release): {len(caught)} of {len(CANDIDATES)} candidate bugs "
+              f"flagged at least once ([table](results/tables/calibration.md))."]
+    return "\n".join(lines) + "\n"
+
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
 
 
 def _body(md):
     """A table file without its '# title' line, its headings pushed down two levels for the README."""
     lines = md.rstrip("\n").split("\n")[1:]
-    return "\n".join("##" + l if l.startswith("#") else l for l in lines).strip("\n")
+    return "\n".join("##" + l if re.match(r"#+ ", l) else l for l in lines).strip("\n")
 
 
 def results_block(root, tables, trials, gate):
@@ -277,11 +308,15 @@ def results_block(root, tables, trials, gate):
     return "\n".join(out) + "\n"
 
 
-def fill_readme(text, block):
-    i, j = text.find(BEGIN), text.find(END)
-    if i < 0 or j < i:
-        raise SystemExit(f"README.md lacks {BEGIN} ... {END}")
-    return text[:i + len(BEGIN)] + "\n" + block + text[j:]
+def fill_readme(text, block, head=None):
+    for b, e, body in ((BEGIN, END, block), (HEAD_BEGIN, HEAD_END, head)):
+        if body is None:
+            continue
+        i, j = text.find(b), text.find(e)
+        if i < 0 or j < i:
+            raise SystemExit(f"README.md lacks {b} ... {e}")
+        text = text[:i + len(b)] + "\n" + body + text[j:]
+    return text
 
 
 def main():
@@ -298,7 +333,7 @@ def main():
         with open(os.path.join(dest, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     with open(os.path.join(a.root, README), encoding="utf-8") as f:
-        readme = fill_readme(f.read(), block)
+        readme = fill_readme(f.read(), block, "\n".join(tables["headline.md"].split("\n")[2:]))  # without its title
     with open(a.readme_out or os.path.join(a.root, README), "w", encoding="utf-8", newline="\n") as f:
         f.write(readme)
 
