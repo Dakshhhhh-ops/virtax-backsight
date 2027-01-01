@@ -1,0 +1,68 @@
+# Merge one or more campaign runs' artifacts on a runner, then:
+#   - upload `verdicts-<stage>-<run id>`: results/raw without the histories (verdicts, env stamps, hashes), the tables
+#     and the README, small enough to download and commit;
+#   - with publish: true, publish the full histories as release `campaign-<stage>` (scripts/publish-histories.sh),
+#     after every history gives its recorded verdict again.
+# A campaign artifact holds several hundred MB of histories; this keeps them off the laptop that commits the verdicts.
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: cal, s1 or quick
+        type: choice
+        options: [cal, s1, quick]
+        default: s1
+      runs:
+        description: campaign run ids whose artifacts to merge, space-separated, oldest first
+        required: true
+      publish:
+        description: also publish the full histories as release campaign-<stage>
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # the release
+  actions: read     # other runs' artifacts
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAGE: ${{ inputs.stage }}
+      RUNS: ${{ inputs.runs }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m pip install --user --quiet -r requirements.txt
+      - name: Download and merge the campaign artifacts
+        run: |
+          for r in $RUNS; do
+            [[ $r =~ ^[0-9]+$ ]] || { echo "::error::run id must be a number: $r"; exit 1; }
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -n "campaign-$STAGE-$r" -D "art/$r"
+          done
+          bash scripts/collect.sh "$STAGE" art/*/ | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish the full histories
+        if: inputs.publish
+        run: bash scripts/publish-histories.sh "$STAGE"
+      - name: Verdicts without the histories
+        run: |
+          mkdir -p out
+          rsync -a --exclude '*.jsonl' --exclude '*.jsonl.gz' results/raw/ out/raw/
+          cp -r results/tables out/tables
+          cp README.md out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verdicts-${{ inputs.stage }}-${{ github.run_id }}
+          path: out/
+          if-no-files-found: error
