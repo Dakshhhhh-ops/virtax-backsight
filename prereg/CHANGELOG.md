@@ -107,3 +107,19 @@ frozen for the capture's cut, and on 0.1.20 the guest clock runs on through it, 
 could not run. That is how a capture works, not a late timer. The remaining lateness outside any hold (6 to 9 ms on
 #1987 P, 0.1.19, run 53146226267) is a running guest on a loaded runner, left to the calibration of `epsilon_t`.
 Regression tests from the #1987 F history: `tests/test_real_false_alarms.py`.
+
+## 2027-01-01: I5 also compares the copies' first drawer samples (`probe/src/main.rs` drawer, `checker/i5_entropy.py`)
+
+What changed: the probe has a drawer thread that takes 32 bytes of `getrandom()` at start and every `pi` after, on
+fixed deadlines, each as an `entropy_draw` record with the guest's `CLOCK_MONOTONIC` at the draw. I5 now requires,
+for two machines carried on from one point, different hook samples (as before) and different first own drawer
+samples, a copy's own draws being those whose (`boot`, `seq`, `mono`) no other machine also holds (a copy resends its
+parent's unacked lines under its own machine). New killing mutant M20 (same first own draw in two siblings, I5) and
+equivalent mutant `resent_parent_draws` (both siblings resend one parent draw: not flagged). Thresholds unchanged; the
+row's clause and P/F unchanged.
+
+Why: #2980's bug is the first random number a copy takes after it starts from a point ("its first processor takes a
+new first random number", 0.1.27's fix). The probe drew only in its guest-service hook, which runs after the guest's
+own reseed, so the hook's sample differs on P and F alike and I5 could not tell them apart: the row was preregistered
+under a clause its probe could not reach. The drawer's first draw in a copy comes within `pi` of the copy running,
+before the hook. No #2980 trial had run.

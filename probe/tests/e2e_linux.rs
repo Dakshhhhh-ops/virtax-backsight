@@ -113,6 +113,10 @@ fn honest_probe_keeps_every_invariant_it_can_see() {
     assert!(seqs.windows(2).all(|w| w[0] < w[1]), "seq not strictly increasing");
     let monos: Vec<i64> = kind(&r, "clock").iter().map(|v| v["mono"].as_i64().unwrap()).collect();
     assert!(monos.windows(2).all(|w| w[0] <= w[1]));
+    // I1c allows pi + epsilon_t across a suspension: the clock is sampled every pi (20 ms), on fixed deadlines
+    let mut cg: Vec<i64> = monos.windows(2).map(|w| w[1] - w[0]).collect();
+    cg.sort();
+    assert!((19_500_000..=20_500_000).contains(&cg[cg.len() / 2]), "median clock period {} ns", cg[cg.len() / 2]);
     for t in kind(&r, "timer") {
         assert!(t["t1"].as_i64().unwrap() >= t["t0"].as_i64().unwrap() + t["d"].as_i64().unwrap());
     }
@@ -139,6 +143,18 @@ fn honest_probe_keeps_every_invariant_it_can_see() {
     let e = kind(&r, "entropy");
     assert_eq!(e[0]["sample"].as_str().unwrap().len(), 64);
     assert_eq!(kind(&r, "size")[0]["disk_bytes"], 4096 * 512);
+    // I5's drawer: from the start, one draw every pi (20 ms) with its guest mono, each 32 fresh bytes.
+    let d = kind(&r, "entropy_draw");
+    assert!(d.len() >= 50, "only {} draws in ~2.5 s", d.len());
+    let dm: Vec<i64> = d.iter().map(|v| v["mono"].as_i64().unwrap()).collect();
+    assert!(dm.windows(2).all(|w| w[0] < w[1]), "draw mono not increasing");
+    let mut gaps: Vec<i64> = dm.windows(2).map(|w| w[1] - w[0]).collect();
+    gaps.sort();
+    let med = gaps[gaps.len() / 2];
+    assert!((19_000_000..=21_000_000).contains(&med), "median draw period {med} ns, not pi");
+    let samples: std::collections::HashSet<&str> = d.iter().map(|v| v["sample"].as_str().unwrap()).collect();
+    assert_eq!(samples.len(), d.len(), "a draw repeated");
+    assert!(d.iter().all(|v| v["sample"].as_str().unwrap().len() == 64));
 }
 
 #[test]
@@ -195,6 +211,9 @@ fn liars_break_their_own_clause() {
     assert!(r.iter().any(|v| v.get("worker_claim").is_some() && real.contains(&v["seq"].as_u64().unwrap())));
     // I5
     assert_eq!(kind(&r, "entropy")[0]["sample"], "42".repeat(32));
+    // armed at the hook, the drawer's draws after it are the fixed bytes too
+    let after = kind(&r, "entropy")[0]["seq"].as_u64().unwrap();
+    assert!(kind(&r, "entropy_draw").iter().any(|v| v["seq"].as_u64().unwrap() > after && v["sample"] == "42".repeat(32)));
     // I6b
     assert!(kind(&r, "size").iter().any(|s| s["disk_bytes"].as_u64().unwrap() > 4096 * 512));
 }

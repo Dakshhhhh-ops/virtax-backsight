@@ -1,7 +1,7 @@
 {
   "base_histories": 60,
   "equivalent": {
-    "applied": 618,
+    "applied": 687,
     "flagged": 0,
     "per_mutant": {
       "add_k_inflight_heartbeats": {
@@ -15,7 +15,7 @@
         "flagged": 0
       },
       "drop_unflushed": {
-        "applied": 18,
+        "applied": 27,
         "clauses": {},
         "flagged": 0
       },
@@ -44,6 +44,11 @@
         "clauses": {},
         "flagged": 0
       },
+      "resent_parent_draws": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
       "suspend_slack": {
         "applied": 60,
         "clauses": {},
@@ -62,15 +67,15 @@
     }
   },
   "killing": {
-    "applied": 1140,
-    "caught_right_clause": 1140,
+    "applied": 1200,
+    "caught_right_clause": 1200,
     "per_mutant": {
       "M1": {
         "applied": 60,
         "caught_right_clause": 60,
         "expected_clause": "I1a",
         "other_clauses_seen": {
-          "I1c": 2
+          "I1c": 1
         }
       },
       "M10": {
@@ -84,7 +89,7 @@
         "caught_right_clause": 60,
         "expected_clause": "I6a",
         "other_clauses_seen": {
-          "I6b": 5
+          "I6b": 10
         }
       },
       "M12": {
@@ -141,6 +146,12 @@
         "expected_clause": "I2a",
         "other_clauses_seen": {}
       },
+      "M20": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I5",
+        "other_clauses_seen": {}
+      },
       "M3": {
         "applied": 60,
         "caught_right_clause": 60,
@@ -194,6 +205,6 @@
     },
     "score": 1.0
   },
-  "mutated_histories": 1758,
+  "mutated_histories": 1887,
   "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)"
 }

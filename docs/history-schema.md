@@ -31,6 +31,7 @@ Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are f
         - `disk_read`: `prefix_end`, `valid` (bool), `fresh_nonzero` (list of block idx, judged only below the header's `zeroed_to` and in an extent added by a grow), `m_s` (last flushed seq this copy's memory held at the readback; 0 on a cold boot)
         - `heartbeat`: (seq only)
         - `entropy`: `sample` (hex, 32 bytes from getrandom in the after-start-from-point / after-wake hook)
+        - `entropy_draw`: `sample` (hex, 32 bytes from getrandom), `mono` (guest CLOCK_MONOTONIC ns at the draw): the drawer thread, at start and every pi on fixed deadlines (I5). A copy's resend of its parent's draw keeps the parent's `seq` and `mono`.
         - `size`: `mem_bytes`, `disk_bytes` (BLKGETSIZE64 of the probe's disk, 0 without one)
         - `echo_req`: `token` (the echo client's current request token, once per new token; only when the machine has `BACKSIGHT_ECHO`, i.e. its create had `args.echo`). A token is `<16 hex nonce>-<address the copy sends from>`; the nonce is fresh per probe process and per new copy.
         - `echo`: `token` (carried by a datagram received on the echo port, from anyone; at most 96 bytes of `[0-9a-fA-F.:-]`). I6b: the receiving `machine` must be one that sent an `echo_req` with that token.

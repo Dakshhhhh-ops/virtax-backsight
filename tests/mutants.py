@@ -110,13 +110,27 @@ def m3(h, env, p, rng):
 
 
 def m4(h, env, p, rng):
-    cands = [r for o in _ops(h, "move", "back", "wake")
-             if (r := _read_after(h, o, "canary_read", before_first_write=False)) is not None]
+    """I2c: the first read after a move, back or wake lost a write the copy had reported before the op (a page rolled
+    back one sweep). Only pages written at or before that reported g: losing a later write is not visible to I2c."""
+    M = int(p["M"])
+    cands = []
+    for o in _ops(h, "move", "back", "wake"):
+        r = _read_after(h, o, "canary_read", before_first_write=False)
+        if r is None:
+            continue
+        gb = max((g["g"] for g in _kind(h, "canary_g") if g["lineage"] == r["lineage"] and g["rt"] < o["t_req"]),
+                 default=0)
+        pages = [k for k, pg in enumerate(r["pages"]) if 0 < pg[2] <= gb]
+        if pages:
+            cands.append((r, pages))
     if not cands:
         return None
-    r = rng.choice(cands)
-    new = _roll_back_page(r, rng, int(p["M"]))
-    return None if new is None else (_replace(h, r, new), env)
+    r, pages = rng.choice(cands)
+    new = dict(r, pages=copy.deepcopy(r["pages"]))
+    k = rng.choice(pages)
+    i, lin, g = new["pages"][k]
+    new["pages"][k] = [i, lin, g - M] if g > M else [i, None, 0]
+    return _replace(h, r, new), env
 
 
 def m5(h, env, p, rng):
@@ -188,6 +202,28 @@ def m10(h, env, p, rng):
     ea = next(r for r in _kind(h, "entropy") if r["machine"] == a)
     eb = next(r for r in _kind(h, "entropy") if r["machine"] == b)
     return _replace(h, eb, dict(eb, sample=ea["sample"])), env
+
+
+def _siblings(h):
+    by_point = {}
+    for o in _ops(h, "start_from_point", "fork"):
+        by_point.setdefault(o["point"], []).append(o)
+    return [os for os in by_point.values() if len(os) > 1]
+
+
+def m20(h, env, p, rng):
+    """I5 (#2980): two machines carried on from one point draw the same first random bytes: the kernel RNG state came
+    with the point and nothing reseeded it before the probe's drawer ran. Their hook samples, taken later, differ."""
+    sib = _siblings(h)
+    if not sib:
+        return None
+    a, b = rng.sample(rng.choice(sib), 2)
+    draws = sorted(_kind(h, "entropy_draw"), key=lambda r: r["seq"])
+    da = next((r for r in draws if r["machine"] == a["machine"] and r["rt"] >= a["t_req"]), None)
+    db = next((r for r in draws if r["machine"] == b["machine"] and r["rt"] >= b["t_req"]), None)
+    if da is None or db is None:
+        return None
+    return _replace(h, db, dict(db, sample=da["sample"])), env
 
 
 def m11(h, env, p, rng):
@@ -459,6 +495,27 @@ def e_timer_through_hold(h, env, p, rng):
     return sorted(h + [rec], key=lambda r: r["rt"]), env
 
 
+def e_resent_parent_draws(h, env, p, rng):
+    """After a start from a point each copy resends the draws its parent had queued and not yet had acked, under its
+    own machine: the same record (boot, seq, mono, sample) twice or more, which is not a shared random number."""
+    sib = _siblings(h)
+    if not sib:
+        return None
+    kids = rng.choice(sib)
+    parent = next((o for o in _ops(h, "capture", "fork") if o["point"] == kids[0]["point"]), None)
+    src_m = parent["machine"] if parent and parent["op"] == "capture" else (kids[0].get("args") or {}).get("parent")
+    before = [r for r in _kind(h, "entropy_draw") if r["machine"] == src_m and r["rt"] < kids[0]["t_req"]]
+    if not before:
+        return None
+    last = max(before, key=lambda r: r["seq"])
+    lineage = {o["machine"]: (o.get("args") or {}).get("lineage") for o in kids}
+    out = list(h)
+    for k, o in enumerate(kids):
+        out.append(dict(last, id=_fresh_id(out, f"resent{k}"), rt=o["t_ack"] + 0.0001 * (k + 1), machine=o["machine"],
+                        lineage=lineage[o["machine"]], resent=True))
+    return sorted(out, key=lambda r: r["rt"]), env
+
+
 def e_failed_move_stays(h, env, p, rng):
     """A move virtax rolled back before switch-over (Moving FAILED, op errors): the stream stays on its worker."""
     cands = []
@@ -499,7 +556,7 @@ KILLING = {
     "M1": (m1, "I1a"), "M2": (m2, "I2a"), "M3": (m3, "I2b"), "M4": (m4, "I2c"), "M5": (m5, "I3a"),
     "M6": (m6, "I3c"), "M7": (m7, "I3b"), "M8": (m8, "I4a"), "M9": (m9, "I4c"), "M10": (m10, "I5"),
     "M11": (m11, "I6a"), "M12": (m12, "I6a'"), "M13": (m13, "I6b"), "M14": (m14, "I6b"), "M15": (m15, "I6c"),
-    "M16": (m16, "I1b"), "M17": (m17, "I1c"), "M18": (m18, "I1d"), "M19": (m19, "I4b"),
+    "M16": (m16, "I1b"), "M17": (m17, "I1c"), "M18": (m18, "I1d"), "M19": (m19, "I4b"), "M20": (m20, "I5"),
 }
 EQUIVALENT = {
     "drop_unflushed": e_drop_unflushed, "reorder_same_at": e_reorder_same_at,
@@ -507,6 +564,6 @@ EQUIVALENT = {
     "delay_within_epsilon": e_delay_within_eps,
     "realtime_within_rtt": e_realtime_within_rtt, "suspend_slack": e_suspend_slack,
     "timer_edges": e_timer_edges, "timer_through_hold": e_timer_through_hold,
-    "failed_move_stays": e_failed_move_stays,
+    "failed_move_stays": e_failed_move_stays, "resent_parent_draws": e_resent_parent_draws,
     "echo_replies_later": e_echo_replies_later,
 }

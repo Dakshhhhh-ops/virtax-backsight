@@ -96,6 +96,9 @@ class Sim:
         self.probe(c, "clock", t + self.d(), mono=c["mono"], mono_raw=c["mono"] + 11,
                    real=int((t + jitter) * NS), tsc=c["mono"] * 3)
         self.probe(c, "heartbeat", t + self.d())
+        # the probe's entropy drawer: every pi, with the guest mono at the draw (ns apart between copies)
+        self.probe(c, "entropy_draw", t + self.d(), sample=r.getrandbits(256).to_bytes(32, "big").hex(),
+                   mono=c["mono"] + r.randint(1, 999_999))
         old = c["g"]
         c["g"] += r.randint(1, 255)  # < 256 writes per period: at most one report
         if c["g"] // 256 > old // 256:

@@ -105,10 +105,10 @@ Row #3140 is preregistered under I4c but I4c cannot detect it: the bug is placem
 
 ### I5 Fork entropy (`checker/i5_entropy.py`)
 
-For an `entropy` record `r` of machine `m`, `origin(r)` is the latest ok fork, start from point or wake on `m` with `t_req <= R(r)`; only the first entropy record per `(m, origin)` counts, and origins with no point are skipped.
+For a probe record `r` of machine `m`, `origin(r)` is the latest ok fork, start from point or wake on `m` with `t_req <= R(r)`; origins with no point are skipped. Two samples count per `(m, origin)`: `hook(m)`, the first `entropy` record (32 bytes of `getrandom()` in the after-start or after-wake hook), and `draw(m)`, the first of `m`'s own `entropy_draw` records by probe `seq`. The probe's drawer takes 32 bytes of `getrandom()` at start and every `pi` after, with the guest's `CLOCK_MONOTONIC` at the draw; a copy carries the drawer asleep in its memory, so its first own draw comes within `pi` of the copy running again, before its hook and before anything in the guest reseeds. A record of `m` whose (`boot`, `seq`, `mono`) another machine also holds is one draw sent twice (a copy resends its parent's unacked lines under its own machine) and is not `m`'s own.
 
-- **I5** For distinct machines `m1 ≠ m2` whose origins name the same point `P`: `sample(m1) ≠ sample(m2)`, where a sample is the first 32 bytes of `getrandom()` in the after-start or after-wake hook. The false-positive probability is `2^-256` per pair.
-  Two machines cloned from one point that draw the same kernel random bytes generate the same keys, nonces and UUIDs. In-process PRNG state is out of scope: the virtax docs say it is not reseeded.
+- **I5** For distinct machines `m1 ≠ m2` whose origins name the same point `P`: `hook(m1) ≠ hook(m2)` and `draw(m1) ≠ draw(m2)`. The false-positive probability is `2^-256` per pair and sample.
+  Two machines cloned from one point that draw the same kernel random bytes generate the same keys, nonces and UUIDs. In-process PRNG state is out of scope: the virtax docs say it is not reseeded. The hook's sample alone cannot see #2980: the hook runs after the guest's own reseed, and the bug is the first random number the copy takes before it (0.1.27: "its first processor takes a new first random number").
 
 ### I6 Settles and agrees (`checker/i6_settle.py`)
 
@@ -199,7 +199,7 @@ Killing mutants, each a specific lie that must be reported under its own clause:
 | M1 | one clock sample 1 ns below the one before | I1a |
 | M2 | one canary page tagged with a sibling lineage | I2a |
 | M3 | one page of a fork's first read rolled back one sweep | I2b |
-| M4 | one page of the first read after a move, back or wake rolled back | I2c |
+| M4 | one page of the first read after a move, back or wake, written no later than the copy's last report before the op, rolled back | I2c |
 | M5 | disk prefix after a move ends one below the last flushed seq | I3a |
 | M6 | a child's disk prefix ends below its memory's `m_s` | I3c |
 | M7 | a non-zero fresh block | I3b |
@@ -215,10 +215,11 @@ Killing mutants, each a specific lie that must be reported under its own clause:
 | M17 | guest monotonic clock runs on through a pause or hibernate (pre-0.1.25 policy) | I1c |
 | M18 | a timer of a running guest (its wait overlaps no hold) fires more than `epsilon_t` past its deadline | I1d |
 | M19 | a move reported failed after switch-over: heartbeats come from the destination | I4b |
+| M20 | two machines from one point given the same first own drawer sample | I5 |
 
-Equivalent mutants, legal behaviour that must not be flagged at all: a point losing more of its unflushed disk tail (`drop_unflushed`), events sharing one `at` arriving in another order (`reorder_same_at`), resent duplicate events (`duplicate_events`), up to `k_inflight` extra heartbeats within `2·pi` of a stop (`add_k_inflight_heartbeats`), clock records delayed within `epsilon_rt/2` (`delay_within_epsilon`), a settled realtime error just under `epsilon_rt + rtt/2` (`realtime_within_rtt`), a clock advance just under `pi + epsilon_t` across a suspension (`suspend_slack`), timers late by exactly 0 or exactly `epsilon_t` (`timer_edges`), a timer whose wait spans a pause or hibernate firing late by the whole hold (`timer_through_hold`), a move rolled back before switch-over with the stream staying on its worker (`failed_move_stays`), more replies to a copy's own echo token arriving later and unsettled (`echo_replies_later`).
+Equivalent mutants, legal behaviour that must not be flagged at all: a point losing more of its unflushed disk tail (`drop_unflushed`), events sharing one `at` arriving in another order (`reorder_same_at`), resent duplicate events (`duplicate_events`), up to `k_inflight` extra heartbeats within `2·pi` of a stop (`add_k_inflight_heartbeats`), clock records delayed within `epsilon_rt/2` (`delay_within_epsilon`), a settled realtime error just under `epsilon_rt + rtt/2` (`realtime_within_rtt`), a clock advance just under `pi + epsilon_t` across a suspension (`suspend_slack`), timers late by exactly 0 or exactly `epsilon_t` (`timer_edges`), a timer whose wait spans a pause or hibernate firing late by the whole hold (`timer_through_hold`), a move rolled back before switch-over with the stream staying on its worker (`failed_move_stays`), both copies from one point resending a draw their parent had queued (`resent_parent_draws`), more replies to a copy's own echo token arriving later and unsettled (`echo_replies_later`).
 
-Result, from `results/tables/mutation_score.json` (written by the test): 1758 mutated histories; 1140 of 1140 killing-mutant histories reported under the expected clause (score 1.0); 0 of 618 equivalent-mutant histories flagged. Some killing mutants also trip a related clause, which the file records: M5 and M6 each trip both I3a and I3c (60 of 60), M8 trips I4b (60), M9 trips I6b (60), M11 trips I6b (5), M1 trips I1c (2).
+Result, from `results/tables/mutation_score.json` (written by the test): 1887 mutated histories; 1200 of 1200 killing-mutant histories reported under the expected clause (score 1.0); 0 of 687 equivalent-mutant histories flagged. Some killing mutants also trip a related clause, which the file records: M5 and M6 each trip both I3a and I3c (60 of 60), M8 trips I4b (60), M9 trips I6b (60), M11 trips I6b (10), M1 trips I1c (1).
 
 These are model histories, not recordings of virtax, and some clauses have no dedicated killing mutant; [limits.md](limits.md) says which. Every clause also has hand-written positive and negative cases in `tests/test_checker_unit.py`, and `tests/test_property.py` checks with Hypothesis that legal model histories stay clean.
 
@@ -240,7 +241,7 @@ Mutants test the checker on edited files. Liar modes test the pipeline from the 
 | `memory-ahead` | the readback reports memory one seq ahead of what fsync confirmed | I3c |
 | `dup-heartbeat` | a second heartbeat stream claiming a forged worker, repeating real seqs | I4a (+ I4b) |
 | `claim-worker` | every heartbeat claims a forged worker from arming on (one stream, no seq repeated) | I4b |
-| `fixed-entropy` | every entropy sample is 32 bytes of `0x42` | I5 |
+| `fixed-entropy` | every entropy sample (hook and drawer) is 32 bytes of `0x42` | I5 |
 | `fake-exit` | the probe exits at the hook | I6a' |
 | `fake-size` | the guest reports 1 MiB more disk than `BLKGETSIZE64` | I6b |
 | `echo-stale` | the new copy claims a reply to the echo request its parent copy made | I6b |

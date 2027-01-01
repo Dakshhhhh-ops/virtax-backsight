@@ -1,6 +1,7 @@
 //! backsight-probe: the in-guest side of Backsight. Records follow docs/history-schema.md (src=probe).
 //!
 //!   backsight-probe run [--to ADDR:PORT] [--disk PATH] [--state DIR] [--echo HOST:PORT] [--lie NAME]...
+//!                       [--pi-ms N] [--clock-ms N] [--draw-ms N] ...
 //!   backsight-probe guest-service [--state DIR] <socket>     (init adds the socket path last)
 //!   backsight-probe hook <before-capture|after-start-from-point|after-wake> [--state DIR]
 //!
@@ -49,6 +50,8 @@ struct Opts {
     pi_ms: u64,
     /// Clock sample period; None = every pi, as I1c assumes (it allows pi + epsilon_t across a suspension).
     clock_ms: Option<u64>,
+    /// Entropy drawer period; None = every pi (I5's first draw after a copy starts comes within it).
+    draw_ms: Option<u64>,
     timer_ms: u64,
     disk_ms: u64,
     batch_us: u64,
@@ -69,6 +72,7 @@ fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
         lies: vec![],
         pi_ms: PI_MS,
         clock_ms: None,
+        draw_ms: None,
         timer_ms: 50,
         disk_ms: 50,
         batch_us: 1000,
@@ -106,6 +110,7 @@ fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
             }
             "--pi-ms" => o.pi_ms = num(&v)?,
             "--clock-ms" => o.clock_ms = Some(num(&v)?),
+            "--draw-ms" => o.draw_ms = Some(num(&v)?),
             "--timer-ms" => o.timer_ms = num(&v)?,
             "--disk-ms" => o.disk_ms = num(&v)?,
             "--batch-us" => o.batch_us = num(&v)?,
@@ -207,6 +212,8 @@ fn run(mut o: Opts) -> std::io::Result<()> {
     spawn("ticker", { let (sh, o) = (sh.clone(), o.clone()); move || ticker(&sh, &o) });
     #[cfg(target_os = "linux")]
     spawn("timer", { let (sh, o) = (sh.clone(), o.clone()); move || timer(&sh, &o) });
+    #[cfg(target_os = "linux")]
+    spawn("drawer", { let (sh, o) = (sh.clone(), o.clone()); move || drawer(&sh, &o) });
     #[cfg(target_os = "linux")]
     if o.disk.is_some() {
         spawn("disk", { let (sh, o) = (sh.clone(), o.clone()); move || disk(&sh, &o) });
@@ -422,6 +429,33 @@ fn timer(sh: &Shared, o: &Opts) {
             Err(e) => eprintln!("backsight timer: {e}"),
         }
         thread::sleep(Duration::from_secs(1));
+    }
+}
+
+/// I5's continuous drawer: 32 bytes of getrandom() at start and then every draw_ms on fixed
+/// deadlines, each with the guest's CLOCK_MONOTONIC at the draw. A copy started or woken from a
+/// point carries this thread asleep in its memory; it wakes within one period of the copy
+/// running again (at once if the guest clock ran on through the suspension), so the copy's first
+/// draw comes before its guest service hook and before anything else in the guest reseeds. The
+/// hook's own sample (`entropy`) comes after both. Records a copy resends from its parent's queue
+/// keep the parent's seq and mono, which is how the checker tells them from the copy's own draws.
+#[cfg(target_os = "linux")]
+fn drawer(sh: &Shared, o: &Opts) {
+    let period = Duration::from_millis(o.draw_ms.unwrap_or(o.pi_ms).max(1));
+    let mut next = Instant::now();
+    loop {
+        match sys::entropy32() {
+            Ok(b) => {
+                let mono = sys::mono();
+                sh.emit("entropy_draw", json!({"sample": sys::hex(&lie::entropy(&sh.lies, b)), "mono": mono}));
+            }
+            Err(e) => {
+                eprintln!("backsight drawer: {e}");
+                return;
+            }
+        }
+        next = next_deadline(next, period, Instant::now());
+        thread::sleep(next.saturating_duration_since(Instant::now()));
     }
 }
 
@@ -680,6 +714,8 @@ mod tests {
         assert_eq!(clock_every(&o), 5);
         let (o, _) = parse_opts(&["--clock-ms=20".into(), "--pi-ms=10".into()]).unwrap();
         assert_eq!(clock_every(&o), 2);
+        let (o, _) = parse_opts(&["--draw-ms=5".into()]).unwrap();
+        assert_eq!(o.draw_ms, Some(5));
     }
 
     #[test]

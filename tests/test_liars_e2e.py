@@ -328,7 +328,7 @@ def test_every_probe_lie_is_listed():
 def test_honest_probe_gives_no_violation(tmp_path, trial):
     h, v = trial(tmp_path)
     assert v == [], v
-    want = {"heartbeat", "clock", "timer", "canary_g", "canary_read", "entropy", "size", "echo_req"}
+    want = {"heartbeat", "clock", "timer", "canary_g", "canary_read", "entropy", "entropy_draw", "size", "echo_req"}
     want |= {"disk_format", "disk_flushed", "disk_read"} if trial is not twins_trial else set()
     want |= {"echo"} if trial is not sfp_trial else set()
     assert want <= kinds(h), want - kinds(h)
