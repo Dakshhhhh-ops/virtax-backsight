@@ -338,7 +338,8 @@ def load_params() -> dict:
 def verdict_of(path: str, params: dict) -> list:
     h = H.fix_lineage(H.read_history(path))
     env = H.read_env(path) if os.path.exists(H.env_path(path)) else {}
-    return checker.check(h, env, params)
+    # the params the trial was checked with, as store.history.verify reads them
+    return checker.check(h, env, env.get("params") or params)
 
 
 def stress_history(params):
@@ -1147,7 +1148,7 @@ def run_page(build, bundle) -> str:
 
 <div class="py-status" data-py-status role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span data-py-text>Python runtime not loaded. It loads when you press a Run button.</span></div>
 
-<section class="sec" id="check" aria-labelledby="h-check"><div class="sec-head"><h2 id="h-check">Check a history</h2><p><code>checker.check(store.history.fix_lineage(store.history.read_history(path)), env, params)</code>, with <code>params</code> read from <code>prereg/prereg.yaml</code>: the exact call the runner makes.</p></div>
+<section class="sec" id="check" aria-labelledby="h-check"><div class="sec-head"><h2 id="h-check">Check a history</h2><p><code>checker.check(store.history.fix_lineage(store.history.read_history(path)), env, params)</code>, with <code>params</code> from the history's env stamp (what the runner checked with), else <code>prereg/prereg.yaml</code>: the exact call <code>store.history.verify</code> makes.</p></div>
 <div class="panel">
   <div class="row">
     <label class="fld"><span class="lab">History</span><select data-run-sample></select></label>
