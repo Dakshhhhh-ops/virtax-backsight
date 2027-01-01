@@ -798,6 +798,10 @@ def found_html(res) -> str:
              '<th scope="col">Flagged on P</th><th scope="col">Flagged on F</th><th scope="col">Holm p</th><th scope="col">Verdict</th>'
              f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>') if body else ""
     intro, rest = (prose[0], prose[1:]) if body else ("", prose)
+    base = os.path.join(ROOT, "results", "tables", "baseline.md")
+    if os.path.exists(base):  # written by report/baseline.py from the histories (recheck.yml), so not by T.build
+        summary = md_lines(open(base, encoding="utf-8").read())[-1]
+        rest = rest + [f"Against the API's own word: {summary[0].lower() + summary[1:]} [Baseline table]({blob('results/tables/baseline.md')})."]
     return (f'<p class="lede">{md_inline(intro, "")}</p>{table}'
             + "".join(f'<p class="found-cal">{md_inline(l, "")}</p>' for l in rest)
             + '<p class="found-more"><a href="results.html">Every table, interval and trial →</a></p>')
