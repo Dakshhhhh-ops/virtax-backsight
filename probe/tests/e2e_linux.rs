@@ -126,7 +126,12 @@ fn honest_probe_keeps_every_invariant_it_can_see() {
     let reads = kind(&r, "disk_read");
     assert_eq!(reads.len(), 2, "one readback at start, one at the hook");
     assert!(reads[1]["valid"] == true && reads[1]["fresh_nonzero"].as_array().unwrap().is_empty());
-    assert!(reads[1]["prefix_end"].as_u64().unwrap() >= 5);
+    // I3a, not a count: the readback at the hook holds every record whose flush was reported before it.
+    let flushed_before = kind(&r, "disk_flushed").iter()
+        .filter(|v| v["seq"].as_u64() < reads[1]["seq"].as_u64())
+        .map(|v| v["s"].as_u64().unwrap()).max().unwrap_or(0);
+    assert!(reads[1]["prefix_end"].as_u64().unwrap() >= flushed_before,
+        "readback ends at {} but {flushed_before} was flushed before it", reads[1]["prefix_end"]);
     let f = kind(&r, "disk_format");
     assert_eq!(f.len(), 2, "one at the first open, one for the copy after the hook");
     assert_eq!((f[0]["result"].as_str(), f[1]["result"].as_str()), (Some("fresh"), Some("existing")));
