@@ -4,7 +4,7 @@
 const PROBE_LANES = [
   ['heartbeat', ['heartbeat']],
   ['clock', ['clock', 'timer']],
-  ['canary', ['canary_g', 'canary_read']],
+  ['canary', ['canary_g', 'canary_g_span', 'canary_read']],
   ['disk', ['disk_flushed', 'disk_read', 'disk_format']],
 ];
 const PROBE_LANE_OF = Object.fromEntries(PROBE_LANES.flatMap(([l, ks]) => ks.map(k => [k, l])));
@@ -119,7 +119,9 @@ export function buildModel(records, env = {}, violations = []) {
     else if (r.src === 'moving') addItem(P.sub.state, { t: r.rt, rec: r, shape: 'diamond', src: 'moving', label: r.step });
     else if (r.src === 'probe') {
       const l = PROBE_LANE_OF[r.kind] || 'other';
-      addItem(P.sub[l], { t: r.rt, rec: r, shape: DIAMOND.has(r.kind) ? 'diamond' : 'tick', label: r.kind });
+      // finalize folds canary_g reports no clause reads into one span record (store/history.py:compact)
+      if (r.kind === 'canary_g_span' && num(r.rt_from)) addItem(P.sub[l], { t: r.rt_from, t2: Math.max(r.rt_from, r.rt), rec: r, shape: 'seg', label: `${r.n} canary_g folded` });
+      else addItem(P.sub[l], { t: r.rt, rec: r, shape: DIAMOND.has(r.kind) ? 'diamond' : 'tick', label: r.kind });
     }
   }
   for (const [m, evs] of events) {
@@ -396,7 +398,8 @@ export class Timeline {
     const mid = y + row.h / 2;
     let lastPx = -1, lastColor = '';
     const hh = row.h;
-    this._labEnd = -Infinity;
+    const pts = [], boxes = [], cands = [];  // mark extents in x order, then labels placed after every mark is drawn
+    this._lane = { pts, boxes, cands };
     for (; i < items.length; i++) {
       const it = items[i];
       if (it.t > this.v1) break;
@@ -410,17 +413,20 @@ export class Timeline {
         ctx.fillStyle = col;
         if (it.err) { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(x + .75, mid - 4.25, x2 - x - 1.5, 8.5); ctx.lineWidth = 1; }
         else roundRect(ctx, x, mid - 4, x2 - x, 8, 2);
+        boxes.push([x, x2]);
         if (it.open) { ctx.setLineDash([3, 2]); ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x2, mid); ctx.lineTo(this.x(this.model.t1), mid); ctx.stroke(); ctx.setLineDash([]); }
-        if (x2 - x > 34) this.lab(it.label, Math.max(x, this.plotX) + 4, mid, it.err ? col : '#fff', x2 - Math.max(x, this.plotX) - 8);
-        else this.lab(it.label, x2 + 3, mid, c.ink2, 80);
+        if (x2 - x > 34) this.lab(it.label, Math.max(x, this.plotX) + 4, mid, it.err ? col : '#fff', x2 - Math.max(x, this.plotX) - 8, boxes.length - 1);
+        else this.lab(it.label, x2 + 3, mid, c.ink2, 80, null, boxes[boxes.length - 1]);
       } else if (it.shape === 'seg') {
         const x2 = Math.max(x + 1, this.x(it.t2));
         if (it.label === 'running') { ctx.globalAlpha = dim ? .1 : .28; ctx.fillStyle = col; ctx.fillRect(x, mid - 5, x2 - x, 10); ctx.globalAlpha = dim ? .18 : 1; }
         else if (it.label === 'removed' || it.label === 'failed') { ctx.strokeStyle = it.label === 'failed' ? c.ink : col; ctx.beginPath(); ctx.moveTo(x - 4, mid - 4); ctx.lineTo(x + 4, mid + 4); ctx.moveTo(x + 4, mid - 4); ctx.lineTo(x - 4, mid + 4); ctx.stroke(); }
         else { ctx.strokeStyle = col; ctx.setLineDash([3, 2]); ctx.strokeRect(x + .5, mid - 4.5, x2 - x - 1, 9); ctx.setLineDash([]); }
         ctx.fillStyle = col; ctx.fillRect(x, mid - 6, 1.5, 12);
-        if (x2 - x > 50 && !this.opts.compact) this.lab(it.label, Math.max(x, this.plotX) + 5, mid, c.ink, x2 - Math.max(x, this.plotX) - 8);
-        else if (it.label === 'removed' && !this.opts.compact) this.lab('removed', x + 7, mid, c.ink2, 60);
+        const cross = it.label === 'removed' || it.label === 'failed';
+        if (cross) pts.push([x - 4, x + 4]); else boxes.push([x, x2, it.label === 'running']);  // running is a backdrop
+        if (x2 - x > 50 && !this.opts.compact && !cross) this.lab(it.label, Math.max(x, this.plotX) + 5, mid, c.ink, x2 - Math.max(x, this.plotX) - 8, boxes.length - 1);
+        else if (cross && !this.opts.compact) this.lab(it.label, x + 7, mid, c.ink2, 60, null, pts[pts.length - 1]);
       } else {
         const px = Math.round(x);
         if (px === lastPx && col === lastColor && it.shape === 'tick' && !this.model.cited.has(it.rec.id)) continue;
@@ -428,16 +434,46 @@ export class Timeline {
         ctx.fillStyle = col;
         if (it.shape === 'diamond') {
           const s = this.opts.compact ? 3.5 : 4.5;
+          pts.push([x - s, x + s]);
           ctx.beginPath(); ctx.moveTo(x, mid - s); ctx.lineTo(x + s, mid); ctx.lineTo(x, mid + s); ctx.lineTo(x - s, mid); ctx.closePath();
           ctx.fill(); ctx.strokeStyle = c.panel; ctx.lineWidth = 1; ctx.stroke();
         } else if (it.shape === 'marker') {
           ctx.fillRect(px, y + 3, 1, hh - 6);
-          if (!this.opts.compact) this.lab(it.label, px + 3, mid, c.ink3, 70);
+          pts.push([px, px + 1]);
+          if (!this.opts.compact) this.lab(it.label, px + 3, mid, c.ink3, 70, null, pts[pts.length - 1]);
         } else {
           ctx.fillRect(px - .5, mid - hh * .28, 1.5, hh * .56);
+          pts.push([px - .5, px + 1]);
         }
       }
       ctx.globalAlpha = 1;
+    }
+    this.placeLabels(mid);
+  }
+
+  // A label goes on only where its box (plus 3 px) clears every other label and every mark of the lane; a label
+  // inside its own bar only has to clear the marks drawn over that bar. Labels outside a bar get a paper halo.
+  placeLabels(mid) {
+    const { ctx, c } = this; const { pts, boxes, cands } = this._lane;
+    const placed = [];
+    const hitPts = (a, b, skip) => {
+      let lo = 0, hi = pts.length;  // pts are in x order: the first whose right edge reaches a
+      while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m][1] < a) lo = m + 1; else hi = m; }
+      for (let k = lo; k < pts.length && pts[k][0] <= b; k++) if (pts[k] !== skip) return true;
+      return false;
+    };
+    ctx.font = `400 10.5px ${c.mono}`; ctx.textBaseline = 'middle';
+    for (const q of cands) {
+      const maxW = Math.min(q.maxW, this.W - q.x - 4);
+      if (q.x > this.W - 20 || maxW < 14) continue;
+      const str = this.fitText(q.s, maxW); if (!str) continue;
+      const w = ctx.measureText(str).width, a = q.x - 3, b = q.x + w + 3;
+      if (placed.some(([p0, p1]) => a < p1 && b > p0)) continue;
+      if (hitPts(a, b, q.owner)) continue;
+      if (boxes.some((bx, k) => k !== q.own && bx !== q.owner && !bx[2] && a < bx[1] && b > bx[0])) continue;
+      placed.push([a, b]);
+      if (q.own == null) { ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = c.panel; ctx.strokeText(str, q.x, mid + .5); ctx.lineWidth = 1; }
+      ctx.fillStyle = q.color; ctx.fillText(str, q.x, mid + .5);
     }
   }
 
@@ -521,11 +557,18 @@ export class Timeline {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.H); ctx.stroke(); ctx.lineWidth = 1;
   }
 
-  // a lane label that never overlaps the previous one or runs off the right edge
-  lab(s, x, y, color, maxW) {
-    if (x < this._labEnd + 4 || x > this.W - 20) return;
-    const w = this.text(s, x, y, color, Math.min(maxW, this.W - x - 4));
-    if (w) this._labEnd = x + w;
+  // queue a lane label: own = index of the bar it sits inside, owner = the mark it names (never a collision)
+  lab(s, x, y, color, maxW, own = null, owner = null) {
+    if (s) this._lane.cands.push({ s, x, color, maxW, own, owner });
+  }
+
+  fitText(s, maxW) {
+    const { ctx } = this; let str = String(s);
+    if (ctx.measureText(str).width > maxW) {
+      while (str.length > 1 && ctx.measureText(str + '…').width > maxW) str = str.slice(0, -1);
+      str += '…';
+    }
+    return str.length > 1 ? str : '';
   }
 
   text(s, x, y, color, maxW, size) {

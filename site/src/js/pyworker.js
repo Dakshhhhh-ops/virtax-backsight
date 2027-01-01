@@ -13,8 +13,22 @@ async function init(msg) {
   py = await loadPyodide({ indexURL: cfg.py.pyodide_url, stdout: (s) => post({ type: 'stdout', text: s }), stderr: (s) => post({ type: 'stdout', text: s }) });
   progress('packages', 'Loading pyyaml (reads prereg/prereg.yaml).');
   await py.loadPackage(['pyyaml']);
-  progress('sources', `Fetching ${cfg.py.files.length} repository files (checker/, store/, stats/, tests/, prereg/).`);
-  const files = await Promise.all(cfg.py.files.map(async (f) => {
+  const code = cfg.py.files.filter((f) => !f.lazy);
+  progress('sources', `Fetching ${code.length} repository files (checker/, store/, stats/, tests/, prereg/).`);
+  await fetchInto(code);
+  py.runPython(`
+import sys, os
+os.chdir('/repo')
+for p in ('/repo', '/repo/tests'):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+`);
+  return { seconds: (performance.now() - t0) / 1000, python: py.runPython('import sys; sys.version.split()[0]') };
+}
+
+// repository files into /repo, each checked against the sha256 the build recorded
+async function fetchInto(list) {
+  const files = await Promise.all(list.map(async (f) => {
     const r = await fetch(cfg.base + 'py/' + f.path);
     if (!r.ok) throw new Error(`py/${f.path}: HTTP ${r.status}`);
     const buf = new Uint8Array(await r.arrayBuffer());
@@ -28,15 +42,9 @@ async function init(msg) {
     py.FS.mkdirTree(dir);
     py.FS.writeFile('/repo/' + path, buf);
   }
-  py.runPython(`
-import sys, os
-os.chdir('/repo')
-for p in ('/repo', '/repo/tests'):
-    if p not in sys.path:
-        sys.path.insert(0, p)
-`);
-  return { seconds: (performance.now() - t0) / 1000, python: py.runPython('import sys; sys.version.split()[0]') };
 }
+
+let lazyDone = false;
 
 async function check({ jsonl, env }) {
   py.FS.mkdirTree('/work');
@@ -61,6 +69,12 @@ json.dumps({"violations": v, "records": len(h), "seconds": time.perf_counter() -
 }
 
 async function tests({ files, pip, scipy }) {
+  const lazy = cfg.py.files.filter((f) => f.lazy);
+  if (!lazyDone && lazy.length) {
+    const mb = lazy.reduce((a, f) => a + f.bytes, 0) / 2 ** 20;
+    progress('data', `Fetching ${lazy.length} test data files (results/samples/, ${mb.toFixed(1)} MB).`);
+    await fetchInto(lazy); lazyDone = true;
+  }
   progress('pytest', scipy ? 'Loading pytest and SciPy.' : 'Loading pytest.');
   await py.loadPackage(scipy ? ['pytest', 'scipy'] : ['pytest']);
   if (files.some((f) => f.endsWith('test_property.py'))) {

@@ -151,6 +151,26 @@ def runs_for(sha: str, use_api: bool) -> list[dict]:
     return out
 
 
+def campaign_releases(use_api: bool) -> list[dict] | None:
+    """GitHub releases named campaign-<stage> (full histories, scripts/publish-histories.sh); None if unknown."""
+    if not use_api:
+        return None
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases?per_page=50",
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "backsight-site-build"})
+    tok = api_token()
+    if tok:
+        req.add_header("Authorization", f"Bearer {tok}")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.load(r)
+    except Exception as e:  # noqa: BLE001 - the section says the list could not be read
+        print(f"note: releases not read ({type(e).__name__})")
+        return None
+    return [{"tag": x["tag_name"], "url": x["html_url"], "date": (x.get("published_at") or "")[:10],
+             "assets": len(x.get("assets", [])), "bytes": sum(a.get("size", 0) for a in x.get("assets", []))}
+            for x in data if x.get("tag_name", "").startswith("campaign-") and not x.get("draft")]
+
+
 def provenance(path: str, use_api: bool) -> dict | None:
     """Last commit that touched `path`, the run ids its message names, and the runs GitHub holds for it."""
     fmt = sh("git", "log", "-1", "--format=%H%x1f%s%x1f%cI%x1f%b", "--", path)
@@ -350,33 +370,67 @@ def samples(out: str, params: dict) -> list[dict]:
     made = []
 
     def put(sid, recs_path, meta):
-        dst = os.path.join(d, sid + ".jsonl")
+        ext = H.GZ if recs_path.endswith(H.GZ) else H.PLAIN  # finalized histories stay gzip; the browser inflates them
+        dst = os.path.join(d, sid + ext)
         shutil.copyfile(recs_path, dst)
         env_src = H.env_path(recs_path)
         if os.path.exists(env_src):
             shutil.copyfile(env_src, os.path.join(d, sid + ".env.json"))
         v = verdict_of(dst, params)
-        n = sum(1 for _ in open(dst, encoding="utf-8") if _.strip())
-        meta.update({"id": sid, "file": f"data/samples/{sid}.jsonl",
+        committed = H.verdict_path(recs_path)
+        if os.path.exists(committed):
+            want = json.load(open(committed, encoding="utf-8")).get("violations", [])
+            key = lambda vs: sorted(json.dumps(x, sort_keys=True) for x in vs)  # noqa: E731
+            if key(want) != key(v):
+                raise SystemExit(f"{recs_path}: the checker no longer gives its committed verdict {committed}")
+            meta["committed_verdict"] = os.path.relpath(committed, ROOT).replace("\\", "/")
+        n = sum(1 for _ in H.read_history(dst))
+        meta.update({"id": sid, "file": f"data/samples/{sid}{ext}",
                      "env": f"data/samples/{sid}.env.json" if os.path.exists(env_src) else None,
                      "records": n, "bytes": os.path.getsize(dst), "violations": v})
         made.append(meta)
 
     # 1. campaign histories, when results/ holds any (the .jsonl files are large and usually live in run artifacts)
     for base, label in (("results/raw", "campaign"), ("results/quick/raw", "quick")):
-        paths = sorted(p for p in glob.glob(os.path.join(ROOT, base, "**", "*.jsonl"), recursive=True)
-                       if os.sep + "void" + os.sep not in p and os.sep + "replay" + os.sep not in p)
+        top = os.path.join(ROOT, base)
+        paths = [p for p in (H.histories([top]) if os.path.isdir(top) else [])
+                 if os.sep + "void" + os.sep not in p and os.sep + "replay" + os.sep not in p]
         for p in paths[:60]:
             rel = os.path.relpath(p, ROOT).replace("\\", "/")
             parts = rel[len(base) + 1:].split("/")
-            seed = os.path.basename(p)[:-6]
-            vpath = p[:-6] + ".verdict.json"
+            seed = os.path.basename(H.stem(p))
+            vpath = H.verdict_path(p)
             verdict = json.load(open(vpath, encoding="utf-8")) if os.path.exists(vpath) else None
             put(f"{label}-" + re.sub(r"[^A-Za-z0-9.]+", "-", "-".join(parts[:-1]) + "-" + seed),
                 p, {"group": "Campaign trials" if label == "campaign" else "Quick-stage trials",
                     "kind": "campaign", "title": " ".join(parts[:-1]) + f" seed {seed}", "source": rel,
                     "description": f"Recorded by matrix/runner.py on a GitHub runner; committed under {base}/.",
                     "harness_error": (verdict or {}).get("harness_error")})
+
+    # 1b. results/samples/: one real finalized trial and one history per liar mode (scripts/make-samples.py)
+    idx = os.path.join(ROOT, "results", "samples", "index.json")
+    for e in (json.load(open(idx, encoding="utf-8"))["samples"] if os.path.exists(idx) else []):
+        hp = os.path.join(ROOT, "results", "samples", e["history"])
+        rel = os.path.relpath(hp, ROOT).replace("\\", "/")
+        if e["kind"] == "campaign":
+            env = json.load(open(H.env_path(hp), encoding="utf-8"))
+            run = next((int(m) for m in re.findall(r"-(5\d{10})-", " ".join(env.get("command", [])))), None)
+            put("real-" + e["id"], hp, {
+                "group": "Campaign trials", "kind": "campaign", "source": rel, "run": run,
+                "title": f"Real trial: row #{e['row']}, arm {e['arm']}, virtax {e['release']}",
+                "description": f"Recorded by {e['source']}, "
+                               f"seed {e['seed']}. virtax {env.get('install', {}).get('module_version', e['release'])} "
+                               f"on kernel {env.get('host_kernel', '?')}, {env.get('wall_s', '?')} s wall. Finalized by "
+                               "store/history.py (canary_g reports no clause reads are folded into canary_g_span "
+                               "records), and rechecked here against its committed verdict."})
+        else:
+            put(e["id"], hp, {
+                "group": "Liar self-tests", "kind": "liar", "source": rel, "title": e["title"].capitalize(),
+                "description": "The real probe binary run against a stand-in host service and the real recorder on "
+                               "loopback (tests/test_liars_e2e.py). " + (
+                                   "Honest: the checker must stay quiet." if not e["clauses"] else
+                                   f"The probe is built to lie in one way; the checker must name {', '.join(e['clauses'])}.")
+                               + " Not virtax: the ops and events are the test's own record of what it did."})
 
     # 2. the real probe check (a wiring check on a live virtax, no driver records)
     real_dir = os.path.join(SITE, "samples", "real")
@@ -503,13 +557,17 @@ def py_bundle(out: str) -> dict:
     for pat in ("checker/*.py", "store/__init__.py", "store/history.py", "stats/*.py", "tests/*.py", "prereg/prereg.yaml",
                 "results/tables/mutation_score.json"):
         files += sorted(glob.glob(os.path.join(ROOT, pat)))
+    # test data only pytest reads (tests/test_history_store.py rechecks every committed sample): fetched on first test run
+    lazy = set(sorted(glob.glob(os.path.join(ROOT, "results", "samples", "*"))))
+    files += sorted(lazy)
     manifest, tests = [], []
     for p in files:
         rel = os.path.relpath(p, ROOT).replace("\\", "/")
         dst = os.path.join(out, "py", rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(p, dst)
-        manifest.append({"path": rel, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest(), "bytes": os.path.getsize(p)})
+        manifest.append({"path": rel, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest(), "bytes": os.path.getsize(p),
+                         **({"lazy": True} if p in lazy else {})})
     stdlib = set(sys.stdlib_module_names)
     for p in sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py"))):
         rel = os.path.relpath(p, ROOT).replace("\\", "/")
@@ -804,10 +862,15 @@ def results_page(res, build, prov) -> str:
         f'<td>{interval_strip([("CAL", c["arm"])], c["row"] + " calibration rate")}</td><td>{esc(c["note"])}</td></tr>'
         for c in res["cal"])
     if not any(c["arm"]["used"] for c in res["cal"]):
-        crow = "".join(f'<tr><th scope="row"><a href="{esc(c["url"])}">{esc(c["row"])}</a><span class="sub">{esc(c["title"])}</span></th>'
-                       f'<td><code>{esc(c["clause"])}</code></td><td class="num">{esc(c["P"])}</td><td class="num">0/0</td><td>{esc(c["note"])}</td></tr>' for c in res["cal"])
+        notes = {c["note"] for c in res["cal"]}
+        one = len(notes) == 1  # the same note on every row is said once, in the caption
+        crow = "".join(f'<tr><th scope="row"><a href="{esc(c["url"])}">{esc(c["row"])}</a><span class="sub one" title="{esc(c["title"])}">{esc(c["title"])}</span></th>'
+                       f'<td><code>{esc(c["clause"])}</code></td><td class="num">{esc(c["P"])}</td>'
+                       + ("" if one else f'<td class="num">0/0</td><td>{esc(c["note"])}</td>') + '</tr>' for c in res["cal"])
+        cap = (f'<caption>All {len(res["cal"])} rows: 0/0 valid trials, {esc(next(iter(notes)))}.</caption>' if one else "")
         cal = (f'<p class="pending">No calibration trial has run. When one does, each row shows its {need} trials as squares and its rate with a Wilson 95% interval.</p>'
-               f'<div class="tscroll"><table class="rt"><thead><tr><th scope="col">Row</th><th scope="col">Clause</th><th scope="col">P</th><th scope="col">Hits/valid</th><th scope="col">Note</th></tr></thead>'
+               f'<div class="tscroll"><table class="rt rt-cal">{cap}<thead><tr><th scope="col">Row</th><th scope="col">Clause</th><th scope="col">P</th>'
+               + ("" if one else '<th scope="col">Hits/valid</th><th scope="col">Note</th>') + '</tr></thead>'
                f'<tbody>{crow}</tbody></table></div>' + "".join(f"<p>{md_inline(l)}</p>" for l in res["cal_lines"] if not l.startswith("#")))
     else:
         cal = (f'<div class="tscroll"><table class="rt"><thead><tr><th scope="col">Row</th><th scope="col">Clause</th><th scope="col">P</th>'
@@ -832,6 +895,23 @@ def results_page(res, build, prov) -> str:
     why13 = [b for b in md_bullets(md_section(read("docs/limits.md"), "5. virtax and the single-node setup")) if "0.1.11" in b]
     gate_note = f'<p class="gate-why">{md_inline(why13[0])}</p>' if why13 else ""
 
+    rels = prov.get("releases")
+    real = [x for x in json.load(open(os.path.join(ROOT, "results", "samples", "index.json"), encoding="utf-8"))["samples"]
+            if x["kind"] == "campaign"] if os.path.exists(os.path.join(ROOT, "results", "samples", "index.json")) else []
+    if rels:
+        hist_html = '<ul class="rel">' + "".join(
+            f'<li><a href="{esc(r["url"])}"><code>{esc(r["tag"])}</code></a> · {r["assets"]} files · {r["bytes"] / 2**20:,.0f} MB · {esc(r["date"])}</li>'
+            for r in rels) + '</ul>'
+    elif rels is None:
+        hist_html = f'<p class="pending">This build could not read the repository\'s releases; see <a href="{GH}/releases">{GH.split("github.com/")[1]}/releases</a>.</p>'
+    else:
+        hist_html = ('<p class="pending">No <code>campaign-&lt;stage&gt;</code> release exists yet: no stage has finished. '
+                     f'It will appear here, and at <a href="{GH}/releases">the releases page</a>, when one does.</p>')
+    if real:
+        r0 = real[0]
+        hist_html += (f'<p>Already in the repository: one real finalized trial, row #{esc(r0["row"])} arm {esc(r0["arm"])} on virtax {esc(r0["release"])} '
+                      f'({r0["records"]:,} records), and one history per liar mode of the real probe, under <a href="{GH}/tree/{BRANCH}/results/samples"><code>results/samples/</code></a>. '
+                      f'<a href="viewer.html#s=real-{esc(r0["id"])}">Open the real trial in the viewer</a>.</p>')
     ms_ = res["mutation"]
     s1_state = ("not started" if res["s1"] is None else next((l[len("Headline: "):] for l in res["s1_lines"] if l.startswith("Headline:")), "in progress"))
     cells = [("Stage 1", s1_state, "#s1"),
@@ -845,7 +925,7 @@ def results_page(res, build, prov) -> str:
     return f"""
 <section class="page-head" aria-labelledby="h1"><p class="lab eyebrow">Results</p><h1 id="h1">What the campaign has shown so far</h1>{head}
 {summary}
-<nav class="toc" aria-label="On this page"><ol><li><a href="#s1">Stage 1</a></li><li><a href="#rl">Release-level row</a></li><li><a href="#cal">Calibration</a></li><li><a href="#rows">All rows</a></li><li><a href="#gate">Release gate</a></li><li><a href="#mut">Mutation score</a></li><li><a href="#design">Design numbers</a></li></ol></nav></section>
+<nav class="toc" aria-label="On this page"><ol><li><a href="#s1">Stage 1</a></li><li><a href="#rl">Release-level row</a></li><li><a href="#cal">Calibration</a></li><li><a href="#rows">All rows</a></li><li><a href="#gate">Release gate</a></li><li><a href="#mut">Mutation score</a></li><li><a href="#hist">Full histories</a></li><li><a href="#design">Design numbers</a></li></ol></nav></section>
 <section class="sec" id="s1" aria-labelledby="h-s1"><div class="sec-head"><h2 id="h-s1">Stage 1: P vs F</h2><p>One-sided Fisher exact per row on x<sub>P</sub>/{n1} against x<sub>F</sub>/{n1}, Holm over exactly the committed rows.</p></div>
 {fig(1, 'Stage 1 rows.', s1, prov=prov_html(prov.get('prereg/s1.yaml'), 'prereg/s1.yaml') + prov_html(prov.get('results/raw'), 'results/raw'))}</section>
 <section class="sec" id="rl" aria-labelledby="h-rl"><div class="sec-head"><h2 id="h-rl">Release-level row</h2></div>
@@ -858,6 +938,8 @@ def results_page(res, build, prov) -> str:
 {fig(5, 'Gate matrix: status, install time and smoke step times per release.', gate_html + gate_note, cls='fig-wide', prov=prov_html(prov.get('results/gate/gate.json'), 'results/gate/gate.json'))}</section>
 <section class="sec" id="mut" aria-labelledby="h-mut"><div class="sec-head"><h2 id="h-mut">Mutation score of the checker</h2><p>A checker that reports nothing passes every F arm. So <code>tests/test_mutation.py</code> edits legal model histories: each killing mutant is one specific lie that must be reported under its own clause; each equivalent mutant is legal but unusual behaviour that must not be flagged at all. <a href="run.html#mutation">Rerun it in your browser.</a></p></div>
 {fig(6, 'Mutants applied, and how many the checker caught under the expected clause.', mut, prov=prov_html(prov.get('results/tables/mutation_score.json'), 'results/tables/mutation_score.json'))}</section>
+<section class="sec" id="hist" aria-labelledby="h-hist"><div class="sec-head"><h2 id="h-hist">Full histories</h2><p>Verdicts are committed under <code>results/raw/</code>; the full histories of a finished stage are published as GitHub Release assets, one tar per row and arm with <code>SHA256SUMS</code>, only after every history gives its committed verdict again (<a href="{blob('scripts/publish-histories.sh')}"><code>scripts/publish-histories.sh</code></a>).</p></div>
+{hist_html}</section>
 <section class="sec" id="design" aria-labelledby="h-design"><div class="sec-head"><h2 id="h-design">Design numbers</h2><p>Computed at build by <code>stats/power.py</code>, the same functions behind <code>python -m stats.power</code>.</p></div>
 {fig(7, f'Holm bars at m = 4, n = {n1}, no F-arm hits: {" / ".join(map(str, bars))}. Per-trial rate q a row needs on P for each bar.', f'<table class="rt rt-small"><thead><tr><th scope="col">Bar (hits of {n1})</th><th scope="col">q for 80% power</th><th scope="col">q for 95% power</th></tr></thead><tbody>{pw}</tbody></table>')}</section>
 """
@@ -976,7 +1058,7 @@ def viewer_page(build) -> str:
   <a class="skip-tl" href="#tl">Skip to the timeline</a>
   <div class="vw-bar" role="toolbar" aria-label="History">
     <label class="fld"><span class="lab">History</span><select data-sample aria-describedby="vw-kind"></select></label>
-    <label class="act file">[ Open file… ]<input type="file" accept=".jsonl,.json,application/json" multiple data-file></label>
+    <label class="act file">[ Open file… ]<input type="file" accept=".jsonl,.gz,.json,application/json" multiple data-file></label>
     <span class="vw-kind" id="vw-kind" data-kind></span>
     <span class="vw-sp"></span>
     <div class="zoom" role="group" aria-label="Zoom">
@@ -995,7 +1077,7 @@ def viewer_page(build) -> str:
       <div class="vw-canvas" id="tl" data-stage tabindex="0" role="application" aria-roledescription="timeline" aria-label="History timeline. Arrow keys move between records, Enter inspects, plus and minus zoom, zero fits." aria-describedby="vw-help">
         <canvas data-canvas></canvas>
         <div class="tip" data-tip hidden></div>
-        <div class="drop" data-drop hidden><p>Drop a history: <code>seed.jsonl</code>, with its <code>seed.env.json</code> if you have it.</p></div>
+        <div class="drop" data-drop hidden><p>Drop a history: <code>seed.jsonl</code> or <code>seed.jsonl.gz</code>, with its <code>seed.env.json</code> if you have it.</p></div>
       </div>
       <div class="vw-over"><canvas data-over aria-hidden="true"></canvas></div>
       <p class="vw-help" id="vw-help">Drag to pan · <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + wheel or pinch to zoom · wheel scrolls lanes · click a record to inspect · drag on the strip below to choose a window.</p>
@@ -1029,7 +1111,7 @@ def run_page(build, bundle) -> str:
 <div class="panel">
   <div class="row">
     <label class="fld"><span class="lab">History</span><select data-run-sample></select></label>
-    <label class="act file">[ Or open your own… ]<input type="file" accept=".jsonl,.json" multiple data-run-file></label>
+    <label class="act file">[ Or open your own… ]<input type="file" accept=".jsonl,.gz,.json" multiple data-run-file></label>
     <button type="button" class="btn" data-run-check>Run the checker</button>
   </div>
   <div data-check-out class="out" aria-live="polite"></div>
@@ -1089,6 +1171,7 @@ def main():
                                                  "prereg/ground_truth.yaml", "prereg/s1.yaml", "results/raw")}
     if not glob.glob(os.path.join(ROOT, "results", "raw", "**", "*.verdict.json"), recursive=True):
         prov["results/raw"] = None
+    prov["releases"] = campaign_releases(use_api)
     docs = clause_docs()
     why = why_lines()
     smp = samples(out, params)

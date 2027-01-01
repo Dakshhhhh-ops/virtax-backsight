@@ -349,6 +349,9 @@ body[data-page="viewer"] .foot { display: none; }
 .py-status[data-state="error"] .dot { background: var(--crit); }
 @keyframes blink { to { visibility: hidden; } }
 @media (max-width: 860px) { .py-status { top: 0; position: relative; } }
+.py-status[data-state="ready"] { position: relative; top: 0; }  /* sticky only while it has news */
+main [id] { scroll-margin-top: 72px; }
+.verdict-src .act { display: block; margin-top: 8px; padding-left: 0; }
 .panel { background: var(--panel); border: 1px solid var(--rule-2); padding: 18px; }
 .panel .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 18px; }
 .panel .file { align-self: center; }
@@ -362,6 +365,7 @@ body[data-page="viewer"] .foot { display: none; }
 .tcount { font: 500 13px var(--mono); }
 .tlist { list-style: none; padding: 0; margin: 14px 0 0; font: 400 12.5px/1.45 var(--mono); columns: 2 380px; column-gap: 28px; }
 .tlist:empty { display: none; }
+.tlist li > * { min-width: 0; overflow-wrap: anywhere; }
 .tlist li { break-inside: avoid; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 3px 0; border-bottom: 1px dotted var(--rule); }
 .tlist .r-passed { color: var(--ok); font-weight: 600; }
 .tlist .r-failed { color: var(--crit); font-weight: 600; }
@@ -390,7 +394,9 @@ body[data-page="viewer"] .foot { display: none; }
 .vw-desc { margin: 0; padding: 8px var(--gut); font-size: 13.5px; line-height: 1.5; color: var(--ink-2); border-bottom: 1px solid var(--rule); }
 .vw-desc.clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vw-descw { position: relative; border-bottom: 1px solid var(--rule); }
-.vw-descw .vw-desc { border-bottom: 0; min-height: calc(2 * 1.5em + 16px); padding-right: calc(var(--gut) + 72px); }
+/* vertical room as margin, not padding: overflow clips at the padding edge, so padding would show a third line */
+.vw-descw .vw-desc { border-bottom: 0; min-height: 3em; padding-block: 0; margin-block: 8px; padding-right: calc(var(--gut) + 72px); }
+.vw-descw .vw-desc.clamp { max-height: 3em; }
 .vw-desc-more { position: absolute; right: var(--gut); bottom: 8px; margin: 0; background: var(--paper); padding-left: 8px; }
 .vw-desc-more[hidden] { display: none; }
 .vw-desc:empty { display: none; }
@@ -401,7 +407,7 @@ body[data-page="viewer"] .foot { display: none; }
 .vw-side section + section { margin-top: 20px; }
 .vw-side h2, .vw-right h2 { margin-bottom: 8px; }
 .vw-stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
-.vw-canvas { position: relative; flex: 1; min-height: 240px; overflow: hidden; cursor: grab; touch-action: none; outline: none; }
+.vw-canvas { position: relative; flex: 0 1 var(--tl-h, 100%); max-height: var(--tl-h, none); min-height: 240px; overflow: hidden; cursor: grab; touch-action: none; outline: none; }
 .vw-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .vw-canvas.dragging { cursor: grabbing; }
 .vw-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -471,7 +477,7 @@ body[data-page="viewer"] .foot { display: none; }
   .vw { height: auto; min-height: 0; }
   .vw-main { grid-template-columns: 1fr; }
   .vw-stage { order: 1; }
-  .vw-canvas { height: 62vh; min-height: 360px; flex: none; }
+  .vw-canvas { height: min(62vh, var(--tl-h, 62vh)); min-height: 240px; flex: none; }
   .vw-right { order: 2; border-left: 0; border-top: 1px solid var(--rule); }
   .vw-side { order: 3; border-right: 0; border-top: 1px solid var(--rule); }
   .vw-bar .fld, .vw-bar .fld select { width: 100%; min-width: 0; }
@@ -504,3 +510,7 @@ body[data-page="viewer"] .foot { display: none; }
 .opt { display: flex; gap: 8px; align-items: baseline; font-size: 14px; margin: 0 0 14px; color: var(--ink-2); }
 .opt input { accent-color: var(--ink); }
 .hero-why { flex-basis: 100%; font: 400 12.5px/1.45 var(--sans); color: var(--ink-2); }
+.rt .sub.one { max-width: 44ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt caption { caption-side: top; text-align: left; font: 400 13px/1.45 var(--sans); color: var(--ink-2); padding: 0 0 8px; }
+.tscroll + p { margin-top: 12px; }
+.rel { list-style: none; padding: 0; margin: 0 0 12px; font: 400 13px/1.6 var(--mono); }

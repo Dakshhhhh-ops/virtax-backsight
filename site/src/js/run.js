@@ -1,4 +1,4 @@
-import { siteData, fetchText, el, canonical } from './common.js';
+import { siteData, fetchText, blobText, el, canonical } from './common.js';
 import { run as runPy, onStatus } from './py-client.js';
 
 const statusBox = document.querySelector('[data-py-status]');
@@ -38,10 +38,10 @@ async function init() {
 
 fileIn.addEventListener('change', async () => {
   const list = [...fileIn.files];
-  const h = list.find(f => f.name.endsWith('.jsonl')) || list.find(f => !f.name.endsWith('.env.json'));
+  const h = list.find(f => /\.jsonl(\.gz)?$/.test(f.name)) || list.find(f => !f.name.endsWith('.env.json'));
   const e = list.find(f => f.name.endsWith('.env.json'));
   if (!h) return;
-  own = { name: h.name, text: await h.text(), envText: e ? await e.text() : null, envName: e && e.name };
+  own = { name: h.name, text: await blobText(h), envText: e ? await e.text() : null, envName: e && e.name };
   sampleSel.prepend(el('option', { value: '__own', text: `Your file: ${h.name}${e ? ' + ' + e.name : ''}` }));
   sampleSel.value = '__own';
   fileIn.value = '';
@@ -90,8 +90,10 @@ testsBtn.addEventListener('click', async () => {
   if (!files.length) { tcount.textContent = 'Choose at least one test file.'; return; }
   busy(true);
   tlist.replaceChildren();
-  const n = { passed: 0, failed: 0, skipped: 0 };
-  const count = () => { tcount.textContent = `${n.passed} passed · ${n.failed} failed · ${n.skipped} skipped`; };
+  const n = { passed: 0, failed: 0, skipped: 0, scipy: 0 };
+  // SciPy cross-checks are opt-in (about 30 MB); say so instead of a bare skip count
+  const skipText = () => [n.skipped - n.scipy ? `${n.skipped - n.scipy} skipped` : '', n.scipy ? `${n.scipy} SciPy cross-checks not loaded (opt-in)` : ''].filter(Boolean);
+  const count = () => { tcount.textContent = [`${n.passed} passed`, `${n.failed} failed`, ...skipText()].join(' · '); };
   count();
   const log = [];
   try {
@@ -101,6 +103,7 @@ testsBtn.addEventListener('click', async () => {
       if (m.type === 'test') {
         n[m.outcome] = (n[m.outcome] || 0) + 1;
         if (m.outcome === 'skipped') {
+          if (/scipy/i.test(m.reason || '')) n.scipy++;
           // one line per skip reason, not one row per skipped parameter set
           const key = (m.nodeid.split('::')[0]) + ' · ' + (m.reason || 'skipped');
           if (!skips.has(key)) { const li = el('li', { class: 'skipped' }, el('span', { class: 'r-skipped', text: 'SKIP' }), el('span', {})); skips.set(key, { li, n: 0 }); tlist.append(li); }
@@ -110,7 +113,7 @@ testsBtn.addEventListener('click', async () => {
       }
       else if (m.type === 'stdout') log.push(m.text);
     });
-    tcount.textContent = `${n.passed} passed · ${n.failed} failed · ${n.skipped} skipped · pytest exit ${res.exit} · ${res.seconds.toFixed(1)} s`;
+    tcount.textContent = [`${n.passed} passed`, `${n.failed} failed`, ...skipText(), `pytest exit ${res.exit}`, `${res.seconds.toFixed(1)} s`].join(' · ');
     if (res.exit !== 0 && !n.failed) tlist.after(el('pre', { text: log.slice(-40).join('\n') }));
   } catch (e) {
     tcount.replaceChildren(el('span', { class: 'errbox', text: e.message }));

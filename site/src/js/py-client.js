@@ -47,7 +47,7 @@ export function ensurePython() {
     try {
       const info = await Promise.race([call('init', { base, py: site.py }), timer]);
       clearTimeout(current);
-      readyText = `Python ${info.python} ready (Pyodide ${site.py.pyodide}), loaded in ${info.seconds.toFixed(1)} s. ${site.py.files.length} repository files verified against the build manifest.`;
+      readyText = `Python ${info.python} ready (Pyodide ${site.py.pyodide}), loaded in ${info.seconds.toFixed(1)} s. ${site.py.files.filter(f => !f.lazy).length} repository files verified against the build manifest.`;
       emit({ phase: 'ready', text: readyText, info });
       return info;
     } catch (err) {

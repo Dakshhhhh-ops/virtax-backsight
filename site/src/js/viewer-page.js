@@ -1,4 +1,4 @@
-import { siteData, fetchText, el, canonical } from './common.js';
+import { siteData, fetchText, blobText, el, canonical } from './common.js';
 import { Timeline, buildModel, parseJSONL, shortId, fmtT, fmtSpan, SOURCES } from './timeline.js';
 import { run as runPy, onStatus } from './py-client.js';
 
@@ -35,9 +35,9 @@ async function init() {
   try { site = await siteData(); } catch (e) { verdictEl.replaceChildren(el('p', { class: 'errbox', text: `Could not load the site data: ${e.message}` })); return; }
   const groups = {};
   for (const s of site.samples) (groups[s.group] = groups[s.group] || []).push(s);
-  const order = ['Campaign trials', 'Quick-stage trials', 'Real runner records', 'Synthetic'];
+  const order = ['Campaign trials', 'Quick-stage trials', 'Real runner records', 'Liar self-tests', 'Synthetic'];
   for (const g of Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b))) {
-    const og = el('optgroup', { label: g === 'Synthetic' ? 'Synthetic (made by the repository\'s test builders)' : g });
+    const og = el('optgroup', { label: g === 'Synthetic' ? 'Synthetic (made by the repository\'s test builders)' : g === 'Liar self-tests' ? 'Liar self-tests (real probe binary, stand-in host)' : g });
     for (const s of groups[g]) og.append(el('option', { value: s.id, text: `${s.title} · ${s.records.toLocaleString('en')} records` }));
     sel.append(og);
   }
@@ -74,9 +74,10 @@ function show(c, hp = new URLSearchParams(), clause = null) {
   const model = buildModel(c.records, c.env, c.violations || []);
   tl.hidden.clear();
   tl.setModel(model);
+  fitStage();
   tl.resize();
   const m = c.meta;
-  kindEl.replaceChildren(el('span', { class: 'chip ' + (m.kind === 'real' || m.kind === 'campaign' ? 'chip-live' : 'chip-none'), text: m.kind === 'synthetic' ? 'SYNTHETIC' : m.kind === 'real' ? 'REAL RUNNER' : m.kind === 'campaign' ? 'CAMPAIGN TRIAL' : 'YOUR FILE' }));
+  kindEl.replaceChildren(el('span', { class: 'chip ' + (m.kind === 'real' || m.kind === 'campaign' ? 'chip-live' : 'chip-none'), text: m.kind === 'synthetic' ? 'SYNTHETIC' : m.kind === 'real' ? 'REAL RUNNER' : m.kind === 'campaign' ? 'CAMPAIGN TRIAL' : m.kind === 'liar' ? 'SELF-TEST' : 'YOUR FILE' }));
   descEl.replaceChildren(...describe(m, model));
   clampDesc();
   buildFilters(model);
@@ -133,7 +134,9 @@ function buildFilters(model) {
   }
 }
 
-function relayout() { tl.layout(); tl.draw(); drawOver(); if (!tableEl.hidden) renderTable(); }
+function relayout() { tl.layout(); fitStage(); tl.draw(); drawOver(); if (!tableEl.hidden) renderTable(); }
+// the canvas is as tall as its lanes (capped by the layout), so the overview strip sits right under the last lane
+function fitStage() { stage.style.setProperty('--tl-h', `${Math.max(240, Math.ceil(tl.contentH + tl.opts.axisH + 12))}px`); }
 
 function buildTree(model) {
   treeEl.replaceChildren();
@@ -489,11 +492,11 @@ function renderTable(rebuild = true) {
 // opening your own files
 async function openFiles(files) {
   const list = [...files];
-  const hist = list.find(f => f.name.endsWith('.jsonl')) || list.find(f => !f.name.endsWith('.env.json'));
+  const hist = list.find(f => /\.jsonl(\.gz)?$/.test(f.name)) || list.find(f => !f.name.endsWith('.env.json'));
   const envF = list.find(f => f.name.endsWith('.env.json'));
   if (!hist) { verdictEl.replaceChildren(el('p', { class: 'errbox', text: 'Choose a history .jsonl file (and, if you have it, its .env.json).' })); return; }
   try {
-    const text = await hist.text();
+    const text = await blobText(hist);
     const records = parseJSONL(text);
     const bad = records.findIndex(r => typeof r !== 'object' || r === null || !('src' in r) || typeof r.rt !== 'number' || !('id' in r));
     if (bad >= 0) throw new Error(`record ${bad + 1} lacks src, rt or id (docs/history-schema.md)`);

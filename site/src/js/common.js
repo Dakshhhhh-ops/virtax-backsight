@@ -32,7 +32,16 @@ export function siteData() {
 export async function fetchText(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  return r.text();
+  return url.endsWith('.gz') ? blobText(await r.blob()) : r.text();
+}
+
+// A history file as text: finalized histories (.jsonl.gz) are inflated here, by the gzip magic bytes, not the name,
+// so a server that already sent them with Content-Encoding: gzip also works.
+export async function blobText(blob) {
+  const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return blob.text();
+  if (typeof DecompressionStream === 'undefined') throw new Error('this browser cannot inflate .gz files; unzip it first (gunzip)');
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
 
 export function el(tag, attrs = {}, ...kids) {
