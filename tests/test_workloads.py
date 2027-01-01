@@ -144,3 +144,19 @@ def test_a_child_inherits_its_points_probe_disk_size():
     pm.apply("stop", "m1", force=True)
     pm.apply("remove", "m1")
     assert "dm1.backsight" not in pm.probe_disks
+
+
+# virtax's signal names (cluster/src/apply.rs SIGNALS and a_signal, v0.1.28): no SIG prefix; RTMIN+n / RTMAX-n too
+VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FPE", "KILL", "USR1", "SEGV", "USR2",
+                  "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN", "TTOU", "URG", "XCPU",
+                  "XFSZ", "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS"}
+
+
+@pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140"])
+def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
+    """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
+    import re
+    for seed in SEEDS:
+        for o in generate(seed, row)["ops"]:
+            sig = o["args"].get("stop_signal")
+            assert sig is None or sig in VIRTAX_SIGNALS or re.fullmatch(r"RTM(IN\+|AX-)([1-9]|[12][0-9]|30)|RTMIN|RTMAX", sig), (row, sig)
