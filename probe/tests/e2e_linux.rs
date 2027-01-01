@@ -78,12 +78,20 @@ fn run_on(dir: &std::path::Path, lies: &str, hook: bool) -> Vec<Value> {
         args.extend(["--lie", lies]);
     }
     let _p = Kill(Command::new(EXE).args(&args).env("BACKSIGHT_LINEAGE", "L1").spawn().unwrap());
-    std::thread::sleep(Duration::from_millis(1000));
+    // The hook comes after the first disk readback (formatting a disk first zeroes its window, which
+    // a slow runner may take a while over), so the copy's readback is a second one.
+    let mut out = vec![];
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1000) || !out.iter().any(|v: &Value| v["kind"] == "disk_read") {
+        assert!(start.elapsed() < Duration::from_secs(20), "no disk_read within 20 s");
+        if let Ok(v) = rx.recv_timeout(Duration::from_millis(50)) {
+            out.push(v);
+        }
+    }
     if hook {
         let st = Command::new(EXE).args(["hook", "after-start-from-point", "--state", &state]).status().unwrap();
         assert!(st.success());
     }
-    let mut out = vec![];
     let end = Instant::now() + Duration::from_millis(1500);
     while let Ok(v) = rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
         out.push(v);
