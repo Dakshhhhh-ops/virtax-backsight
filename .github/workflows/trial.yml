@@ -17,7 +17,7 @@ on:
         description: row of driver/workloads (e.g. 2058)
         default: "2058"
       arm:
-        description: P, F, A0 or AU
+        description: P, F, A0, AU or CAL
         default: P
       release:
         description: virtax release
@@ -55,7 +55,7 @@ jobs:
           SEEDS: ${{ inputs.seeds }}
         run: |
           [[ $ROW =~ ^[0-9]+$ && -f driver/workloads/r$ROW.py ]] || { echo "no workload for row '$ROW'"; exit 1; }
-          [[ $ARM =~ ^(P|F|A0|AU)$ ]] || { echo "arm must be P, F, A0 or AU"; exit 1; }
+          [[ $ARM =~ ^(P|F|A0|AU|CAL)$ ]] || { echo "arm must be P, F, A0, AU or CAL"; exit 1; }
           [[ ${RELEASE#v} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release must look like 0.1.20"; exit 1; }
           [[ $SEEDS =~ ^[1-9][0-9]*$ ]] || { echo "seeds must be a count"; exit 1; }
 
@@ -113,15 +113,9 @@ jobs:
         run: |
           source .virtax/env
           echo "::add-mask::$VIRTAX_API_KEY"
-          # prereg/prereg.yaml holds the checker's params; the runner reads them under `params`, with the image.
-          python3 - <<'PY'
-          import os, yaml
-          params = yaml.safe_load(open("prereg/prereg.yaml"))
-          cfg = {"params": params, "image": os.environ["PROBE_IMAGE"], "recorder_port": 9000, "workers": 1}
-          yaml.safe_dump(cfg, open("results/trial/prereg.yaml", "w"), sort_keys=True)
-          PY
-          cat results/trial/prereg.yaml
-          PREREG=results/trial/prereg.yaml NO_INSTALL=1 bash scripts/run-row.sh "$ROW" "$ARM" "$VIRTAX_VERSION" "$SEEDS"
+          # thresholds: prereg/prereg.yaml; run settings: matrix/run.yaml (recorder_port 9000, as services.toml);
+          # the probe image is the one built above.
+          IMAGE=$PROBE_IMAGE NO_INSTALL=1 bash scripts/run-row.sh "$ROW" "$ARM" "$VIRTAX_VERSION" "$SEEDS"
 
       - name: Summary
         if: always()

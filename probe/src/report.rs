@@ -5,6 +5,9 @@
 //! vsock. It answers each line with "<seq>\n" once it holds the record. Unacked records are sent
 //! again on the next connection (after a move, a fork, or a host-service restart) and marked
 //! `resent: true`, so a checker can tell a resend from a second running copy.
+//!
+//! Every line carries `boot`, the id of this probe process: seq restarts at 1 when the machine
+//! boots again (a stop and start), so a record's identity is (machine, lineage, boot, seq).
 
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
@@ -26,9 +29,10 @@ pub fn pending(lineage: &str, kind: &'static str, fields: Value) -> Pending {
 
 /// One line of the contract in docs/history-schema.md (src=probe), minus what the host service
 /// adds (machine, worker, rt, id).
-pub fn encode(seq: u64, p: &Pending, resent: bool) -> String {
+pub fn encode(boot: &str, seq: u64, p: &Pending, resent: bool) -> String {
     let mut m = Map::new();
     m.insert("src".into(), json!("probe"));
+    m.insert("boot".into(), json!(boot));
     m.insert("lineage".into(), json!(p.lineage));
     m.insert("seq".into(), json!(seq));
     m.insert("kind".into(), json!(p.kind));
@@ -44,6 +48,7 @@ pub fn encode(seq: u64, p: &Pending, resent: bool) -> String {
 }
 
 pub struct Outbox {
+    boot: String,
     next_seq: u64,
     /// (seq, record, sent on an earlier connection)
     q: VecDeque<(u64, Pending, bool)>,
@@ -54,8 +59,8 @@ pub struct Outbox {
 }
 
 impl Outbox {
-    pub fn new(cap: usize) -> Self {
-        Outbox { next_seq: 1, q: VecDeque::new(), sent: 0, cap, dropped: 0 }
+    pub fn new(cap: usize, boot: &str) -> Self {
+        Outbox { boot: boot.to_string(), next_seq: 1, q: VecDeque::new(), sent: 0, cap, dropped: 0 }
     }
 
     /// Give the record the next seq. Seq is strictly increasing in the order records reach here.
@@ -73,7 +78,7 @@ impl Outbox {
         s
     }
 
-    #[cfg(test)]
+    /// The last seq given out (after take_unsent: the last one sent).
     pub fn last_seq(&self) -> u64 {
         self.next_seq - 1
     }
@@ -82,7 +87,7 @@ impl Outbox {
     pub fn take_unsent(&mut self) -> String {
         let mut out = String::new();
         for (s, p, before) in self.q.iter().skip(self.sent) {
-            out.push_str(&encode(*s, p, *before));
+            out.push_str(&encode(&self.boot, *s, p, *before));
         }
         self.sent = self.q.len();
         out
@@ -123,18 +128,29 @@ mod tests {
     #[test]
     fn encodes_schema_fields() {
         let p = pending("L2", "clock", json!({"mono": 5, "mono_raw": 4, "real": 3, "tsc": 2}));
-        let v = line(&encode(9, &p, false));
+        let v = line(&encode("b1", 9, &p, false));
         assert_eq!(v["src"], "probe");
         assert_eq!(v["lineage"], "L2");
         assert_eq!(v["seq"], 9);
         assert_eq!(v["kind"], "clock");
         assert_eq!(v["mono"], 5);
+        assert_eq!(v["boot"], "b1");
         assert!(v.get("resent").is_none());
+    }
+
+    /// The exact bytes tests/test_contract_e2e.py builds its probe lines to (serde_json sorts keys).
+    #[test]
+    fn wire_form_is_the_contract_fixture() {
+        let p = pending("L1", "disk_read", json!({"prefix_end": 3, "valid": true, "fresh_nonzero": [], "m_s": 0}));
+        assert_eq!(
+            encode("b1", 7, &p, true),
+            "{\"boot\":\"b1\",\"fresh_nonzero\":[],\"kind\":\"disk_read\",\"lineage\":\"L1\",\"m_s\":0,\"prefix_end\":3,\"resent\":true,\"seq\":7,\"src\":\"probe\",\"valid\":true}\n"
+        );
     }
 
     #[test]
     fn seq_strictly_increases_and_acks_drop() {
-        let mut o = Outbox::new(100);
+        let mut o = Outbox::new(100, "b");
         for _ in 0..5 {
             o.push(pending("L", "heartbeat", json!({})));
         }
@@ -148,7 +164,7 @@ mod tests {
 
     #[test]
     fn reconnect_resends_unacked_marked_resent() {
-        let mut o = Outbox::new(100);
+        let mut o = Outbox::new(100, "b");
         o.push(pending("L", "heartbeat", json!({})));
         o.push(pending("L", "heartbeat", json!({})));
         o.take_unsent();
@@ -163,7 +179,7 @@ mod tests {
 
     #[test]
     fn cap_drops_oldest() {
-        let mut o = Outbox::new(2);
+        let mut o = Outbox::new(2, "b");
         for _ in 0..3 {
             o.push(pending("L", "heartbeat", json!({})));
         }

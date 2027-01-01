@@ -1,27 +1,48 @@
 # History schema (contract shared by every component)
 
-One trial = one history file `results/raw/<row>/<arm>/<release>/<seed>.jsonl` (one JSON object per line) plus `env.json`.
-Every record has: `src` (driver|event|moving|nemesis|probe|harness), `rt` (recorder receive time, float seconds, recorder clock), `id` (unique string).
+One trial = one history file `results/raw/<row>/<arm>/<release>/<seed>.jsonl` (one JSON object per line) plus `<seed>.env.json`.
+Every record has: `src` (driver|event|moving|nemesis|probe|harness), `rt` (recorder receive time, float seconds, recorder clock; stamped by `store/recorder.py` and by nothing else), `id` (unique string, recorder-assigned; a producer's own id is kept as `src_id`).
+Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are float seconds on the recorder clock.
 
 - `src=driver`  : `op` (create|capture|start_from_point|fork|move|back|hibernate|wake|stop|start|remove|pause|resume|grow|plug|unplug), `op_id`, `args` (obj), `t_req`, `t_ack`, `status` (ok|error:<code>), `machine` (id or null), `point` (id or null).
-- `src=event`   : virtax Cluster/Events record: `at`, `event_id`, `kind`, `machine`, `state`, `raw` (obj). Dedupe key (`at`,`event_id`).
+    - `machine` is the machine the op acts on. For create, start_from_point and fork it is the NEW machine (null if none arrived); `args.lineage` is its lineage; for fork `args.parent` is the captured machine and `point` the point taken.
+    - create / start_from_point / fork carry `args.addr` (first net address virtax gave the new machine) when it has one.
+    - `remove` with `machine` null is a point remove (synchronous; judged on its ack).
+    - `args.disk_bytes` is NOT emitted (see "Weakened clauses").
+- `src=event`   : virtax Cluster/Events record: `at`, `event_id`, `kind` (the SDK's `wire` name), `machine`, `state`, `raw` (obj). Dedupe key (`at`,`event_id`), first receipt kept.
+    - `state`: `machine_phase` -> its `to` phase: `running` | `paused` | `hibernated` | `stopped` (the SDK's Phase; a phase the SDK does not know comes as its number in text); `machine_removed` -> `removed`; `machine_called_off` -> `failed` (what was called off stays in `raw.doing`); every other kind -> null. These are the only states the checker uses. A guest that exits or crashes shows up as `stopped`.
+    - `machine` is the event's machine, or the `of` machine for point events.
 - `src=moving`  : Machine.Moving progress: `machine`, `step` (PREPARING|COPYING_MEMORY|SWITCHING_OVER|DONE|FAILED), `raw`.
 - `src=nemesis` : `fault` (kill|restart|stop|cont|reset|netem|pool_fill), `target`, `t_send`, `pid_map` (obj pid->[machine ids]), `trigger`.
-- `src=probe`   : `machine` (from host-service WhoIs), `worker` (VIRTAX_NODE), `lineage` (L), `seq` (int, strictly increasing per copy), `kind`:
-    - `clock`: `mono`, `mono_raw`, `real`, `tsc` (ns ints)
-    - `timer`: `t0`, `d`, `t1` (guest mono ns)
-    - `canary_g`: `g` (global write counter, reported every 256 writes)
-    - `canary_read`: `pages` (list of [page_index, lineage, g]) , `before_first_write` (bool)
-    - `disk_flushed`: `s` ; `disk_read`: `prefix_end`, `valid` (bool), `fresh_nonzero` (list of block idx)
-    - `heartbeat`: (seq only)
-    - `entropy`: `sample` (hex, 32 bytes from getrandom after start-from-point / wake)
-    - `size`: `mem_bytes`, `disk_bytes`
-- `src=harness` : `kind` (trial_start|trial_end|settled|void), `row`, `arm`, `release`, `seed`, `schedule_hash`.
+- `src=probe`   : as `probe/src/report.rs` emits (`src`, `boot`, `lineage`, `seq`, `kind`, kind fields, `resent` when true), plus what the host service adds: `machine` (from worker WhoIs on the peer address), `worker` (VIRTAX_NODE), `host_rt` (host service receive time, float s, its own clock; informational, no clause reads it), and its `id` (kept as `src_id`).
+    - `boot`: id of the probe process. `seq` is strictly increasing within one boot and restarts at 1 when the machine boots again (stop + start). A fork/start_from_point child shares its parent's `boot` and continues its `seq` (memory is copied). Record identity is (`machine`, `lineage`, `boot`, `seq`).
+    - `resent: true`: a line sent again after a reconnect (move, new copy, host-service restart). The recorder drops a resent record whose identity it already holds (first receipt kept). Caveat: after a fork, unacked lines the parent had queued are resent by the child too and arrive under the child's `machine`; they are kept (the recorder cannot tell them from the child's own).
+    - `worker_claim` (probe input only): replaces `worker` only when the host service runs with `trust_worker_claim: true` (liar self-test clusters, used by the dup-heartbeat lie); otherwise it is stripped. Never present in a history.
+    - kinds:
+        - `clock`: `mono`, `mono_raw`, `real` (ns), `tsc` (raw rdtsc CYCLES, not ns: the guest has no trusted TSC frequency; no clause reads it), `rtt` (ns, optional: last measured probe -> host-service round trip, line write to its ack; absent until measured on the current connection)
+        - `timer`: `t0`, `d`, `t1` (guest mono ns)
+        - `canary_g`: `g` (global write counter, reported every 256 writes)
+        - `canary_read`: `pages` (list of [page_index, lineage, g]), `before_first_write` (bool)
+        - `disk_flushed`: `s` (seq whose fsync returned)
+        - `disk_read`: `prefix_end`, `valid` (bool), `fresh_nonzero` (list of block idx), `m_s` (last flushed seq this copy's memory held at the readback; 0 on a cold boot)
+        - `heartbeat`: (seq only)
+        - `entropy`: `sample` (hex, 32 bytes from getrandom in the after-start-from-point / after-wake hook)
+        - `size`: `mem_bytes`, `disk_bytes` (BLKGETSIZE64 of the probe's disk, 0 without one)
+- `src=harness` : `kind` (trial_start|settled|pool|trial_end|void), `row`, `arm`, `release`, `seed`, `schedule_hash`.
+    - `trial_start` and `pool` carry `pool_used` (virtax `Totals.pool_used`, bytes) when the API gives it. `pool` records are sampled once a second after cleanup, for up to B or until usage is within `delta_pool` of the baseline.
 
-Lineage: `L` is assigned by the driver at create/fork/start_from_point and passed to the guest as env `BACKSIGHT_LINEAGE`; `lineage_parent` map is written in `env.json` as {child: parent}.
+env.json: `lineage_parent` {child lineage: parent lineage}; `pool_baseline` (the trial_start `pool_used`, or null); the environment stamp.
+
+Lineage: `L` is assigned by the generator at create/fork/start_from_point and passed to the guest as env `BACKSIGHT_LINEAGE`. A machine started from a point inherits its parent's guest env, so the probe's `lineage` field is the PARENT's value. `store.history.fix_lineage` rewrites `lineage` for every probe record from the driver's `args.lineage` for that `machine` (records of machines the driver never named get `lineage_unverified: true`); the checker only trusts the rewritten value. The recorder's resend dedupe uses the probe's own value, before the rewrite. `event_id` is synthesised as `kind:subject` (+ `:from>to` for phases) because virtax events carry no id.
 
 Checker API (Python): `checker.check(history: list[dict], env: dict, params: dict) -> list[Violation]`,
-`Violation = {"clause": "I1a", "record_ids": [...], "detail": str}`. Pure: no I/O, no clock, no randomness.
+`Violation = {"clause": "I1a", "record_ids": [...], "detail": str}`. Pure: no I/O, no clock, no randomness. Input is `fix_lineage(read_history(path))`.
 Params (epsilon_rt, epsilon_t, pi, k_inflight, B, delta_pool, M=256) come from `prereg/prereg.yaml`.
+A copy is (`machine`, `lineage`, `boot`) for the per-copy clock clauses (I1a, I1c); I4a keys heartbeats by (`boot`, `seq`).
 
-Lineage of forks: a machine started from a point inherits its parent's guest env, so the probe's `lineage` field is the PARENT's value. The recorder rewrites `lineage` for every probe record from the driver's `args.lineage` for that `machine` id (`store/recorder.py`); the checker only trusts the rewritten value. `event_id` is synthesised as `kind:subject` because virtax events carry no id.
+## Weakened clauses (a producer cannot give the value today)
+
+- I6b echo: no producer emits `kind=echo` (the probe has no UDP echo client and the harness runs no echo peer). The sub-clause judges nothing, so row #2979 is not detectable. A proper version also needs the predicate keyed on which request a reply answers (network + address, or a per-copy nonce echoed back), not only on the API holder of the address: after #2979's re-use, the new machine IS the API holder.
+- I6b size: the driver emits no `args.disk_bytes`, because it does not give the probe its disk (`BACKSIGHT_DISK` / `--disk` are not set by the driver) and so cannot say which disk the guest measures. The sub-clause judges nothing until the driver both assigns the probe's disk and records its API size.
+- I1b: `rtt` covers only the probe -> host-service leg; the host-service -> recorder leg must fit in `epsilon_rt`. Without a measured `rtt` the allowance is 0.
+- I6c: judges nothing when the API gives no `pool_used` (no baseline, or no `pool` record).

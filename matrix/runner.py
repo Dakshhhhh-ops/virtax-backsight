@@ -1,16 +1,16 @@
 """Release-matrix runner: runs one measurement-queue step (final_idea_v4 measurement_queue) in ABAB blocks.
 
-    python -m matrix.runner step Q3 [--block K] [--no-install]      one step, or only its block K (one CI job)
+    python -m matrix.runner step S1 [--block K] [--no-install]      one step, or only its block K (one CI job)
     python -m matrix.runner trial --row 2058 --arm P --release 0.1.20 --seeds 1,2,3 [--no-install]
     python -m matrix.runner replay --seed 7 --release 0.1.20 [--row 2058] [--arm P]
 
-Reads prereg/prereg.yaml (committed before the first trial) and results/gate/gate.json (matrix/gate.py: "usable").
-prereg.yaml keys used here:
-    params: {epsilon_rt, epsilon_t, pi, k_inflight, B, delta_pool, M}      passed to checker.check as is
-    image: <probe OCI image>     wall_s: <W per trial>     settle_s: <after the schedule>
-    seeds: prereg/seeds.txt      void_fraction: 0.10       recorder_port: 7070     workers: 1
-    rows: {"2058": {P: 0.1.20, F: 0.1.21}, ...}   (default: P/F from driver/workloads/r<row>.py)
-    queue: {Q2: {rows: [...] | rows_from: prereg/s1.yaml, arms: [P, F], n: 50, block: 10}, ...}
+Reads two files and results/gate/gate.json (matrix/gate.py: "usable"):
+    --prereg prereg/prereg.yaml   the checker's thresholds, flat: epsilon_rt, epsilon_t, pi, k_inflight, B,
+                                  delta_pool, M (committed before the first trial); passed to checker.check as is
+    --run matrix/run.yaml         how trials run: image (or --image), workers, wall_s, settle_s, recorder_port,
+                                  void_fraction, seeds, rows {"2058": {P: .., F: ..}}, queue {CAL: .., S1: {rows |
+                                  rows_from, arms, n, block}}
+Both are validated on load (load_config): a missing threshold, an unknown run key or a nested `params` is refused.
 Blocks alternate arms (P, F, P, F ...); each block starts with a fresh install (matrix/install.sh, which needs a
 fresh runner because virtax has no uninstall). A block with more than void_fraction harness errors is voided: its
 files move to results/raw/void/, it is listed in blocks.json, and it is run again. Finished trials (history holds
@@ -32,12 +32,14 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from driver.generator import generate, nemesis_plan  # noqa: E402
+from driver.generator import ARMS, generate, nemesis_plan  # noqa: E402
 from driver.workloads import workload  # noqa: E402
 from store import history  # noqa: E402
 
 RAW = os.path.join(ROOT, "results", "raw")
 MAX_RERUNS = 2
+PARAMS = ("epsilon_rt", "epsilon_t", "pi", "k_inflight", "B", "delta_pool", "M")  # what checker.check reads
+RUN_KEYS = ("image", "workers", "wall_s", "settle_s", "recorder_port", "void_fraction", "seeds", "rows", "queue")
 
 
 def load_yaml(path: str) -> dict:
@@ -45,6 +47,28 @@ def load_yaml(path: str) -> dict:
 
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
+
+
+def load_config(prereg_path: str, run_path: str, image: str | None = None) -> dict:
+    """The runner's cfg: run.yaml's keys plus `params`, the preregistered thresholds. Refuses what would otherwise
+    fall back to a default silently."""
+    prereg = load_yaml(prereg_path)
+    if "params" in prereg:
+        raise SystemExit(f"{prereg_path}: thresholds are flat top-level keys, not under 'params'")
+    missing = [k for k in PARAMS if not isinstance(prereg.get(k), (int, float)) or isinstance(prereg.get(k), bool)]
+    if missing:
+        raise SystemExit(f"{prereg_path}: missing or non-numeric thresholds {missing}")
+    extra = sorted(set(prereg) - set(PARAMS))
+    if extra:
+        raise SystemExit(f"{prereg_path}: not a checker threshold: {extra} (run settings go in the run file)")
+    run = load_yaml(run_path)
+    unknown = sorted(set(run) - set(RUN_KEYS))
+    if unknown:
+        raise SystemExit(f"{run_path}: unknown keys {unknown}")
+    cfg = {**run, "params": {k: prereg[k] for k in PARAMS}}
+    if image:
+        cfg["image"] = image
+    return cfg
 
 
 def load_json(path: str, default=None):
@@ -64,7 +88,8 @@ def dump_json(path: str, obj) -> None:
 
 def seeds_of(cfg: dict) -> list[int]:
     with open(os.path.join(ROOT, cfg.get("seeds", "prereg/seeds.txt")), encoding="utf-8") as f:
-        return [int(x) for x in f.read().split() if not x.startswith("#")]
+        # whole comment lines are skipped, as scripts/run-row.sh does
+        return [int(x) for line in f if not line.lstrip().startswith("#") for x in line.split()]
 
 
 def releases_of(cfg: dict, row: str) -> dict:
@@ -75,7 +100,7 @@ def releases_of(cfg: dict, row: str) -> dict:
 
 def release_for(cfg: dict, row: str, arm: str) -> str:
     rel = releases_of(cfg, row)
-    return rel["F"] if arm == "F" else rel["P"]  # A0 and AU run on the present release
+    return rel["F"] if arm == "F" else rel["P"]  # CAL, A0 and AU run on the present release
 
 
 def plan(cfg: dict, gate: dict, step: str) -> dict:
@@ -124,7 +149,34 @@ def check_hash(row: str, seed: int, h: str) -> None:
     dump_json(path, hashes)
 
 
-def env_stamp(cfg, row, arm, release, seed, schedule, client) -> dict:
+def pool_used(client) -> int | None:
+    """Bytes of the cluster's pool in use (virtax Totals.pool_used), or None when it cannot be read."""
+    try:
+        v = getattr(client.cluster.totals(), "pool_used", None)
+    except Exception:  # noqa: BLE001 - an unreadable pool leaves I6c with nothing to judge, it does not fail the trial
+        return None
+    return int(v) if v is not None else None
+
+
+def sample_pool(rec, client, head: dict, baseline: int | None, bound_s: float, delta: float,
+                sleep=time.sleep, clock=time.monotonic) -> None:
+    """I6c: after remove-all, harness `pool` records carrying pool_used, once a second for up to bound_s (B) or
+    until usage is back within delta of the trial-start baseline."""
+    if baseline is None:
+        return
+    end = clock() + bound_s
+    while True:
+        used = pool_used(client)
+        if used is not None:
+            rec.emit({**head, "kind": "pool", "pool_used": used})
+            if abs(used - baseline) <= delta:
+                return
+        if clock() >= end:
+            return
+        sleep(1.0)
+
+
+def env_stamp(cfg, row, arm, release, seed, schedule, client, pool_baseline=None) -> dict:
     running = None
     try:
         v = client.cluster.version()
@@ -132,14 +184,16 @@ def env_stamp(cfg, row, arm, release, seed, schedule, client) -> dict:
     except Exception as e:  # noqa: BLE001 - recorded, not fatal: the stamp says what could not be read
         running = f"unreadable: {type(e).__name__}"
     return {"row": row, "arm": arm, "release": release, "seed": seed, "schedule_hash": schedule["schedule_hash"],
-            "lineage_parent": schedule["lineage_parent"], "running": running,
+            "lineage_parent": schedule["lineage_parent"], "running": running, "pool_baseline": pool_baseline,
             "install": load_json(os.path.join(ROOT, "results", "matrix", release, "install.json")),
             "host_kernel": platform.release(), "host_cpu": platform.processor(), "nested": True,
             "pool": "file", "placement": "single-node" if cfg.get("workers", 1) == 1 else "same-host",
-            "wall_s": cfg.get("wall_s", 90), "command": sys.argv, "params": cfg.get("params", {})}
+            "wall_s": cfg.get("wall_s", 90), "command": sys.argv, "params": cfg["params"]}
 
 
 def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str = RAW) -> dict:
+    if not cfg.get("image"):
+        raise SystemExit("no probe image: set `image` in the run file or pass --image")
     import virtax
 
     from driver.driver import Driver
@@ -147,6 +201,7 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
     from nemesis.triggers import Triggers
     from store.recorder import Recorder
 
+    params = cfg["params"]
     path = history.history_path(root, row, arm, release, seed)
     if history.finished(path):
         return load_json(path[:-6] + ".verdict.json", {"resumed": True})
@@ -162,11 +217,12 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
     client = virtax.Client()
     head = {"src": "harness", "row": row, "arm": arm, "release": release, "seed": seed,
             "schedule_hash": sched["schedule_hash"]}
-    rec.emit({**head, "kind": "trial_start"})
+    baseline = pool_used(client)  # before any machine of this trial: the pool the trial must give back
+    rec.emit({**head, "kind": "trial_start", **({"pool_used": baseline} if baseline is not None else {})})
     faults = Faults(rec, client=client)
     trig = Triggers(nemesis_plan(sched, arm, wall_s), faults, rec)
-    drv = Driver(virtax.Client, rec, image=cfg["image"], bound_s=float(cfg.get("params", {}).get("B", 120)),
-                 workers=workers, probe_env={"BACKSIGHT_ECHO": cfg["echo"]} if cfg.get("echo") else None)
+    drv = Driver(virtax.Client, rec, image=cfg["image"], bound_s=float(params["B"]),
+                 workers=workers)
     harness_error = None
     t0 = time.monotonic()
     try:
@@ -183,9 +239,10 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
     rec.emit({**head, "kind": "settled"})
     try:
         drv.cleanup()
+        sample_pool(rec, client, head, baseline, float(params["B"]), float(params["delta_pool"]))
     except Exception:  # noqa: BLE001
         harness_error = harness_error or traceback.format_exc(limit=5)
-    history.write_env(path, env_stamp(cfg, row, arm, release, seed, sched, client))
+    history.write_env(path, env_stamp(cfg, row, arm, release, seed, sched, client, baseline))
     rec.emit({**head, "kind": "trial_end", "harness_error": harness_error})
     rec.close()
     drv.close()
@@ -198,7 +255,7 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
 def check(path: str, cfg: dict):
     import checker  # checker/: pure checker.check(history, env, params) -> [Violation]
 
-    return checker.check(history.fix_lineage(history.read_history(path)), history.read_env(path), cfg.get("params", {}))
+    return checker.check(history.fix_lineage(history.read_history(path)), history.read_env(path), cfg["params"])
 
 
 # --- blocks --------------------------------------------------------------------------------------------------------
@@ -247,7 +304,9 @@ def run_step(cfg: dict, gate: dict, step: str, only: int | None, do_install: boo
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prereg", default=os.path.join(ROOT, "prereg", "prereg.yaml"))
+    ap.add_argument("--prereg", default=os.path.join(ROOT, "prereg", "prereg.yaml"), help="checker thresholds")
+    ap.add_argument("--run", default=os.path.join(ROOT, "matrix", "run.yaml"), help="run configuration")
+    ap.add_argument("--image", help="probe OCI image; overrides the run file's")
     ap.add_argument("--gate", default=os.path.join(ROOT, "results", "gate", "gate.json"))
     ap.add_argument("--no-install", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -257,16 +316,16 @@ def main(argv=None) -> int:
     s.add_argument("--plan-only", action="store_true")
     t = sub.add_parser("trial")
     t.add_argument("--row", required=True)
-    t.add_argument("--arm", required=True, choices=("P", "F", "A0", "AU"))
+    t.add_argument("--arm", required=True, choices=ARMS)
     t.add_argument("--release", required=True)
     t.add_argument("--seeds", required=True)
     r = sub.add_parser("replay")
     r.add_argument("--seed", type=int, required=True)
     r.add_argument("--release", required=True)
     r.add_argument("--row", default=None)
-    r.add_argument("--arm", default="P", choices=("P", "F", "A0", "AU"))
+    r.add_argument("--arm", default="P", choices=ARMS)
     a = ap.parse_args(argv)
-    cfg = load_yaml(a.prereg)
+    cfg = load_config(a.prereg, a.run, a.image)
     if a.cmd == "step":
         gate = load_json(a.gate)
         if gate is None:

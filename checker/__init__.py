@@ -16,12 +16,12 @@ Reading of the schema (docs/history-schema.md), where it leaves a choice open:
   is the new lineage (`args.parent` the parent machine for fork).
 - The driver serialises ops per machine, so an op's terminal event must come
   before the next op on that machine (and within B).
-- Event `state` uses: running, paused, hibernated, stopped, removed, exited,
-  error, failed.
-- Not in the schema, read when present: probe `disk_read.m_s` (I3c), probe
-  kind `echo` with `addr` (I6b), driver `args.disk_bytes` / `args.addr` (I6b),
-  harness records carrying `pool_used` and env `pool_baseline` (I6c),
-  probe `rtt` (I1b, 0 when absent).
+- Event `state` uses the recorder's vocabulary: running, paused, hibernated,
+  stopped (virtax phases), removed, failed (a called-off op).
+- Optional fields, judged only when present: probe `clock.rtt` (ns, I1b),
+  probe `echo` and driver `args.disk_bytes` (I6b; no producer yet, see
+  i6_settle), harness `pool_used` with env `pool_baseline` (I6c).
+  `clock.tsc` is raw cycles and is not read.
 """
 from ._history import Index
 from . import i1_clocks, i2_memory, i3_disk, i4_one_running, i5_entropy, i6_settle

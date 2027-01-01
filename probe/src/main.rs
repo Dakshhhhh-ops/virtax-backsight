@@ -133,11 +133,16 @@ fn main() {
 
 /// What every thread shares.
 struct Shared {
+    /// This probe process's id (hex ns of its start): seq restarts with it after a reboot.
+    boot: String,
     lineage: Mutex<String>,
     /// Bumped once per new copy (a start from a point, a wake): disk readback, size, reconnect.
     epoch: AtomicU64,
     lies: Lies,
     last_hb_seq: Arc<AtomicU64>,
+    /// Last measured probe -> host service round trip (write of a line to its ack), ns; 0 = none yet
+    /// on this connection.
+    rtt_ns: AtomicU64,
     tx: Mutex<Sender<Pending>>,
 }
 
@@ -158,11 +163,14 @@ fn run(o: Opts) -> std::io::Result<()> {
         .or_else(|| std::env::var("BACKSIGHT_LINEAGE").ok())
         .unwrap_or_else(|| "L0".into());
     let (tx, rx) = channel();
+    let boot = format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
     let sh = Arc::new(Shared {
+        boot,
         lineage: Mutex::new(lineage.trim().to_string()),
         epoch: AtomicU64::new(0),
         lies: Lies::new(o.lies.clone()),
         last_hb_seq: Arc::new(AtomicU64::new(0)),
+        rtt_ns: AtomicU64::new(0),
         tx: Mutex::new(tx),
     });
     let o = Arc::new(o);
@@ -251,9 +259,9 @@ fn on_hook(sh: &Shared, o: &Opts, c: &mut canary::Canary, h: &Value) {
         std::process::exit(0);
     }
     if sh.lies.take(Lie::DupHeartbeat) {
-        let (to, lineage, pi, real) = (o.to.clone(), sh.lineage(), o.pi_ms, sh.last_hb_seq.clone());
-        // The forged stream repeats the real stream's heartbeat seqs on a second connection.
-        spawn("liar-heartbeat", move || dup_heartbeat(&to, &lineage, pi, &real));
+        let (to, boot, lineage, pi, real) = (o.to.clone(), sh.boot.clone(), sh.lineage(), o.pi_ms, sh.last_hb_seq.clone());
+        // The forged stream repeats the real stream's heartbeat seqs (and boot) on a second connection.
+        spawn("liar-heartbeat", move || dup_heartbeat(&to, &boot, &lineage, pi, &real));
     }
     let moment = h["moment"].as_str().unwrap_or("");
     if moment == "before-capture" {
@@ -301,7 +309,7 @@ fn ticker(sh: &Shared, o: &Opts) {
             let s = sys::sample();
             let mono = lie::clock(&sh.lies, prev_mono, s.mono);
             prev_mono = Some(s.mono.max(mono));
-            sh.emit("clock", json!({"mono": mono, "mono_raw": s.mono_raw, "real": s.real, "tsc": s.tsc}));
+            sh.emit("clock", clock_record(mono, &s, sh.rtt_ns.load(Ordering::SeqCst)));
             last_clock = Instant::now();
         }
         let e = sh.epoch.load(Ordering::SeqCst);
@@ -313,6 +321,15 @@ fn ticker(sh: &Shared, o: &Opts) {
         }
         thread::sleep(Duration::from_millis(o.pi_ms));
     }
+}
+
+/// `tsc` is raw cycles (no trusted frequency in the guest); `rtt` is ns and only present once measured.
+fn clock_record(mono: i64, s: &sys::Clocks, rtt_ns: u64) -> Value {
+    let mut v = json!({"mono": mono, "mono_raw": s.mono_raw, "real": s.real, "tsc": s.tsc});
+    if rtt_ns > 0 {
+        v["rtt"] = json!(rtt_ns);
+    }
+    v
 }
 
 fn disk_bytes(o: &Opts) -> u64 {
@@ -362,12 +379,14 @@ fn disk(sh: &Shared, o: &Opts) {
             let now = d.blocks().unwrap_or(0);
             let grown = (now > last_blocks).then_some(last_blocks);
             last_blocks = now;
+            // I3c: the last flushed seq this copy's memory holds, against what its disk holds.
+            let m_s = s;
             match disklog::readback(&mut d, &sh.lineage(), s, o.fresh_blocks, grown) {
                 Ok(r) => {
                     if s == 0 {
                         s = r.prefix_end; // first start on this disk: carry on after what is there
                     }
-                    sh.emit("disk_read", json!({"prefix_end": r.prefix_end, "valid": r.valid, "fresh_nonzero": r.fresh_nonzero}));
+                    sh.emit("disk_read", json!({"prefix_end": r.prefix_end, "valid": r.valid, "fresh_nonzero": r.fresh_nonzero, "m_s": m_s}));
                 }
                 Err(e) => eprintln!("backsight disk readback: {e}"),
             }
@@ -399,8 +418,11 @@ fn connect(to: &str) -> Option<TcpStream> {
 
 /// Owns the outbox: gives each record its seq, sends, resends after a reconnect.
 fn reporter(rx: Receiver<Pending>, sh: &Shared, o: &Opts) {
-    let mut out = Outbox::new(o.buffer_max);
+    let mut out = Outbox::new(o.buffer_max, &sh.boot);
     let mut conn: Option<(TcpStream, Arc<AtomicU64>, Arc<AtomicU64>)> = None; // stream, acked, alive
+    let base = Instant::now();
+    let ack_at = Arc::new(AtomicU64::new(0)); // ns since base of the latest ack
+    let mut timing: Option<(u64, u64)> = None; // (seq, ns since base it was written at)
     let mut seen_epoch = 0;
     let mut next_try = Instant::now();
     let mut warned_drop = 0;
@@ -435,11 +457,23 @@ fn reporter(rx: Receiver<Pending>, sh: &Shared, o: &Opts) {
             out.reconnect();
         }
         if let Some((_, acked, alive)) = &conn {
-            out.ack(acked.load(Ordering::SeqCst));
+            let a = acked.load(Ordering::SeqCst);
+            out.ack(a);
+            if let Some((s, t)) = timing {
+                if a >= s {
+                    // ack_at is stored before acked, so it is this ack's time or a later one's
+                    sh.rtt_ns.store(ack_at.load(Ordering::SeqCst).saturating_sub(t).max(1), Ordering::SeqCst);
+                    timing = None;
+                }
+            }
             if alive.load(Ordering::SeqCst) == 0 {
                 conn = None;
                 out.reconnect();
             }
+        }
+        if conn.is_none() {
+            timing = None;
+            sh.rtt_ns.store(0, Ordering::SeqCst); // a new link (a move, a new copy) is measured afresh
         }
         if conn.is_none() && Instant::now() >= next_try && !o.to.is_empty() {
             match connect(&o.to) {
@@ -447,8 +481,8 @@ fn reporter(rx: Receiver<Pending>, sh: &Shared, o: &Opts) {
                     let acked = Arc::new(AtomicU64::new(0));
                     let alive = Arc::new(AtomicU64::new(1));
                     if let Ok(r) = c.try_clone() {
-                        let (a, l) = (acked.clone(), alive.clone());
-                        spawn("acks", move || read_acks(r, &a, &l));
+                        let (a, l, at) = (acked.clone(), alive.clone(), ack_at.clone());
+                        spawn("acks", move || read_acks(r, &a, &l, &at, base));
                     }
                     conn = Some((c, acked, alive));
                 }
@@ -457,18 +491,23 @@ fn reporter(rx: Receiver<Pending>, sh: &Shared, o: &Opts) {
         }
         if let Some((c, _, _)) = &mut conn {
             let lines = out.take_unsent();
-            if !lines.is_empty() && c.write_all(lines.as_bytes()).is_err() {
-                conn = None;
-                out.reconnect();
+            if !lines.is_empty() {
+                if c.write_all(lines.as_bytes()).is_err() {
+                    conn = None;
+                    out.reconnect();
+                } else if timing.is_none() {
+                    timing = Some((out.last_seq(), base.elapsed().as_nanos() as u64));
+                }
             }
         }
     }
 }
 
-fn read_acks(r: TcpStream, acked: &AtomicU64, alive: &AtomicU64) {
+fn read_acks(r: TcpStream, acked: &AtomicU64, alive: &AtomicU64, ack_at: &AtomicU64, base: Instant) {
     for l in BufReader::new(r).lines() {
         match l.ok().and_then(|l| l.trim().parse::<u64>().ok()) {
             Some(s) => {
+                ack_at.store(base.elapsed().as_nanos() as u64, Ordering::SeqCst);
                 acked.fetch_max(s, Ordering::SeqCst);
             }
             None => break,
@@ -477,14 +516,14 @@ fn read_acks(r: TcpStream, acked: &AtomicU64, alive: &AtomicU64) {
     alive.store(0, Ordering::SeqCst);
 }
 
-fn dup_heartbeat(to: &str, lineage: &str, pi_ms: u64, real: &AtomicU64) {
+fn dup_heartbeat(to: &str, boot: &str, lineage: &str, pi_ms: u64, real: &AtomicU64) {
     loop {
         if let Some(mut c) = connect(to) {
             if let Ok(r) = c.try_clone() {
                 spawn("liar-acks", move || for _ in BufReader::new(r).lines() {});
             }
             loop {
-                let line = lie::forged_heartbeat(lineage, real.load(Ordering::SeqCst));
+                let line = lie::forged_heartbeat(boot, lineage, real.load(Ordering::SeqCst));
                 if c.write_all(line.as_bytes()).is_err() {
                     break;
                 }
@@ -520,6 +559,14 @@ mod tests {
         assert_eq!(v.len(), 1);
         assert_eq!(off, 24);
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn clock_record_rtt_only_when_measured() {
+        let s = sys::Clocks { mono: 5, mono_raw: 4, real: 3, tsc: 2 };
+        assert!(clock_record(5, &s, 0).get("rtt").is_none());
+        let v = clock_record(5, &s, 1_500_000);
+        assert_eq!((v["rtt"].as_u64(), v["tsc"].as_i64(), v["real"].as_i64()), (Some(1_500_000), Some(2), Some(3)));
     }
 
     #[test]

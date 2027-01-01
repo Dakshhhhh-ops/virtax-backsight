@@ -6,7 +6,9 @@
 //! Probes connect over TCP to <at>:<port> and send JSON lines. For each connection we ask the
 //! worker `virtax.cluster.Hosted/WhoIs` with the peer's IPv4 address ("A machine's packets reach
 //! the service with the machine's own address as their source"), then tag every record with
-//! `machine`, `worker`, `rt` and `id`, answer "<seq>\n", and stream the line to the recorder.
+//! `machine`, `worker`, `host_rt` (this host's receive time; the recorder stamps `rt` on its own
+//! clock) and `id`, answer "<seq>\n", and stream the line to the recorder. A probe's
+//! `worker_claim` replaces `worker` only under `trust_worker_claim` (liar self-test clusters).
 //! While the recorder is unreachable, lines wait in memory.
 //!
 //! Config (JSON): {"recorder": "host:port", "port": 7070, "trust_worker_claim": false, "buffer_max": 1000000}
@@ -114,7 +116,7 @@ fn tag(line: &str, machine: Option<&str>, worker: &str, trust_claim: bool, rt: f
         return None;
     }
     let seq = m.get("seq")?.as_u64()?;
-    for k in ["machine", "worker", "rt", "id"] {
+    for k in ["machine", "worker", "rt", "host_rt", "id"] {
         m.remove(k);
     }
     let claim = m.remove("worker_claim").and_then(|c| c.as_str().map(String::from));
@@ -124,7 +126,7 @@ fn tag(line: &str, machine: Option<&str>, worker: &str, trust_claim: bool, rt: f
     };
     m.insert("machine".into(), json!(machine));
     m.insert("worker".into(), json!(w));
-    m.insert("rt".into(), json!(rt));
+    m.insert("host_rt".into(), json!(rt));
     m.insert("id".into(), json!(id));
     Some((v.to_string(), seq))
 }
@@ -236,13 +238,14 @@ mod tests {
 
     #[test]
     fn tag_sets_identity_and_strips_forged_fields() {
-        let line = r#"{"src":"probe","lineage":"L1","seq":7,"kind":"heartbeat","machine":"evil","worker":"evil","rt":1,"id":"x"}"#;
+        let line = r#"{"src":"probe","lineage":"L1","seq":7,"kind":"heartbeat","machine":"evil","worker":"evil","rt":1,"host_rt":2,"id":"x"}"#;
         let (t, seq) = tag(line, Some("mch_1"), "worker-2", false, 12.5, "id-1".into()).unwrap();
         let v: Value = serde_json::from_str(&t).unwrap();
         assert_eq!(seq, 7);
         assert_eq!(v["machine"], "mch_1");
         assert_eq!(v["worker"], "worker-2");
-        assert_eq!(v["rt"], 12.5);
+        assert_eq!(v["host_rt"], 12.5);
+        assert!(v.get("rt").is_none()); // rt is the recorder's to stamp
         assert_eq!(v["id"], "id-1");
         assert_eq!(v["lineage"], "L1");
     }

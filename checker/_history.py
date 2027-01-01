@@ -19,8 +19,9 @@ TERMINAL = {
     "move": {"running"}, "back": {"running"}, "hibernate": {"hibernated"},
     "stop": {"stopped"}, "remove": {"removed"}, "pause": {"paused"},
 }
-FAIL_STATES = {"error", "failed"}
-LEAVE_STATES = {"paused", "hibernated", "stopped", "removed", "exited", "error", "failed"}
+# The states store/recorder.py's event_record gives (docs/history-schema.md): a virtax Phase, removed, failed.
+FAIL_STATES = {"failed"}
+LEAVE_STATES = {"paused", "hibernated", "stopped", "removed", "failed"}
 SUSPEND_OPS = {"pause", "hibernate", "move", "back"}
 ORIGIN_OPS = {"fork", "start_from_point"}
 
@@ -196,10 +197,11 @@ class Index:
         return best
 
     def copies(self, kind):
-        """Probe records of `kind` grouped per copy (machine, lineage), by probe seq."""
+        """Probe records of `kind` grouped per copy and boot (machine, lineage, boot), by probe seq: seq and the
+        guest clocks start again when a machine boots again."""
         g = defaultdict(list)
         for r in self.probe[kind]:
-            g[(r.get("machine"), r.get("lineage"))].append(r)
+            g[(r.get("machine"), r.get("lineage"), r.get("boot"))].append(r)
         for v in g.values():
             v.sort(key=lambda r: r["seq"])
         return g

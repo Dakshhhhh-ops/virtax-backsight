@@ -13,7 +13,7 @@ import random
 from driver.phase_model import PhaseModel
 from driver.workloads import workload
 
-ARMS = ("P", "F", "A0", "AU")
+ARMS = ("P", "F", "A0", "AU", "CAL")  # CAL: calibration, the P arm's trial kept apart (never counted in S1/S2)
 MAX_LIVE = 4
 
 
@@ -67,12 +67,12 @@ def generate(seed: int, row: str | None = None, *, workers: int = 1, n_ops: int 
 
 
 def nemesis_plan(schedule: dict, arm: str, wall_s: float) -> list[dict]:
-    """P/F: the row's step-keyed faults. A0: none. AU: the same faults at uniform random times in [0, wall_s)."""
+    """P/F/CAL: the row's step-keyed faults. A0: none. AU: the same faults at uniform random times in [0, wall_s)."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm}")
     if arm == "A0":
         return []
-    if arm in ("P", "F"):
+    if arm in ("P", "F", "CAL"):
         return [dict(f) for f in schedule["faults"]]
     rng = _rng("au", schedule["row"], schedule["seed"])
     return [{**f, "trigger": {"on": "uniform", "at_s": round(rng.uniform(0, wall_s), 3)}} for f in schedule["faults"]]

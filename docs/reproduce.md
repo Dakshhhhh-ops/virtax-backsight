@@ -51,9 +51,10 @@ The default input is every release from 0.1.11 to 0.1.30. The `gate` job writes 
 
 ```sh
 # N trials of one row on one arm and release; seeds are the first N lines of prereg/seeds.txt
-scripts/run-row.sh 2058 CAL 0.1.20 10      # calibration: P release, arm CAL, never counted in S1
-scripts/run-row.sh 2058 P   0.1.20 10      # S1 block, P arm
-scripts/run-row.sh 2058 F   0.1.21 10      # S1 block, F arm
+# thresholds come from prereg/prereg.yaml, run settings from matrix/run.yaml; IMAGE is the probe image to boot
+IMAGE=<probe image> scripts/run-row.sh 2058 CAL 0.1.20 10   # calibration: P release, arm CAL, never counted in S1
+IMAGE=<probe image> scripts/run-row.sh 2058 P   0.1.20 10   # S1 block, P arm
+IMAGE=<probe image> scripts/run-row.sh 2058 F   0.1.21 10   # S1 block, F arm
 
 # one seed's schedule again, into results/raw/replay/ (never counted)
 scripts/replay.sh <SEED> 0.1.20 2058 P

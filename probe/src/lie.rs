@@ -123,9 +123,9 @@ pub fn drop_flushed<D: crate::disklog::Dev>(lies: &Lies, d: &mut D, last_flushed
 /// I4a: a heartbeat line for the second connection, repeating a seq the real stream already
 /// used. The host service honours `worker_claim` only when started with trust_worker_claim
 /// (self-test clusters), so the checker sees one seq from two workers.
-pub fn forged_heartbeat(lineage: &str, seq: u64) -> String {
+pub fn forged_heartbeat(boot: &str, lineage: &str, seq: u64) -> String {
     let p = crate::report::pending(lineage, "heartbeat", serde_json::json!({"worker_claim": FORGED_WORKER}));
-    crate::report::encode(seq, &p, false)
+    crate::report::encode(boot, seq, &p, false)
 }
 
 #[cfg(test)]
@@ -220,7 +220,7 @@ mod tests {
     fn dup_heartbeat_and_fake_exit_are_lasting_flags() {
         let x = armed(Lie::DupHeartbeat);
         assert!(x.on(Lie::DupHeartbeat) && x.on(Lie::DupHeartbeat));
-        let v: serde_json::Value = serde_json::from_str(forged_heartbeat("L", 41).trim()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(forged_heartbeat("b", "L", 41).trim()).unwrap();
         assert_eq!((v["seq"].as_u64(), v["kind"].as_str()), (Some(41), Some("heartbeat")));
         assert_eq!(v["worker_claim"], FORGED_WORKER);
         assert!(!x.on(Lie::FakeExit));

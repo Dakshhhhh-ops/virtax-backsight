@@ -11,6 +11,16 @@ virtax.Client has the same names):
       with step in "preparing" | "copying-memory" | "switching-over" | "done" | "failed" (_types/machine.py)
 Events carry no id of their own, so event_id is built from kind + subject (+ phase change); a reconnect resumes
 with after=<last at>, and the overlap is removed by the (at, event_id) dedupe.
+
+Event `state` (the checker's vocabulary, docs/history-schema.md): machine_phase -> its `to` phase (running, paused,
+hibernated, stopped: the SDK's Phase; a phase this SDK does not know comes as its number in text);
+machine_removed -> "removed"; machine_called_off -> "failed" (what was called off stays in raw.doing); any other
+kind -> None.
+
+Probe records: `rt` is always this recorder's receive time (the host service's own stamp arrives as `host_rt`). A
+probe resends unacked lines after a reconnect marked `resent: true`; a resent record whose (machine, lineage, boot,
+seq) was already received is dropped, so the first receipt is kept. `lineage` here is the probe's own value, before
+store.history.fix_lineage rewrites it.
 """
 
 from __future__ import annotations
@@ -49,7 +59,9 @@ def event_record(ev) -> dict:
     """An SDK Event as a src=event record."""
     kind = getattr(type(ev), "wire", type(ev).__name__)
     subject = next((getattr(ev, a) for a in ("machine", "point", "disk", "node") if getattr(ev, a, None)), None)
-    state = getattr(ev, "to", None) if kind == "machine_phase" else getattr(ev, "doing", None)
+    state = {"machine_phase": None, "machine_removed": "removed", "machine_called_off": "failed"}.get(kind)
+    if kind == "machine_phase":
+        state = None if getattr(ev, "to", None) is None else str(ev.to)
     event_id = f"{kind}:{subject}" + (f":{getattr(ev, 'from_', '')}>{state}" if kind == "machine_phase" else "")
     machine = getattr(ev, "machine", None) or getattr(ev, "of", None)
     return {"src": "event", "at": int(ev.at), "event_id": event_id, "kind": kind, "machine": machine,
@@ -68,6 +80,7 @@ class Recorder:
         self.records: list[dict] = []
         self.dropped = 0  # lines from the TCP sink that failed validation
         self._seen: set[tuple] = set()
+        self._probe_seen: set[tuple] = set()  # (machine, lineage, boot, seq) of every probe record kept
         self._lock = threading.Lock()
         self._subs: list = []
         self._f = open(path, "a", encoding="utf-8") if path else None
@@ -89,8 +102,8 @@ class Recorder:
             fn(signal)
 
     def emit(self, rec: dict, rt: float | None = None) -> dict | None:
-        """Stamp rt and a unique id, dedupe events by (at, event_id), append. Returns the record, or None if it was a
-        duplicate event."""
+        """Stamp rt (own clock) and a unique id, dedupe events by (at, event_id) and resent probe records by
+        (machine, lineage, boot, seq), append. Returns the record, or None if it was a duplicate."""
         if rec.get("src") not in SRCS:
             raise ValueError(f"bad src {rec.get('src')!r}")
         with self._lock:
@@ -100,6 +113,11 @@ class Recorder:
                     return None
                 self._seen.add(key)
                 self.last_at = rec["at"] if self.last_at is None else max(self.last_at, rec["at"])
+            elif rec["src"] == "probe" and rec.get("seq") is not None:
+                key = (rec.get("machine"), rec.get("lineage"), rec.get("boot"), rec["seq"])
+                if rec.get("resent") and key in self._probe_seen:
+                    return None
+                self._probe_seen.add(key)
             out = dict(rec)
             if "id" in out:
                 out["src_id"] = out.pop("id")
@@ -197,7 +215,8 @@ class Recorder:
 
 def merge(streams: dict[str, list[tuple[float, dict]]]) -> list[dict]:
     """Offline merge of per-source (receive_time, record) lists into one history, as the live recorder builds it:
-    ordered by receive time (ties keep source order, then arrival order), events deduped by (at, event_id)."""
+    ordered by receive time (ties keep source order, then arrival order), events deduped by (at, event_id), resent
+    probe records by (machine, lineage, boot, seq)."""
     items = [(rt, si, i, rec) for si, (_, recs) in enumerate(sorted(streams.items()))
              for i, (rt, rec) in enumerate(recs)]
     r = Recorder(clock=None)

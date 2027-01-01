@@ -5,7 +5,7 @@ Windows: W(o) = [t_req(o), min(t_req(o) + B, t_req(next op on the same machine))
 I6a   Liveness. forall ops o: an ok op with a terminal state in
       checker._history.TERMINAL has a (deduplicated) event of o's machine in
       that state or error/failed, or for move/back a Moving DONE/FAILED, with
-      R in W(o); every other op (sync ops, and errors) has
+      R in W(o); every other op (sync ops, a point remove, and errors) has
       t_ack(o) <= t_req(o) + B.
 I6a'  No exit without cause. forall events e of machine m with state in
       {paused, hibernated, stopped, removed, exited, error, failed}: there is an
@@ -20,10 +20,17 @@ I6b   Record agrees with guest, over settled instants t:
         (the latest ok create / fork / start_from_point with args.addr = X,
         not removed since).
       Not checked: "API says running but the probe is silent".
+      Weakened (docs/history-schema.md): no producer emits `echo` (the probe
+      has no echo client and the harness no echo peer), and the driver emits
+      no args.disk_bytes (it does not give the probe its disk, so it cannot
+      say which disk the guest measures); those two parts judge nothing until
+      a producer records them. Heartbeat agreement is fully checked.
 I6c   Hygiene. If every created machine has an ok remove, with t_rm = the
       last remove ack: some harness record carrying pool_used with R in
       [t_rm, t_rm + B] has |pool_used - env.pool_baseline| <= delta_pool.
-      (No pool_used record at all: nothing to judge.)
+      (No pool_used record at all: nothing to judge.) The runner reads
+      virtax Totals.pool_used at trial start (the baseline) and once a second
+      after cleanup (harness kind `pool`).
 """
 from collections import defaultdict
 from ._history import LEAVE_STATES, TERMINAL, V, ok
@@ -34,7 +41,7 @@ _HOLD_OPS = ("create", "fork", "start_from_point")
 def i6a(ix):
     out = []
     for o in ix.ops:
-        if ok(o) and o["op"] in TERMINAL:
+        if ok(o) and o["op"] in TERMINAL and o.get("machine") is not None:  # a point remove (null machine) is sync
             if ix.terminal_record(o) is None:
                 out.append(V("I6a", [o], f"{o['op']} on {o.get('machine')} reached no terminal event within B"))
         elif o.get("t_ack") is None or o["t_ack"] > o["t_req"] + ix.B:

@@ -2,7 +2,8 @@
 
 Heartbeats carry a strictly increasing seq kept in guest memory. For machine m:
 
-I4a  no seq value of m is received from two different workers.
+I4a  no (boot, seq) value of m is received from two different workers
+     (seq restarts when m boots again; resends are removed by the recorder).
 I4b  ordered by R, m's heartbeat stream changes worker at most once per
      completed (status ok) move / back op on m, and each change comes after a
      distinct SWITCHING_OVER of such an op (matched greedily, earliest first,
@@ -29,7 +30,7 @@ def i4a(ix):
     for m, hbs in _hb_by_machine(ix).items():
         first = {}
         for h in hbs:
-            f = first.setdefault(h["seq"], h)
+            f = first.setdefault((h.get("boot"), h["seq"]), h)
             if f.get("worker") != h.get("worker"):
                 out.append(V("I4a", [f, h], f"machine {m} seq {h['seq']} from {f.get('worker')} and {h.get('worker')}"))
     return out

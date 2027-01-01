@@ -2,7 +2,7 @@
 # CLUSTER_EXTRA names a file rendered from this one (the trial workflow fills the images).
 # Keys from https://docs.virtax.dev/setup/services.md and installer/src/spec.rs (v0.1.20:
 # cluster.host_services / cluster.guest_services). @ADDRESS@ is this host's outside address,
-# filled by install.sh; the recorder (matrix/runner.py, prereg recorder_port) listens there.
+# filled by install.sh; the recorder (matrix/runner.py, matrix/run.yaml recorder_port) listens there.
 # `at` + `port` must match BACKSIGHT_HOSTSVC in image/Dockerfile.
 
 [[cluster.guest_services]]

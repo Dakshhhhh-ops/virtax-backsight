@@ -284,7 +284,7 @@ class Sim:
         self.emit("nemesis", self.t, fault="kill", target=f"vmm:{c['m']}", t_send=self.t,
                   pid_map={str(4000 + self.cnt['pid']): [c["m"]]}, trigger="model")
         self.cnt["pid"] += 1
-        self.event(c["m"], "exited", self.t + 0.01)
+        self.event(c["m"], "stopped", self.t + 0.01)
         c["status"] = "dead"
         self.t += 0.011
         self.finish()

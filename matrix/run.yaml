@@ -1,0 +1,30 @@
+# Run configuration for matrix/runner.py: how trials are run, not what counts as a violation.
+# The checker's thresholds are preregistered separately in prereg/prereg.yaml and are never read from here.
+# Unknown keys are refused (matrix/runner.py:RUN_KEYS), so a typo cannot silently fall back to a default.
+
+# Probe OCI image every trial machine boots. Built per run (the trial workflow pushes it and passes --image),
+# so there is no default: a trial without one stops before touching the cluster.
+image: null
+
+workers: 1           # single node: every preregistered row runs on one worker
+wall_s: 90           # a trial's schedule runs for at least this long (seconds)
+settle_s: 5          # quiet time after the schedule before the harness 'settled' marker (seconds)
+recorder_port: 9000  # the recorder's TCP sink; scripts/services.toml points the host service here
+void_fraction: 0.10  # a block with more harness errors than this is voided and run again (docs/method.md)
+seeds: prereg/seeds.txt
+
+# Per-row P/F release override; a row not listed uses the P and F of driver/workloads/r<row>.py.
+rows: {}
+
+# Measurement queue (docs/method.md, prereg/s1_selection.yaml).
+queue:
+  CAL:   # calibration: 10 trials per candidate on its P release, filed under arm CAL, never counted in S1 or S2
+    rows: ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140"]
+    arms: [CAL]
+    n: 10
+    block: 10
+  S1:    # rows committed in prereg/s1.yaml after calibration; 50 per arm in alternating blocks of 10
+    rows_from: prereg/s1.yaml
+    arms: [P, F]
+    n: 50
+    block: 10

@@ -198,7 +198,7 @@ def m12(h, env, p, rng):
     ms = sorted({o["machine"] for o in _ops(h, "create", "fork", "start_from_point")})
     t = max(r["rt"] for r in h) + float(p["B"]) + 1
     ev = {"src": "event", "rt": t, "id": _fresh_id(h, "m12"), "at": round(t, 6), "event_id": "mut-exit",
-          "kind": "machine", "machine": rng.choice(ms), "state": "exited", "raw": {}}
+          "kind": "machine", "machine": rng.choice(ms), "state": "stopped", "raw": {}}
     return h + [ev], env
 
 

@@ -19,6 +19,10 @@ Failures are virtax.VirtaxError subclasses carrying `.failure` (sdk/python/READM
 Lineage: BACKSIGHT_LINEAGE goes in the env at create. A machine from a point cannot take env, so its guest keeps
 the parent's env; its own lineage is carried in the driver record's args.lineage and the label backsight-lineage,
 and the checker maps machine -> lineage through those records.
+
+Record shape (docs/history-schema.md): `machine` is the machine the op acts on; for create, start_from_point and fork
+it is the NEW machine (null if none arrived), with args.lineage its lineage and, for fork, args.parent the machine
+that was captured. Ops that make a machine also carry args.addr, the first net address virtax gave it.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from datetime import timedelta
 
 LINEAGE_ENV = "BACKSIGHT_LINEAGE"
 LINEAGE_LABEL = "backsight-lineage"
+MAKES_MACHINE = ("create", "start_from_point", "fork")
 
 
 def _virtax():
@@ -111,6 +116,8 @@ class Driver:
         for cmd in args.get("exec_before", ()):
             self._exec(client, self.ids[o["machine"]], cmd)
         extra = {}
+        if o["op"] == "fork":
+            extra["parent"] = self.ids.get(o["machine"])
         if args.get("until_waiting"):
             extra["until_met"] = self._until_waiting(client, self.ids[o["machine"]], args["until_waiting"],
                                                      args.get("until_timeout_s", 120))
@@ -128,8 +135,14 @@ class Driver:
             if status is None:
                 raise
         t_ack = self.rec.now()
-        machine = machine or self.ids.get(o["machine"])
+        if o["op"] != "fork":  # a fork's machine is its child, or null when no child arrived
+            machine = machine or self.ids.get(o["machine"])
         point = point or self.ids.get(o["point"])
+        if o["op"] in MAKES_MACHINE:
+            new = args["child"] if o["op"] == "fork" else o["machine"]
+            addr = next(iter(self.addresses.get(new) or ()), None) if machine else None
+            if addr is not None:
+                extra["addr"] = str(addr)
         return self.rec.emit({"src": "driver", "op": o["op"], "op_id": o["op_id"],
                               "args": {**args, **extra, "sym": {"machine": o["machine"], "point": o["point"]}},
                               "t_req": t_req, "t_ack": t_ack, "status": status, "machine": machine, "point": point})
@@ -230,9 +243,7 @@ class Driver:
         start = client.image.point(p.id, timeout=self.bound)
         r = client.machine.create(start, name=f"backsight-{a['child']}", labels={LINEAGE_LABEL: a["lineage"]},
                                   **self._wait())
-        child = self._arrived_id(a["child"], r)
-        o["args"]["child_id"] = child
-        return r, None, p.id
+        return r, self._arrived_id(a["child"], r), p.id
 
     def _move(self, client, o):
         mid = self.ids[o["machine"]]

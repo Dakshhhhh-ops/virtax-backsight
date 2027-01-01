@@ -13,8 +13,9 @@ I3a  forall disk_read r of lineage L: let b = the latest op t_req or fault
      Unflushed records may be missing.
 I3b  forall disk_read r: fresh_nonzero(r) = {}  (every block of a new, grown
      or recycled extent reads zero or as a record of this lineage).
-I3c  forall disk_read r carrying m_s (the last flushed seq read from the
-     memory canary header of the same machine): prefix_end(r) >= m_s(r).
+I3c  forall disk_read r carrying m_s (the last seq whose fsync had returned,
+     as this copy's memory holds it at the readback): prefix_end(r) >= m_s(r)
+     (memory may not be newer than its disk; 0 on a cold boot).
 """
 from bisect import bisect_left
 from ._history import V

@@ -76,7 +76,7 @@ def test_i1a():
 
 
 def test_i1b():
-    h = H(); h.settled(0.5); clock(h, 1.0, 1, real=1.04); clock(h, 1.1, 2, real=1.13, rtt=0.1)
+    h = H(); h.settled(0.5); clock(h, 1.0, 1, real=1.04); clock(h, 1.1, 2, real=1.13, rtt=100_000_000)
     assert run(c1.i1b, h) == []
     h = H(); h.settled(0.5); clock(h, 1.0, 1, real=0.8)
     fails(c1.i1b, "I1b", h)
@@ -284,14 +284,14 @@ def test_i6a():
 def test_i6a_prime():
     h = H(); stopped(h)
     h.add("nemesis", 5.0, fault="kill", target="vmm:m2", t_send=5.0, pid_map={"41": ["m2"]}, trigger="t")
-    h.ev("m2", "exited", 5.01)
+    h.ev("m2", "stopped", 5.01)
     assert run(c6.i6a_prime, h) == []
-    h = H(); h.ev("m2", "exited", 5.01)
+    h = H(); h.ev("m2", "stopped", 5.01)
     fails(c6.i6a_prime, "I6a'", h)
     h = H(); h.add("nemesis", 5.0, fault="kill", target="vmm:m3", t_send=5.0, pid_map={"41": ["m3"]}, trigger="t")
-    h.ev("m2", "exited", 5.01)  # the fault hit another machine
+    h.ev("m2", "stopped", 5.01)  # the fault hit another machine
     fails(c6.i6a_prime, "I6a'", h)
-    h = H(); h.op("stop", "m2", 1.0, 1.004); h.ev("m2", "exited", 1.0 + P["B"] + 1)  # cause too old
+    h = H(); h.op("stop", "m2", 1.0, 1.004); h.ev("m2", "stopped", 1.0 + P["B"] + 1)  # cause too old
     fails(c6.i6a_prime, "I6a'", h)
 
 
