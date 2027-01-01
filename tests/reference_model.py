@@ -15,7 +15,9 @@ nothing more:
   the op settles, all within 2*pi;
 - Cluster/Events duplicated on stream resume, several events sharing one 'at';
 - in-process PRNG state copied unchanged into children (not reseeded);
-- nemesis kill of a vmm (machine exits, pid_map names it) and netem.
+- nemesis kill of a vmm (machine exits, pid_map names it) and netem;
+- an echo client per copy: one echo_req per copy token (fresh in every child),
+  replies reach only the copy whose token they carry.
 Latency assumption: a canary_g report reaches the recorder faster than a
 capture is acked (<= 0.5 ms vs >= 4 ms), which the I2b window relies on.
 """
@@ -137,8 +139,11 @@ class Sim:
         for c in self.running():
             if c in extra or self.r.random() < 0.3:
                 self.probe(c, "size", self.t + 0.0001, mem_bytes=1 << 30, disk_bytes=c["disk"])
-            if self.r.random() < 0.3:
-                self.probe(c, "echo", self.t + 0.0002, addr=c["addr"])
+            if self.r.random() < 0.3:  # echo client: announce the copy's token once, then replies to it
+                if not c["req"]:
+                    self.probe(c, "echo_req", self.t + 0.00015, token=c["tok"])
+                    c["req"] = True
+                self.probe(c, "echo", self.t + 0.0002, token=c["tok"])
         self.t += 0.001
 
     def readback(self, c, first):
@@ -150,7 +155,8 @@ class Sim:
     def _copy(self, m, L, w, addr, src):
         return dict(m=m, L=L, w=w, prev_w=w, status="running", mono=src["mono"], seq=src["seq"], g=src["g"],
                     segs=src["segs"] + [(src["g"], L)], written=self.r.randint(src["flushed"], src["written"]),
-                    flushed=0, ms=src["ms"], disk=src["disk"], addr=addr, prng=src["prng"])
+                    flushed=0, ms=src["ms"], disk=src["disk"], addr=addr, prng=src["prng"],
+                    tok=self.new("tok") + "-" + addr, req=False)
 
     def create(self):
         self.t += 0.001
@@ -161,7 +167,7 @@ class Sim:
         w = self.r.choice(WORKERS)
         self.copies[m] = dict(m=m, L=L, w=w, prev_w=w, status="running", mono=self.r.randint(1, 10**6) * 1000,
                               seq=0, g=0, segs=[(0, L)], written=0, flushed=0, ms=0, disk=1 << 30, addr=addr,
-                              prng=self.r.getrandbits(64))
+                              prng=self.r.getrandbits(64), tok=self.new("tok") + "-" + addr, req=False)
         self.finish()
         return self.copies[m]
 

@@ -1,11 +1,12 @@
 //! backsight-probe: the in-guest side of Backsight. Records follow docs/history-schema.md (src=probe).
 //!
-//!   backsight-probe run [--to ADDR:PORT] [--disk PATH] [--state DIR] [--lie NAME]...
+//!   backsight-probe run [--to ADDR:PORT] [--disk PATH] [--state DIR] [--echo HOST:PORT] [--lie NAME]...
 //!   backsight-probe guest-service [--state DIR] <socket>     (init adds the socket path last)
 //!   backsight-probe hook <before-capture|after-start-from-point|after-wake> [--state DIR]
 //!
 //! `run` is the machine's command. Env: BACKSIGHT_LINEAGE (set by the driver), BACKSIGHT_HOSTSVC
-//! (the host service's `at` address and port), BACKSIGHT_DISK.
+//! (the host service's `at` address and port), BACKSIGHT_DISK, BACKSIGHT_ECHO (the echo peer, I6b;
+//! no echo client without it).
 //!
 //! `--disk` / BACKSIGHT_DISK is a device path (/dev/vdc) or the virtax name of a block device
 //! (the BlockDevice `name` the machine was given, e.g. `backsight`), which virtax sets as the
@@ -15,6 +16,8 @@
 mod canary;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // the disk thread is Linux-only
 mod disklog;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // the echo thread is Linux-only
+mod echo;
 mod guest;
 #[allow(dead_code)] // the WhoIs client half is used by hostsvc, which includes this file
 mod h2;
@@ -47,6 +50,9 @@ struct Opts {
     read_ms: u64,
     fresh_blocks: u64,
     buffer_max: usize,
+    size_ms: u64,
+    echo: Option<String>,
+    echo_port: u64,
 }
 
 fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
@@ -64,6 +70,9 @@ fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
         read_ms: 1000,
         fresh_blocks: 1024,
         buffer_max: 1_000_000,
+        size_ms: 5000,
+        echo: env("BACKSIGHT_ECHO").filter(|e| !e.is_empty()),
+        echo_port: echo::DEFAULT_PORT as u64,
     };
     let mut rest = vec![];
     let mut it = args.iter();
@@ -98,6 +107,9 @@ fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
             "--read-ms" => o.read_ms = num(&v)?,
             "--fresh-blocks" => o.fresh_blocks = num(&v)?,
             "--buffer-max" => o.buffer_max = num(&v)? as usize,
+            "--size-ms" => o.size_ms = num(&v)?,
+            "--echo" => o.echo = Some(v),
+            "--echo-port" => o.echo_port = num(&v)?.min(u16::MAX as u64),
             _ => return Err(format!("unknown flag {k}")),
         }
     }
@@ -194,6 +206,13 @@ fn run(mut o: Opts) -> std::io::Result<()> {
     if o.disk.is_some() {
         spawn("disk", { let (sh, o) = (sh.clone(), o.clone()); move || disk(&sh, &o) });
     }
+    #[cfg(target_os = "linux")]
+    if let Some(peer) = o.echo.clone() {
+        spawn("echo", { let (sh, port) = (sh.clone(), o.echo_port as u16); move || {
+            let nonce = || sys::entropy32().map(|b| u64::from_le_bytes(b[..8].try_into().unwrap())).unwrap_or(0);
+            echo::run(&peer, port, &sh.epoch, &sh.lies, nonce, |k, v| sh.emit(k, v))
+        } });
+    }
     writer(&sh, &o);
     Ok(())
 }
@@ -239,6 +258,7 @@ fn writer(sh: &Shared, o: &Opts) {
             }
         }
         if last_read.elapsed() >= Duration::from_millis(o.read_ms) {
+            lie::torn_region(&sh.lies, &mut c);
             sh.emit("canary_read", read_record(&c, false));
             last_read = Instant::now();
         }
@@ -320,23 +340,25 @@ fn read_record(c: &canary::Canary, before_first_write: bool) -> Value {
     json!({"pages": pages, "before_first_write": before_first_write})
 }
 
-/// Heartbeat every pi, clock every clock_ms, size every 5 s and on each new copy.
+/// Heartbeat every pi, clock every clock_ms, size every size_ms and on each new copy.
 fn ticker(sh: &Shared, o: &Opts) {
     let mut prev_mono = None;
     let mut last_clock = Instant::now() - Duration::from_secs(3600);
     let mut last_size = last_clock;
     let mut seen_epoch = u64::MAX;
+    let mut fast_from = None;
     loop {
-        sh.emit("heartbeat", json!({}));
+        sh.emit("heartbeat", lie::heartbeat_fields(&sh.lies));
         if last_clock.elapsed() >= Duration::from_millis(o.clock_ms) {
-            let s = sys::sample();
-            let mono = lie::clock(&sh.lies, prev_mono, s.mono);
+            let mut s = sys::sample();
+            s.real = lie::real(&sh.lies, s.real);
+            let mono = lie::clock(&sh.lies, prev_mono, s.mono, &mut fast_from);
             prev_mono = Some(s.mono.max(mono));
             sh.emit("clock", clock_record(mono, &s, sh.rtt_ns.load(Ordering::SeqCst)));
             last_clock = Instant::now();
         }
         let e = sh.epoch.load(Ordering::SeqCst);
-        if e != seen_epoch || last_size.elapsed() >= Duration::from_secs(5) {
+        if e != seen_epoch || last_size.elapsed() >= Duration::from_millis(o.size_ms) {
             seen_epoch = e;
             let disk = disk_bytes(o);
             sh.emit("size", json!({"mem_bytes": sys::mem_bytes(), "disk_bytes": lie::disk_size(&sh.lies, disk)}));
@@ -370,7 +392,7 @@ fn timer(sh: &Shared, o: &Opts) {
     let d = o.timer_ms as i64 * 1_000_000;
     loop {
         match sys::timer_once(d) {
-            Ok((t0, t1)) => sh.emit("timer", json!({"t0": t0, "d": d, "t1": t1})),
+            Ok((t0, t1)) => sh.emit("timer", json!({"t0": t0, "d": d, "t1": lie::timer_t1(&sh.lies, t1)})),
             Err(e) => eprintln!("backsight timer: {e}"),
         }
         thread::sleep(Duration::from_secs(1));
@@ -428,11 +450,14 @@ fn disk(sh: &Shared, o: &Opts) {
             if let Ok(true) = lie::drop_flushed(&sh.lies, &mut d, s) {
                 eprintln!("backsight liar: dropped flushed record {s}");
             }
+            if let Ok(true) = lie::dirty_fresh(&sh.lies, &mut d, s, h.as_ref().map_or(0, |x| x.zeroed_to)) {
+                eprintln!("backsight liar: foreign record in fresh block {}", s + 2);
+            }
             let now = d.blocks().unwrap_or(0);
             let grown = (now > last_blocks).then_some(last_blocks);
             last_blocks = now;
             // I3c: the last flushed seq this copy's memory holds, against what its disk holds.
-            let m_s = s;
+            let m_s = lie::memory_seq(&sh.lies, s);
             let zeroed_to = h.as_ref().map_or(0, |x| x.zeroed_to);
             match disklog::readback(&mut d, &sh.lineage(), s, zeroed_to, o.fresh_blocks, grown) {
                 Ok(r) => {

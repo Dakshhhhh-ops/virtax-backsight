@@ -16,15 +16,19 @@ I6b   Record agrees with guest, over settled instants t:
         the latest ok create / fork / start_from_point / grow op on m);
       - no heartbeat of m arrives later than t_settle(e) + 2*pi, where e is
         m's latest event and its state is a leave-running state;
-      - an `echo` record for address X is answered by the machine that holds X
-        (the latest ok create / fork / start_from_point with args.addr = X,
-        not removed since).
+      - (at every instant, settled or not) an `echo` record carrying token T is
+        received by a machine that issued T: issuers(T) = {machine of every
+        `echo_req` with token T}; the echo's machine must be in issuers(T).
+        A reply answers the request its token names, so after #2979's address
+        re-use the new machine receiving the old machine's replies is caught
+        even though it now holds the address. Echoes whose token no recorded
+        echo_req names, and records the host service could not attribute
+        (machine null), are not judged: they can hide a violation, not make one.
       Not checked: "API says running but the probe is silent".
-      Weakened (docs/history-schema.md): no producer emits `echo` (the probe
-      has no echo client and the harness no echo peer), and the driver emits
-      no args.disk_bytes (it does not give the probe its disk, so it cannot
-      say which disk the guest measures); those two parts judge nothing until
-      a producer records them. Heartbeat agreement is fully checked.
+      Weakened (docs/history-schema.md): the driver emits no args.disk_bytes
+      (it does not give the probe its disk, so it cannot say which disk the
+      guest measures); that part judges nothing until it does. Heartbeat and
+      echo agreement are fully checked.
 I6c   Hygiene. If every created machine has an ok remove, with t_rm = the
       last remove ack: some harness record carrying pool_used with R in
       [t_rm, t_rm + B] has |pool_used - env.pool_baseline| <= delta_pool.
@@ -81,21 +85,16 @@ def i6b(ix):
         if ev and ev[-1].get("state") in LEAVE_STATES and h["rt"] > ix.leave_settle_t(ev[-1]) + 2 * ix.pi:
             out.append(V("I6b", [ev[-1], h], f"API says {ev[-1].get('state')} but the guest heartbeats"))
 
-    holds, removed = defaultdict(list), {}
-    for o in ix.ops:
-        if ok(o) and o["op"] in _HOLD_OPS and (o.get("args") or {}).get("addr") is not None:
-            holds[o["args"]["addr"]].append(o)
-        if ok(o) and o["op"] == "remove":
-            removed.setdefault(o.get("machine"), o.get("t_ack") or o["t_req"])
+    issuers, first_req = defaultdict(set), {}
+    for q in ix.probe["echo_req"]:
+        if q.get("machine") is not None:
+            issuers[q.get("token")].add(q["machine"])
+            first_req.setdefault((q.get("token"), q["machine"]), q)
     for r in ix.probe["echo"]:
-        if not ix.settled(r["rt"]):
-            continue
-        h = [o for o in holds.get(r.get("addr"), []) if o["t_req"] <= r["rt"]]
-        holder = h[-1].get("machine") if h else None
-        if holder is not None and removed.get(holder, float("inf")) < r["rt"]:
-            holder = None
-        if holder != r.get("machine"):
-            out.append(V("I6b", [r], f"echo to {r.get('addr')} answered by {r.get('machine')}, API holder {holder}"))
+        who, m = issuers.get(r.get("token")), r.get("machine")
+        if who and m is not None and m not in who:
+            reqs = [first_req[(r["token"], w)] for w in sorted(who)]
+            out.append(V("I6b", [r, *reqs], f"{m} received the reply to {sorted(who)}'s echo request {r['token']}"))
     return out
 
 

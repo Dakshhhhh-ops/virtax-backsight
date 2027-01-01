@@ -1,7 +1,8 @@
-//! Liar modes for end-to-end self-tests: each makes the probe break exactly one invariant, so
-//! the checker must flag it under that clause. Every lie is armed by the first hook the probe
-//! processes (capture, start from a point, wake), so a shrunk schedule ends at the op that set
-//! it off.
+//! Liar modes for end-to-end self-tests: each makes the probe report a false observation aimed
+//! at one checker clause, so the checker must flag it under that clause (tests/test_liars_e2e.py
+//! runs every lie through the recorder and the checker; a few lies imply a second clause by
+//! construction, listed there). Every lie is armed by the first hook the probe processes
+//! (capture, start from a point, wake), so a shrunk schedule ends at the op that set it off.
 
 use crate::canary::{Canary, M};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,24 +10,40 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lie {
     ClockBack,     // I1a
+    RealSkew,      // I1b
+    ClockFast,     // I1c
+    LateTimer,     // I1d
     ForeignTag,    // I2a
     TornCut,       // I2b
-    DropFlushed,   // I3a
-    DupHeartbeat,  // I4a
+    TornRegion,    // I2c
+    DropFlushed,   // I3a (and I3c: the memory still holds the lost seq)
+    DirtyFresh,    // I3b
+    MemoryAhead,   // I3c
+    DupHeartbeat,  // I4a (and I4b: the forged lines are worker changes without a move)
+    ClaimWorker,   // I4b
     FixedEntropy,  // I5
     FakeExit,      // I6a'
-    FakeSize,      // I6b
+    FakeSize,      // I6b (size)
+    EchoStale,     // I6b (echo)
 }
 
-pub const ALL: [(&str, Lie); 8] = [
+pub const ALL: [(&str, Lie); 16] = [
     ("clock-back", Lie::ClockBack),
+    ("real-skew", Lie::RealSkew),
+    ("clock-fast", Lie::ClockFast),
+    ("late-timer", Lie::LateTimer),
     ("foreign-tag", Lie::ForeignTag),
     ("torn-cut", Lie::TornCut),
+    ("torn-region", Lie::TornRegion),
     ("drop-flushed", Lie::DropFlushed),
+    ("dirty-fresh", Lie::DirtyFresh),
+    ("memory-ahead", Lie::MemoryAhead),
     ("dup-heartbeat", Lie::DupHeartbeat),
+    ("claim-worker", Lie::ClaimWorker),
     ("fixed-entropy", Lie::FixedEntropy),
     ("fake-exit", Lie::FakeExit),
     ("fake-size", Lie::FakeSize),
+    ("echo-stale", Lie::EchoStale),
 ];
 
 pub fn parse(s: &str) -> Result<Lie, String> {
@@ -36,12 +53,20 @@ pub fn parse(s: &str) -> Result<Lie, String> {
 pub const FORGED_WORKER: &str = "backsight-forged-worker";
 pub const FAKE_SIZE_EXTRA: u64 = 1 << 20;
 pub const FIXED_ENTROPY: [u8; 32] = [0x42; 32];
+/// I1b: how far the liar's CLOCK_REALTIME is off, ns (far above any epsilon_rt).
+pub const REAL_SKEW_NS: i64 = 5_000_000_000;
+/// I1c: how many times faster than the real monotonic clock the liar's runs once armed.
+pub const CLOCK_FAST: i64 = 10;
+/// I1d: how late the liar's one late timer claims to fire, ns.
+pub const LATE_TIMER_NS: i64 = 1_000_000_000;
+/// I3b: lineage of the record the liar plants in a fresh block.
+pub const FOREIGN_LINEAGE: &str = "backsight-foreign";
 
 #[derive(Default)]
 pub struct Lies {
     set: Vec<Lie>,
     armed: AtomicBool,
-    fired: [AtomicBool; 8],
+    fired: [AtomicBool; ALL.len()],
 }
 
 impl Lies {
@@ -62,10 +87,56 @@ impl Lies {
 }
 
 /// I1a: report one monotonic sample 1 ns below the one before it.
-pub fn clock(lies: &Lies, prev_mono: Option<i64>, mono: i64) -> i64 {
+/// I1c: from the first sample after arming (`fast_from`), report a clock running CLOCK_FAST times
+/// the real rate, as a guest clock that kept running through a suspension would look; it stays
+/// monotonic, so only the suspension clause sees it.
+pub fn clock(lies: &Lies, prev_mono: Option<i64>, mono: i64, fast_from: &mut Option<i64>) -> i64 {
+    if lies.on(Lie::ClockFast) {
+        let m0 = *fast_from.get_or_insert(mono);
+        return m0 + CLOCK_FAST * (mono - m0);
+    }
     match prev_mono {
         Some(p) if lies.take(Lie::ClockBack) => p - 1,
         _ => mono,
+    }
+}
+
+/// I1b: CLOCK_REALTIME off by REAL_SKEW_NS from arming on (a clock not stepped after a restore).
+pub fn real(lies: &Lies, real: i64) -> i64 {
+    if lies.on(Lie::RealSkew) {
+        real + REAL_SKEW_NS
+    } else {
+        real
+    }
+}
+
+/// I1d: one timer record claims it fired LATE_TIMER_NS after its deadline.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn timer_t1(lies: &Lies, t1: i64) -> i64 {
+    if lies.take(Lie::LateTimer) {
+        t1 + LATE_TIMER_NS
+    } else {
+        t1
+    }
+}
+
+/// I4b: from arming on, every heartbeat claims a forged worker. One stream, no seq repeated: the
+/// checker sees one worker change with no move. Honoured only under trust_worker_claim.
+pub fn heartbeat_fields(lies: &Lies) -> serde_json::Value {
+    if lies.on(Lie::ClaimWorker) {
+        serde_json::json!({"worker_claim": FORGED_WORKER})
+    } else {
+        serde_json::json!({})
+    }
+}
+
+/// I3c: the readback reports a memory m_s one past what fsync confirmed (memory newer than disk).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn memory_seq(lies: &Lies, s: u64) -> u64 {
+    if s > 0 && lies.take(Lie::MemoryAhead) {
+        s + 1
+    } else {
+        s
     }
 }
 
@@ -82,8 +153,18 @@ pub fn foreign_tag(lies: &Lies, c: &mut Canary) {
 /// I2b: before the copy's first read, roll one mid-window page back to its value one window
 /// (M writes) older. Not the newest page: rolling that back is just the cut at g - 1.
 pub fn torn_cut(lies: &Lies, c: &mut Canary) {
+    tear(lies, Lie::TornCut, c);
+}
+
+/// I2c: the same tear, before the first periodic read after the hook (a page that lost its last
+/// write across a wake or a move).
+pub fn torn_region(lies: &Lies, c: &mut Canary) {
+    tear(lies, Lie::TornRegion, c);
+}
+
+fn tear(lies: &Lies, l: Lie, c: &mut Canary) {
     let m = M as u64;
-    if c.g >= 2 * m && lies.take(Lie::TornCut) {
+    if c.g >= 2 * m && lies.take(l) {
         let g = c.g - m / 2;
         let p = Canary::page_of(g);
         let l = c.read_tag(p).map(|t| t.0).unwrap_or_default();
@@ -120,6 +201,22 @@ pub fn drop_flushed<D: crate::disklog::Dev>(lies: &Lies, d: &mut D, last_flushed
     Ok(true)
 }
 
+/// I3b: before the readback, plant another lineage's valid record in the zeroed window past the
+/// log (block last_flushed + 2, leaving block last_flushed + 1 zero so the prefix still ends at
+/// last_flushed), as a recycled extent that was not zeroed would hold.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn dirty_fresh<D: crate::disklog::Dev>(lies: &Lies, d: &mut D, last_flushed: u64, zeroed_to: u64) -> std::io::Result<bool> {
+    let b_at = last_flushed + 2; // record seq b lives in block b
+    if b_at >= zeroed_to.min(d.blocks()?) || !lies.take(Lie::DirtyFresh) {
+        return Ok(false);
+    }
+    let mut b = vec![0u8; crate::disklog::BLOCK];
+    crate::disklog::encode(FOREIGN_LINEAGE, b_at, &mut b);
+    d.write(b_at, &b)?;
+    d.sync()?;
+    Ok(true)
+}
+
 /// I4a: a heartbeat line for the second connection, repeating a seq the real stream already
 /// used. The host service honours `worker_claim` only when started with trust_worker_claim
 /// (self-test clusters), so the checker sees one seq from two workers.
@@ -151,7 +248,9 @@ mod tests {
     #[test]
     fn nothing_lies_before_arming() {
         let x = Lies::new(ALL.iter().map(|a| a.1).collect());
-        assert_eq!(clock(&x, Some(10), 20), 20);
+        assert_eq!(clock(&x, Some(10), 20, &mut None), 20);
+        assert_eq!((real(&x, 7), timer_t1(&x, 7), memory_seq(&x, 7)), (7, 7, 7));
+        assert_eq!(heartbeat_fields(&x), serde_json::json!({}));
         assert_eq!(disk_size(&x, 5), 5);
         let mut c = Canary::default();
         c.step("L");
@@ -162,8 +261,56 @@ mod tests {
     #[test]
     fn clock_back_is_one_ns_back_once() {
         let x = armed(Lie::ClockBack);
-        assert_eq!(clock(&x, Some(100), 200), 99);
-        assert_eq!(clock(&x, Some(200), 300), 300);
+        assert_eq!(clock(&x, Some(100), 200, &mut None), 99);
+        assert_eq!(clock(&x, Some(200), 300, &mut None), 300);
+    }
+
+    #[test]
+    fn clock_fast_runs_fast_and_monotonic() {
+        let x = armed(Lie::ClockFast);
+        let mut from = None;
+        assert_eq!(clock(&x, None, 1000, &mut from), 1000);
+        assert_eq!(clock(&x, Some(1000), 1020, &mut from), 1000 + CLOCK_FAST * 20);
+        assert_eq!(clock(&x, Some(1200), 1030, &mut from), 1000 + CLOCK_FAST * 30);
+    }
+
+    #[test]
+    fn skew_late_timer_memory_ahead_claim() {
+        assert_eq!(real(&armed(Lie::RealSkew), 1), 1 + REAL_SKEW_NS);
+        let t = armed(Lie::LateTimer);
+        assert_eq!((timer_t1(&t, 5), timer_t1(&t, 5)), (5 + LATE_TIMER_NS, 5));
+        let m = armed(Lie::MemoryAhead);
+        assert_eq!((memory_seq(&m, 0), memory_seq(&m, 9), memory_seq(&m, 9)), (0, 10, 9));
+        assert_eq!(heartbeat_fields(&armed(Lie::ClaimWorker))["worker_claim"], FORGED_WORKER);
+    }
+
+    #[test]
+    fn torn_region_tears_once() {
+        let x = armed(Lie::TornRegion);
+        let mut c = Canary::default();
+        for _ in 0..700 {
+            c.step("L");
+        }
+        torn_cut(&x, &mut c); // another lie's hook: no effect
+        assert_eq!(consistent_cut(&c.read_all()), Some(700));
+        torn_region(&x, &mut c);
+        assert_eq!(consistent_cut(&c.read_all()), None);
+    }
+
+    #[test]
+    fn dirty_fresh_leaves_prefix_and_dirties_fresh_window() {
+        let x = armed(Lie::DirtyFresh);
+        let mut d = MemDev(vec![0u8; 64 * BLOCK]);
+        let mut b = vec![0u8; BLOCK];
+        for s in 1..=8 {
+            disklog::encode("L", s, &mut b);
+            d.write(s, &b).unwrap();
+        }
+        assert!(!dirty_fresh(&armed(Lie::DirtyFresh), &mut d, 8, 10).unwrap(), "block 10 is past the zeroed window");
+        assert!(dirty_fresh(&x, &mut d, 8, 17).unwrap());
+        assert!(!dirty_fresh(&x, &mut d, 8, 17).unwrap());
+        let r = readback(&mut d, "L", 8, 17, 8, None).unwrap();
+        assert_eq!((r.prefix_end, r.valid, r.fresh_nonzero), (8, true, vec![10]));
     }
 
     #[test]

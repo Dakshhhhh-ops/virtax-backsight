@@ -304,12 +304,20 @@ def created(h):
 
 
 def test_i6b():
-    h = H(); created(h); h.pr("size", 1.2, mem_bytes=1, disk_bytes=1024); h.pr("echo", 1.2, addr="X")
+    h = H(); created(h); h.pr("size", 1.2, mem_bytes=1, disk_bytes=1024)
+    h.pr("echo_req", 1.15, token="t1"); h.pr("echo", 1.2, token="t1"); h.pr("echo", 1.0, token="t1")  # unsettled is fine
+    h.pr("echo", 1.2, m="m2", token="nobody-asked")  # no echo_req names it: not judged
+    h.pr("echo", 1.2, m=None, token="t1")  # unattributed: not judged
     h.op("grow", "m1", 1.3, 1.31, args={"disk_bytes": 2048}); h.pr("size", 1.305, disk_bytes=1)  # unsettled
     assert run(c6.i6b, h) == []
     h = H(); created(h); h.pr("size", 1.2, mem_bytes=1, disk_bytes=4096)
     fails(c6.i6b, "I6b", h)
-    h = H(); created(h); h.pr("echo", 1.2, m="m2", addr="X")
+    h = H(); created(h); h.pr("echo_req", 1.15, token="t1"); h.pr("echo", 1.2, m="m2", token="t1")
+    fails(c6.i6b, "I6b", h)
+    # #2979: m1 asked, is removed, m2 is given m1's address and receives m1's flow; m2 holds the address now
+    h = H(); created(h); h.pr("echo_req", 1.15, token="t1"); h.op("remove", "m1", 1.5, 1.504); h.ev("m1", "removed", 1.503)
+    h.op("create", "m3", 1.6, 1.604, args={"addr": "X", "lineage": "L3"}); h.ev("m3", "running", 1.603); h.settled(1.7)
+    h.pr("echo", 1.8, m="m3", token="t1")
     fails(c6.i6b, "I6b", h)
     h = H(); ts = stopped(h); h.settled(ts + 0.001); hb(h, ts + 3 * P["pi"], 10)
     fails(c6.i6b, "I6b", h)

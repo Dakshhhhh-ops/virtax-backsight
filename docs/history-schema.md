@@ -7,6 +7,7 @@ Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are f
 - `src=driver`  : `op` (create|capture|start_from_point|fork|move|back|hibernate|wake|stop|start|remove|pause|resume|grow|plug|unplug), `op_id`, `args` (obj), `t_req`, `t_ack`, `status` (ok|error:<code>), `machine` (id or null), `point` (id or null).
     - `machine` is the machine the op acts on. For create, start_from_point and fork it is the NEW machine (null if none arrived); `args.lineage` is its lineage; for fork `args.parent` is the captured machine and `point` the point taken.
     - create / start_from_point / fork carry `args.addr` (first net address virtax gave the new machine) when it has one.
+    - create with `args.echo: true` gives the machine `BACKSIGHT_ECHO` (the driver's echo peer, `driver/echo_peer.py`).
     - `remove` with `machine` null is a point remove (synchronous; judged on its ack).
     - `args.disk_bytes` is NOT emitted (see "Weakened clauses").
 - `src=event`   : virtax Cluster/Events record: `at`, `event_id`, `kind` (the SDK's `wire` name), `machine`, `state`, `raw` (obj). Dedupe key (`at`,`event_id`), first receipt kept.
@@ -29,6 +30,8 @@ Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are f
         - `heartbeat`: (seq only)
         - `entropy`: `sample` (hex, 32 bytes from getrandom in the after-start-from-point / after-wake hook)
         - `size`: `mem_bytes`, `disk_bytes` (BLKGETSIZE64 of the probe's disk, 0 without one)
+        - `echo_req`: `token` (the echo client's current request token, once per new token; only when the machine has `BACKSIGHT_ECHO`, i.e. its create had `args.echo`). A token is `<16 hex nonce>-<address the copy sends from>`; the nonce is fresh per probe process and per new copy.
+        - `echo`: `token` (carried by a datagram received on the echo port, from anyone; at most 96 bytes of `[0-9a-fA-F.:-]`). I6b: the receiving `machine` must be one that sent an `echo_req` with that token.
 - `src=harness` : `kind` (trial_start|settled|pool|trial_end|void), `row`, `arm`, `release`, `seed`, `schedule_hash`.
     - `trial_start` and `pool` carry `pool_used` (virtax `Totals.pool_used`, bytes) when the API gives it. `pool` records are sampled once a second after cleanup, for up to B or until usage is within `delta_pool` of the baseline.
 
@@ -43,7 +46,6 @@ A copy is (`machine`, `lineage`, `boot`) for the per-copy clock clauses (I1a, I1
 
 ## Weakened clauses (a producer cannot give the value today)
 
-- I6b echo: no producer emits `kind=echo` (the probe has no UDP echo client and the harness runs no echo peer). The sub-clause judges nothing, so row #2979 is not detectable. A proper version also needs the predicate keyed on which request a reply answers (network + address, or a per-copy nonce echoed back), not only on the API holder of the address: after #2979's re-use, the new machine IS the API holder.
 - I6b size: the driver emits no `args.disk_bytes`, because it does not give the probe its disk (`BACKSIGHT_DISK` / `--disk` are not set by the driver) and so cannot say which disk the guest measures. The sub-clause judges nothing until the driver both assigns the probe's disk and records its API size.
 - I1b: `rtt` covers only the probe -> host-service leg; the host-service -> recorder leg must fit in `epsilon_rt`. Without a measured `rtt` the allowance is 0.
 - I6c: judges nothing when the API gives no `pool_used` (no baseline, or no `pool` record).

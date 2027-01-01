@@ -1,6 +1,6 @@
 # virtax-backsight
 
-Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 19 classes of injected history corruption under the right clause and stay silent on 9 classes of legal but unusual behaviour, and the in-guest probe has liar modes that each break one invariant. The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
+Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 19 classes of injected history corruption under the right clause and stay silent on 10 classes of legal but unusual behaviour, and the in-guest probe has liar modes that each break one invariant. The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
 
 ## How it fits together
 
@@ -70,7 +70,7 @@ Release gate (`results/gate/gate.json`): 17 of 20 releases usable; not usable: 0
 
 **No campaign results yet.** No calibration, S1 or release-level trial has been recorded under `results/raw/`, so no detection claim is made.
 
-Checker self-test, not a campaign result: 1140/1140 killing-mutant histories flagged under the mutant's own clause (19 classes), 0/498 equivalent-mutant histories flagged (9 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
+Checker self-test, not a campaign result: 1140/1140 killing-mutant histories flagged under the mutant's own clause (19 classes), 0/558 equivalent-mutant histories flagged (10 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
 
 Every ground-truth row and why it has or has not run: [`results/tables/rows.md`](results/tables/rows.md).
 <!-- results:end -->

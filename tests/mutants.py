@@ -213,6 +213,7 @@ def m13(h, env, p, rng):
 
 
 def m14(h, env, p, rng):
+    """A reply to one copy's echo request received by another machine (#2979: the old flow reaches the address's new holder)."""
     echoes = _kind(h, "echo")
     ms = sorted({o["machine"] for o in _ops(h, "create", "fork", "start_from_point")})
     if not echoes or len(ms) < 2:
@@ -428,6 +429,18 @@ def e_failed_move_stays(h, env, p, rng):
     return h + add, env
 
 
+def e_echo_replies_later(h, env, p, rng):
+    """The peer keeps answering a flow: more replies to a copy's own token, some arriving unsettled, after later ops."""
+    echoes = _kind(h, "echo")
+    if not echoes:
+        return None
+    t_end = max(r["rt"] for r in h)
+    add = [dict(r, id=_fresh_id(h, f"echo{k}"), rt=rng.uniform(r["rt"], t_end))
+           for k, r in enumerate(rng.sample(echoes, min(3, len(echoes))))]
+    return h + add, env
+
+
+
 KILLING = {
     "M1": (m1, "I1a"), "M2": (m2, "I2a"), "M3": (m3, "I2b"), "M4": (m4, "I2c"), "M5": (m5, "I3a"),
     "M6": (m6, "I3c"), "M7": (m7, "I3b"), "M8": (m8, "I4a"), "M9": (m9, "I4c"), "M10": (m10, "I5"),
@@ -440,4 +453,5 @@ EQUIVALENT = {
     "delay_within_epsilon": e_delay_within_eps,
     "realtime_within_rtt": e_realtime_within_rtt, "suspend_slack": e_suspend_slack,
     "timer_edges": e_timer_edges, "failed_move_stays": e_failed_move_stays,
+    "echo_replies_later": e_echo_replies_later,
 }

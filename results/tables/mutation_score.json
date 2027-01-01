@@ -1,7 +1,7 @@
 {
   "base_histories": 60,
   "equivalent": {
-    "applied": 498,
+    "applied": 558,
     "flagged": 0,
     "per_mutant": {
       "add_k_inflight_heartbeats": {
@@ -20,6 +20,11 @@
         "flagged": 0
       },
       "duplicate_events": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "echo_replies_later": {
         "applied": 60,
         "clauses": {},
         "flagged": 0
@@ -184,6 +189,6 @@
     },
     "score": 1.0
   },
-  "mutated_histories": 1638,
+  "mutated_histories": 1698,
   "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)"
 }

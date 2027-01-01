@@ -148,6 +148,18 @@ mod tests {
         );
     }
 
+    /// The echo kinds (probe/src/echo.rs) in the form checker/i6_settle.py reads: only `token`.
+    #[test]
+    fn echo_kinds_wire_form() {
+        for k in ["echo_req", "echo"] {
+            let p = pending("L1", k, json!({"token": "00000000000000ab-10.64.0.7"}));
+            assert_eq!(
+                encode("b1", 3, &p, false),
+                format!("{{\"boot\":\"b1\",\"kind\":\"{k}\",\"lineage\":\"L1\",\"seq\":3,\"src\":\"probe\",\"token\":\"00000000000000ab-10.64.0.7\"}}\n")
+            );
+        }
+    }
+
     #[test]
     fn seq_strictly_increases_and_acks_drop() {
         let mut o = Outbox::new(100, "b");

@@ -23,6 +23,11 @@ and the checker maps machine -> lineage through those records.
 Record shape (docs/history-schema.md): `machine` is the machine the op acts on; for create, start_from_point and fork
 it is the NEW machine (null if none arrived), with args.lineage its lineage and, for fork, args.parent the machine
 that was captured. Ops that make a machine also carry args.addr, the first net address virtax gave it.
+
+Echo (I6b, row #2979): a create with args.echo gets BACKSIGHT_ECHO=<echo_at>, the echo peer (driver/echo_peer.py) the
+probe's echo client talks to. Without an explicit echo_at the driver starts its own peer on this host at the first such
+create, reached at this host's default-route address, and stops it in close(). A machine from a point keeps its
+parent's env, so its echo client too.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 LINEAGE_ENV = "BACKSIGHT_LINEAGE"
+ECHO_ENV = "BACKSIGHT_ECHO"
 LINEAGE_LABEL = "backsight-lineage"
 MAKES_MACHINE = ("create", "start_from_point", "fork")
 
@@ -71,7 +77,7 @@ def error_status(e: BaseException) -> str | None:
 
 class Driver:
     def __init__(self, client_factory, recorder, *, image: str, bound_s: float = 120.0, workers: int = 1,
-                 probe_env: dict | None = None, sleep=time.sleep):
+                 probe_env: dict | None = None, echo_at: str | None = None, sleep=time.sleep):
         self.new_client = client_factory
         self.client = client_factory()
         self.rec = recorder
@@ -79,6 +85,8 @@ class Driver:
         self.bound = timedelta(seconds=bound_s)
         self.workers = workers
         self.probe_env = dict(probe_env or {})
+        self.echo_at = echo_at  # host:port of the echo peer as guests reach it
+        self._echo_peer = None
         self.sleep = sleep
         self.ids: dict[str, str] = {}        # symbolic m/p/d/n -> real id
         self.addresses: dict[str, list] = {}  # symbolic machine -> its net addresses, kept after removal (#2979)
@@ -165,6 +173,15 @@ class Driver:
             self.sleep(1)
         return False
 
+    def _echo(self) -> str:
+        with self._lock:
+            if self.echo_at is None:
+                from driver.echo_peer import EchoPeer, reachable_ip
+
+                self._echo_peer = EchoPeer().start()
+                self.echo_at = f"{reachable_ip()}:{self._echo_peer.port}"
+            return self.echo_at
+
     def _memory(self, client, value):
         if isinstance(value, str) and value.startswith("worker_fraction:"):
             per_worker = client.cluster.totals().memory // max(1, self.workers)
@@ -210,6 +227,8 @@ class Driver:
     def _create(self, client, o):
         a = o["args"]
         env = {LINEAGE_ENV: a["lineage"], **self.probe_env}
+        if a.get("echo"):
+            env[ECHO_ENV] = self._echo()
         kw = {k: a[k] for k in ("cpus", "stop_signal") if k in a}
         if "memory" in a:
             kw["memory"] = self._memory(client, a["memory"])
@@ -336,3 +355,5 @@ class Driver:
 
     def close(self) -> None:
         self.client.close()
+        if self._echo_peer is not None:
+            self._echo_peer.close()

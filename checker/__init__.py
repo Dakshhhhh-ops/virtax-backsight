@@ -19,8 +19,9 @@ Reading of the schema (docs/history-schema.md), where it leaves a choice open:
 - Event `state` uses the recorder's vocabulary: running, paused, hibernated,
   stopped (virtax phases), removed, failed (a called-off op).
 - Optional fields, judged only when present: probe `clock.rtt` (ns, I1b),
-  probe `echo` and driver `args.disk_bytes` (I6b; no producer yet, see
-  i6_settle), harness `pool_used` with env `pool_baseline` (I6c).
+  probe `echo` / `echo_req` (I6b; only rows that give the probe an echo peer)
+  and driver `args.disk_bytes` (I6b; no producer yet, see i6_settle),
+  harness `pool_used` with env `pool_baseline` (I6c).
   `clock.tsc` is raw cycles and is not read.
 """
 from ._history import Index
