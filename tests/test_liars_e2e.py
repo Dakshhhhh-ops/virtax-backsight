@@ -217,10 +217,14 @@ def wake_trial(tmp, lies=""):
         tr.op("hibernate", "mA", t1, t1 + 0.002, point="H1")
         sleep_until(t1 + 0.003)
         t2 = tr.now()
-        tr.hook(state, "after-wake")
         t3 = tr.now()
         tr.event("mA", "running", t3 + 0.001)
         tr.op("wake", "mA", t2, t3 + 0.002, point="H1")
+        sleep_until(t3 + 0.003)
+        # the guest runs its after-wake hook once it is running again: the hook after the ack, as on virtax. Before
+        # it, the probe's first read after the hook (the one torn-region tears) could land before the wake settled,
+        # where I2c does not judge (CI runs on c1d5631, 2536127)
+        tr.hook(state, "after-wake")
         time.sleep(0.1)
         tr.settled()
         sleep_until(t3 + 0.6)
