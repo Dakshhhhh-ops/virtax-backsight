@@ -24,12 +24,18 @@
 #   config = { recorder = "RECORDER_HOST:9000", port = 7070 }
 #   # liar self-test clusters only (dup-heartbeat): trust_worker_claim = true
 #
-# The probe is the machine's own command, given its lineage and the host service's address:
-#   vx machine create DISK --service backsight --config 'backsight={"lineage":"L1"}' \
-#     -- /backsight-probe run --to 10.64.255.201:7070 --disk /dev/vdb
-# (BACKSIGHT_LINEAGE / BACKSIGHT_HOSTSVC / BACKSIGHT_DISK work as variables too.)
+# scripts/services.toml is this wiring as the trial workflow uses it (matrix/install.sh CLUSTER_EXTRA).
+#
+# The probe is the machine's own command (the image's entrypoint and command). It reaches the host
+# service over the machine's network, so the machine needs a net device ("A machine without a net
+# device reaches nothing", docs.virtax.dev/concepts/networks). HOSTSVC below must equal the host
+# service's `at` and `port`:
+#   vx machine create DISK --net eth0=NET --service backsight --config 'backsight={"lineage":"L1"}' \
+#     --env BACKSIGHT_LINEAGE=L1 [-- run --disk /dev/vdb]
+# (BACKSIGHT_LINEAGE / BACKSIGHT_HOSTSVC / BACKSIGHT_DISK work as variables; --to/--disk as flags.)
 
 FROM rust:1-alpine AS build
+RUN apk add --no-cache musl-dev
 WORKDIR /src
 COPY probe/Cargo.toml probe/Cargo.lock probe/
 COPY probe/src probe/src
@@ -38,7 +44,11 @@ COPY hostsvc/src hostsvc/src
 RUN cd probe && cargo build --release --locked \
  && cd ../hostsvc && cargo build --release --locked
 
-FROM scratch AS probe
+# busybox, not scratch: row workloads run `sh -c`, `dd` and `nohup` inside the probe machine
+# (driver/workloads exec_before). The musl build is static, like the probe.
+FROM busybox:1.37-musl AS probe
+ARG HOSTSVC=10.64.255.201:7070
+ENV BACKSIGHT_HOSTSVC=$HOSTSVC
 COPY --from=build /src/probe/target/release/backsight-probe /backsight-probe
 ENTRYPOINT ["/backsight-probe"]
 CMD ["run"]

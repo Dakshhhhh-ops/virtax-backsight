@@ -1,0 +1,146 @@
+# One real trial run on a fresh runner (nested KVM): build the probe and host service images, install one virtax
+# release with Backsight's guest and host service wired into cluster.toml (scripts/services.toml), check the probe
+# path end to end (scripts/probe-check.py), then run N seeds of one row through matrix/runner.py and upload the
+# histories, env stamps and verdicts under results/raw/<row>/<arm>/<release>/.
+#
+# Images go to ttl.sh, an anonymous public registry whose images expire (here after 4 h), and are named by digest.
+# A virtax worker fetches an image only from a public address or from a registry the cluster holds a credential
+# for (worker/images/reach.go at v0.1.20), so a registry on the runner itself is refused, and a GHCR package is
+# private until its owner makes it public by hand. shortcut: images live on a third-party registry for the length
+# of a run; move to a public GHCR package once one exists, and set REGISTRY to it.
+name: trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      row:
+        description: row of driver/workloads (e.g. 2058)
+        default: "2058"
+      arm:
+        description: P, F, A0 or AU
+        default: P
+      release:
+        description: virtax release
+        default: "0.1.20"
+      seeds:
+        description: how many seeds (the first N of prereg/seeds.txt)
+        default: "3"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REGISTRY: ttl.sh
+  VIRTAX_VERSION: ${{ inputs.release }}
+
+jobs:
+  trial:
+    name: trial ${{ inputs.row }} ${{ inputs.arm }} ${{ inputs.release }} x${{ inputs.seeds }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check inputs
+        env:
+          ROW: ${{ inputs.row }}
+          ARM: ${{ inputs.arm }}
+          RELEASE: ${{ inputs.release }}
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          [[ $ROW =~ ^[0-9]+$ && -f driver/workloads/r$ROW.py ]] || { echo "no workload for row '$ROW'"; exit 1; }
+          [[ $ARM =~ ^(P|F|A0|AU)$ ]] || { echo "arm must be P, F, A0 or AU"; exit 1; }
+          [[ ${RELEASE#v} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release must look like 0.1.20"; exit 1; }
+          [[ $SEEDS =~ ^[1-9][0-9]*$ ]] || { echo "seeds must be a count"; exit 1; }
+
+      - name: Make room for the storage pool
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h / | tail -1
+
+      - name: Build and push the images
+        run: |
+          tag=$(uuidgen | tr -d -)
+          for target in probe hostsvc; do
+            ref=$REGISTRY/backsight-$target-$tag:4h
+            docker build -f image/Dockerfile --target "$target" -t "$ref" .
+            docker push "$ref"
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")
+            [[ $digest == *@sha256:* ]] || { echo "no digest for $ref"; exit 1; }
+            echo "${target^^}_IMAGE=$digest" | tee -a "$GITHUB_ENV"
+          done
+
+      - name: Wire the services into cluster.toml
+        run: |
+          mkdir -p results/trial
+          sed -e "s|@PROBE_IMAGE@|$PROBE_IMAGE|" -e "s|@HOSTSVC_IMAGE@|$HOSTSVC_IMAGE|" scripts/services.toml >results/trial/services.toml
+          cat results/trial/services.toml
+
+      - name: Install virtax
+        id: install
+        timeout-minutes: 15
+        env:
+          CLUSTER_EXTRA: results/trial/services.toml
+        run: |
+          uname -r; nproc; free -h
+          bash matrix/install.sh
+          python3 -m pip install --user --quiet pyyaml
+          source .virtax/env
+          vx host-service list
+          vx guest-service list
+
+      - name: Probe path check
+        timeout-minutes: 15
+        run: |
+          source .virtax/env
+          echo "::add-mask::$VIRTAX_API_KEY"
+          python3 scripts/probe-check.py --image "$PROBE_IMAGE" --port 9000
+
+      - name: Trials
+        # also after a failed probe check: the histories then show what the runner sees without probe records
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 45
+        env:
+          ROW: ${{ inputs.row }}
+          ARM: ${{ inputs.arm }}
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          source .virtax/env
+          echo "::add-mask::$VIRTAX_API_KEY"
+          # prereg/prereg.yaml holds the checker's params; the runner reads them under `params`, with the image.
+          python3 - <<'PY'
+          import os, yaml
+          params = yaml.safe_load(open("prereg/prereg.yaml"))
+          cfg = {"params": params, "image": os.environ["PROBE_IMAGE"], "recorder_port": 9000, "workers": 1}
+          yaml.safe_dump(cfg, open("results/trial/prereg.yaml", "w"), sort_keys=True)
+          PY
+          cat results/trial/prereg.yaml
+          PREREG=results/trial/prereg.yaml NO_INSTALL=1 bash scripts/run-row.sh "$ROW" "$ARM" "$VIRTAX_VERSION" "$SEEDS"
+
+      - name: Summary
+        if: always()
+        run: python3 scripts/summarize.py results/raw --out results/trial/summary.json || true
+
+      - name: Logs of virtax and the host service
+        if: always()
+        run: |
+          sudo cat /var/lib/virtax/services/host/backsight/log 2>/dev/null | tail -n 100 || true
+          sudo journalctl --no-pager -n 200 -u 'virtax-*' || true
+          sudo dmesg | tail -n 40 || true
+
+      # results/ only: .virtax/ holds the cluster's keys.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trial-${{ inputs.row }}-${{ inputs.arm }}-${{ inputs.release }}
+          path: |
+            results/raw/
+            results/trial/
+            results/matrix/
+          if-no-files-found: ignore

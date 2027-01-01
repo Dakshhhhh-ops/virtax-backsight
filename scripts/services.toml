@@ -1,0 +1,18 @@
+# Backsight's guest and host service, appended to cluster.toml by matrix/install.sh when
+# CLUSTER_EXTRA names a file rendered from this one (the trial workflow fills the images).
+# Keys from https://docs.virtax.dev/setup/services.md and installer/src/spec.rs (v0.1.20:
+# cluster.host_services / cluster.guest_services). @ADDRESS@ is this host's outside address,
+# filled by install.sh; the recorder (matrix/runner.py, prereg recorder_port) listens there.
+# `at` + `port` must match BACKSIGHT_HOSTSVC in image/Dockerfile.
+
+[[cluster.guest_services]]
+name = "backsight"
+image = "@PROBE_IMAGE@"
+command = ["/backsight-probe", "guest-service"]
+hooks = ["before-capture", "after-start-from-point", "after-wake"]
+
+[[cluster.host_services]]
+name = "backsight"
+at = "10.64.255.201"
+image = "@HOSTSVC_IMAGE@"
+config = { recorder = "@ADDRESS@:9000", port = 7070 }

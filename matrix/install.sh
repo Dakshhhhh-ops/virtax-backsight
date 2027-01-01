@@ -6,6 +6,10 @@
 #   VIRTAX_VERSION=0.1.20 matrix/install.sh && source .virtax/env
 #
 # Writes results/matrix/<version>/install.json (kernel, module family, vx --version, seconds).
+# CLUSTER_EXTRA=FILE appends FILE to cluster.toml (@ADDRESS@ becomes this host's outside address):
+# the trial workflow wires Backsight's guest and host service in this way (scripts/services.toml).
+# When the release ships the Python SDK wheel (matrix/runner.py drives virtax through it), the
+# wheel is checked against SHA256SUMS and installed for this user.
 set -euo pipefail
 
 VERSION=${VIRTAX_VERSION:?set VIRTAX_VERSION, e.g. 0.1.20}
@@ -14,6 +18,7 @@ POOL_SIZE=${POOL_SIZE:-64GiB}
 releases=https://storage.googleapis.com/virtax-releases
 dir=$PWD/.virtax
 out=$PWD/results/matrix/$VERSION
+extra=${CLUSTER_EXTRA:+$(realpath "$CLUSTER_EXTRA")}
 started=$(date +%s)
 
 fail() { echo "install.sh: $*" >&2; exit 1; }
@@ -52,6 +57,15 @@ grep -E ' \*?(virtax-install-linux-x86_64|vx-linux-x86_64\.tar\.gz)$' SHA256SUMS
 sha256sum -c wanted.sums
 install -m 755 virtax-install-linux-x86_64 bin/virtax-install
 tar -xzf vx-linux-x86_64.tar.gz -C bin vx
+
+wheel=virtax-$VERSION-py3-none-any.whl
+if grep -qE " \*?$wheel\$" SHA256SUMS; then
+    curl -fsSL --retry 3 -o "$wheel" "$releases/releases/$VERSION/$wheel" || fail "cannot download $wheel"
+    grep -E " \*?$wheel\$" SHA256SUMS | sha256sum -c
+    python3 -m pip install --user --quiet "./$wheel" || fail "cannot install $wheel"
+else
+    echo "install.sh: $VERSION ships no Python SDK wheel; matrix/runner.py cannot drive it"
+fi
 
 read -r card address < <(ip -4 -json route get 1.1.1.1 | jq -r '.[0] | "\(.dev) \(.prefsrc)"')
 [ -n "$card" ] && [ -n "$address" ] || fail "cannot tell which card leads outside"
@@ -161,6 +175,12 @@ size = "$POOL_SIZE"
 name = "ingress-0"
 addresses = ["$address"]
 TOML
+fi
+
+if [ -n "$extra" ]; then
+    [ -f "$extra" ] || fail "CLUSTER_EXTRA names $extra, which does not exist"
+    { echo; sed "s|@ADDRESS@|$address|g" "$extra"; } >>cluster.toml
+    if grep -n '@[A-Z_]*@' cluster.toml; then fail "cluster.toml still holds a placeholder (above)"; fi
 fi
 
 # The installer builds and loads virtax_host.ko from the release's virtax-host-dkms package
