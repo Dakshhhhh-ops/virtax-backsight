@@ -1,0 +1,332 @@
+# Ground truth: known, already-fixed virtax bugs. One row per bug (or merged bug group).
+# Source: I2_r3 ground_truth_table, plus #2058 added in v4.
+# Verified 2027-01-01 (read-only) with:
+#   gh issue view N -R boxd-sh/virtax --json number,title,state,closedAt,createdAt
+#   gh release view v0.1.19..v0.1.30 -R boxd-sh/virtax --json body  (grep '#N')
+# Every issue below is CLOSED; `fixed_in_notes` lists every release whose notes cite the number.
+# `F` is the first release whose notes list the full fix. `P` is the release before it that the row
+# tests; `P_evidence` says why the bug is taken to be present in P.
+# `where`: single_node (GitHub-hosted runner, one node) | release_level (single node, own column,
+# never counted in k) | rig (needs the 2-worker nested Linux Intel KVM rig).
+# Clauses are the invariants in I2_r3 (I1 clocks .. I6 settles and agrees).
+
+rows:
+  - row: "#1987"
+    issues: [1987]
+    url: https://github.com/boxd-sh/virtax/issues/1987
+    title: "A capture can become ready with memory newer than its disk, and committed writes are lost"
+    closed_at: 2026-12-24T14:46:18Z
+    clause: I3c
+    P: 0.1.19
+    F: 0.1.20
+    fixed_in_notes: [0.1.20]
+    P_evidence: "0.1.20 notes: 'In every release from 0.1.11 to 0.1.19, a disk could be frozen for a point before the machine was held still for it'"
+    trigger: "capture of a running writer with capture retry, force stop, start from point"
+    signature: "capture + retry; no fault required; I3c"
+    where: single_node
+    tier: 1
+
+  - row: "#2058"
+    issues: [2058]
+    url: https://github.com/boxd-sh/virtax/issues/2058
+    title: "A point is ready, but no machine can ever start from it: two captures, then a disk plugged in"
+    closed_at: 2026-12-25T11:52:11Z
+    clause: I6a
+    P: 0.1.20
+    F: 0.1.21
+    fixed_in_notes: [0.1.21]
+    P_evidence: "issue opened 2026-12-25T02:55Z, after 0.1.20 (2026-12-24T18:29Z) and before 0.1.21; restore-drill reports it failing on pinned 0.1.20 (v4 prior_work)"
+    trigger: "capture capture plug (restore-drill sequence), then start from point"
+    signature: "capture x2 + plug; no fault; I6a start-from-point never running"
+    where: single_node
+    tier: 1
+
+  - row: "#2051"
+    issues: [2051]
+    url: https://github.com/boxd-sh/virtax/issues/2051
+    title: "A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost"
+    closed_at: 2026-12-26T18:12:23Z
+    clause: I6a
+    P: 0.1.20
+    F: 0.1.22
+    fixed_in_notes: [0.1.21, 0.1.22]
+    P_evidence: "issue opened 2026-12-25T01:30Z, after 0.1.20 was published; 0.1.21 notes: 'the issue stays open' for waking, so F is 0.1.22"
+    trigger: "unplug in-use disk, hibernate, wake"
+    signature: "unplug then hibernate then wake; no fault; I6a wake not terminal"
+    where: single_node
+    tier: 1
+
+  - row: "#2980"
+    issues: [2980]
+    url: https://github.com/boxd-sh/virtax/issues/2980
+    title: "The first random number after a wake can be the same in two machines woken from one point"
+    closed_at: 2026-12-30T01:12:34Z
+    clause: I5
+    P: 0.1.26
+    F: 0.1.27
+    fixed_in_notes: [0.1.27]
+    P_evidence: "issue opened 2026-12-29T10:41Z, after 0.1.26 (2026-12-29T05:04Z)"
+    trigger: "two starts/wakes from one point"
+    signature: "start-from-point x2; I5"
+    where: single_node
+    tier: 1
+
+  - row: "#2447"
+    issues: [2447]
+    url: https://github.com/boxd-sh/virtax/issues/2447
+    title: "The guest's monotonic clock goes on during a pause, but not during a hibernation"
+    closed_at: 2026-12-28T08:27:14Z
+    clause: I1c
+    P: 0.1.24
+    F: 0.1.25
+    fixed_in_notes: [0.1.24, 0.1.25]
+    P_evidence: "0.1.24 notes list it under 'Known limits' (not fixed); 0.1.25 fixes it"
+    trigger: "pause and hibernate of one probe, compare monotonic advance"
+    signature: "pause; I1c"
+    where: single_node
+    tier: 1
+
+  - row: "#2726"
+    issues: [2726]
+    url: https://github.com/boxd-sh/virtax/issues/2726
+    title: "A forced stop still hangs when a write waits for room in the pool, on 0.1.24 (after #1996)"
+    closed_at: 2026-12-29T05:06:42Z
+    clause: I6a
+    P: 0.1.24
+    F: 0.1.26
+    fixed_in_notes: [0.1.26]
+    P_evidence: "issue title names 0.1.24"
+    trigger: "fill NVMe/file pool to reserve, then Stop --force"
+    signature: "pool-full + force stop; I6a stop not terminal"
+    where: single_node
+    tier: 1
+    note: "needs a pool that can be filled; if the runner's pool cannot be filled this row is not runnable"
+
+  - row: "#2821"
+    issues: [2821]
+    url: https://github.com/boxd-sh/virtax/issues/2821
+    title: "A disk grown while its storage server restarts keeps its old size in the running machine"
+    closed_at: 2026-12-29T05:07:06Z
+    clause: I6b
+    P: 0.1.25
+    F: 0.1.26
+    fixed_in_notes: [0.1.26]
+    P_evidence: "issue opened 2026-12-28T11:51Z, after 0.1.25 (2026-12-28T08:26Z)"
+    trigger: "Disk Grow with virtax-storage restart in flight (disks already whole)"
+    signature: "grow + storage restart; I6b size"
+    where: single_node
+    tier: 1
+
+  - row: "#2979"
+    issues: [2979]
+    url: https://github.com/boxd-sh/virtax/issues/2979
+    title: "A new machine that is given a removed machine's address receives what the outside still sends to the old one"
+    closed_at: 2026-12-30T01:12:31Z
+    clause: I6b
+    P: 0.1.26
+    F: 0.1.27
+    fixed_in_notes: [0.1.27]
+    P_evidence: "issue opened 2026-12-29T10:41Z, after 0.1.26"
+    trigger: "outbound connection to echo peer, remove machine, new machine gets its address"
+    signature: "remove + address reuse; I6b address"
+    where: single_node
+    tier: 1
+
+  - row: "#3073"
+    issues: [3073]
+    url: https://github.com/boxd-sh/virtax/issues/3073
+    title: "Two machines started at the same instant can get one vmm socket name, and one start ends the other's vmm"
+    closed_at: 2026-12-30T19:42:01Z
+    clause: "I6a'"
+    P: 0.1.27
+    F: 0.1.28
+    fixed_in_notes: [0.1.28]
+    P_evidence: "issue opened 2026-12-29T21:50Z, before 0.1.27 (2026-12-30T01:11Z); 0.1.27 notes do not cite it; fix first listed in 0.1.28"
+    trigger: "concurrent starts from points on one worker"
+    signature: "concurrent start; I6a' exit without cause"
+    where: single_node
+    tier: 1
+
+  - row: "#3140"
+    issues: [3140]
+    url: https://github.com/boxd-sh/virtax/issues/3140
+    title: "A machine that was asked to stop or to hibernate still runs, but its memory is given again: a worker is given more than it may give"
+    closed_at: 2026-12-31T07:18:19Z
+    clause: I4c
+    P: 0.1.28
+    F: 0.1.29
+    fixed_in_notes: [0.1.29]
+    P_evidence: "issue opened 2026-12-30T20:52Z, after 0.1.28 (2026-12-30T19:40Z)"
+    trigger: "stop/hibernate under load with heartbeat watch"
+    signature: "stop or hibernate; I4c"
+    where: single_node
+    tier: 1
+
+  - row: "#2017/#2057"
+    issues: [2017, 2057]
+    url: https://github.com/boxd-sh/virtax/issues/2017
+    url_2: https://github.com/boxd-sh/virtax/issues/2057
+    title: "A capture accepted while virtax-storage restarts becomes ready without the last flushed writes; after two, the machine loses its disk for good"
+    title_2: "A flushed write is gone after a restart if the cluster missed the freeze before it"
+    closed_at: 2026-12-25T11:51:54Z
+    clause: I3a
+    P: 0.1.19
+    F: 0.1.21
+    fixed_in_notes: [0.1.21]
+    P_evidence: "#2017 opened 2026-12-24T16:01Z, before 0.1.20 was published; #2057 fix line says 'In every release so far'"
+    trigger: "restart virtax-storage between capture request and point ready"
+    signature: "capture + storage restart in capture-not-ready window; I3a"
+    where: release_level
+    tier: 1
+
+  # ---- rig rows (2-worker nested rig); 'not run: needs 2-worker rig' if no rig exists ----
+  - row: "live-move write loss"
+    issues: []
+    url: https://github.com/boxd-sh/virtax/releases/tag/v0.1.30
+    title: "0.1.30 notes: 'A live move keeps a disk's newest writes' (no issue number in the notes)"
+    clause: I3a
+    P: 0.1.29
+    F: 0.1.30
+    fixed_in_notes: [0.1.30]
+    P_evidence: "0.1.30 notes: 'about 2 runs in 100 failed before, 0 of 200 after. Since 0.1.16.'"
+    trigger: "one written, fsynced disk under load, moved 6 times between 2 workers"
+    signature: "move; I3a"
+    where: rig
+    tier: live-move
+
+  - row: "#2842"
+    issues: [2842]
+    url: https://github.com/boxd-sh/virtax/issues/2842
+    title: "A worker that ends in the middle of a move can later let its old paused copy run, on a disk that's newer than it"
+    closed_at: 2026-12-29T05:07:16Z
+    clause: "I4a/b, I3"
+    P: 0.1.24
+    F: 0.1.26
+    fixed_in_notes: [0.1.26]
+    P_evidence: "from I2_r3 only; issue opened 2026-12-28T14:24Z (after 0.1.25); presence in 0.1.24 not confirmed by a note, decided at the gate/calibration"
+    trigger: "SIGKILL source worker at SWITCHING_OVER, restart it"
+    signature: "move + worker kill at SWITCHING_OVER; I4"
+    where: rig
+    tier: 1
+
+  - row: "#3108"
+    issues: [3108]
+    url: https://github.com/boxd-sh/virtax/issues/3108
+    title: "A machine that moves back to a worker soon can have no point there that ever gets ready"
+    closed_at: 2026-12-30T19:42:23Z
+    clause: I6a
+    P: 0.1.27
+    F: 0.1.28
+    fixed_in_notes: [0.1.28]
+    P_evidence: "issue opened 2026-12-30T07:16Z, after 0.1.27"
+    trigger: "move A->B, capture, remove point, move back, capture"
+    signature: "move-back + capture; I6a point never ready"
+    where: rig
+    tier: 1
+
+  - row: "#2966"
+    issues: [2966]
+    url: https://github.com/boxd-sh/virtax/issues/2966
+    title: "After a server restart, a capture of one machine freezes and saves another machine's memory: region names start over and the worker keeps the old ones"
+    closed_at: 2026-12-30T01:12:29Z
+    clause: I2a
+    P: 0.1.26
+    F: 0.1.28
+    fixed_in_notes: [0.1.27, 0.1.28]
+    P_evidence: "0.1.27 notes: 'on releases up to 0.1.26'; F skips 0.1.27 because 0.1.28 notes say '0.1.27 could start a machine over another machine's memory'"
+    trigger: "host restart of a worker, then capture/hibernate/move of several machines there"
+    signature: "host restart + capture; I2a foreign lineage"
+    where: rig
+    tier: 1
+
+  - row: "2966-regression"
+    issues: []
+    url: https://github.com/boxd-sh/virtax/releases/tag/v0.1.28
+    title: "0.1.28 notes: '0.1.27 could start a machine over another machine's memory' (cites #2966)"
+    clause: I2a
+    P: 0.1.27
+    F: 0.1.28
+    fixed_in_notes: [0.1.28]
+    P_evidence: "0.1.28 notes; the bad state needs 'a host that had restarted while it ran 0.1.26 or older', so it may not be runnable on a fresh 0.1.27 install"
+    trigger: "starts from points on a worker whose captures leave layers named for the captured machine, after a host restart"
+    signature: "host restart + start from point; I2a"
+    where: rig
+    tier: 1
+
+  - row: "#2009"
+    issues: [2009]
+    url: https://github.com/boxd-sh/virtax/issues/2009
+    title: "After a power loss a worker trusts its own half-written copies: disks that are whole in the pool read as zeros there for good"
+    closed_at: 2026-12-25T11:51:52Z
+    clause: "I3a,I3b"
+    P: 0.1.19
+    F: 0.1.21
+    fixed_in_notes: [0.1.21]
+    P_evidence: "issue opened 2026-12-24T13:32Z, before 0.1.20 was published; not cited in 0.1.20 notes"
+    trigger: "hard reset of worker VM during fsync load, restart"
+    signature: "power cut; I3a/I3b (zeros)"
+    where: rig
+    tier: 2
+
+  - row: "#2859"
+    issues: [2859]
+    url: https://github.com/boxd-sh/virtax/issues/2859
+    title: "After a reset during a capture, up to all of the point's memory stays in use in the pool for good, also once everything is removed"
+    closed_at: 2026-12-29T05:08:05Z
+    clause: I6c
+    P: 0.1.25
+    F: 0.1.26
+    fixed_in_notes: [0.1.26]
+    P_evidence: "issue opened 2026-12-28T14:44Z, after 0.1.25"
+    trigger: "worker reset between capture and ready, remove all"
+    signature: "capture + worker reset; I6c"
+    where: rig
+    tier: 1
+
+  - row: "#2225"
+    issues: [2225]
+    url: https://github.com/boxd-sh/virtax/issues/2225
+    title: "`virtax_host`: with `put_away` on, a page another machine brings back is taken for missing, and a machine reads an older one"
+    closed_at: 2026-12-26T18:14:59Z
+    clause: "I2a/c"
+    P: 0.1.21
+    F: 0.1.22
+    fixed_in_notes: [0.1.22]
+    P_evidence: "issue opened 2026-12-26T02:33Z, after 0.1.21"
+    trigger: "put_away cluster, memory pressure, many forks sharing layers"
+    signature: "put_away on + fork fan-out; I2"
+    where: rig
+    tier: 1
+
+  - row: "#3025"
+    issues: [3025]
+    url: https://github.com/boxd-sh/virtax/issues/3025
+    title: "With put_away on, a failed write to the put-away file can be taken for a success: machines read stale memory"
+    closed_at: 2026-12-30T01:13:06Z
+    clause: I2c
+    P: 0.1.26
+    F: 0.1.27
+    fixed_in_notes: [0.1.27]
+    P_evidence: "0.1.27 notes: 'In every release since 0.1.11, only with put_away set'"
+    trigger: "put_away cluster, fill the put-away file's disk"
+    signature: "put_away + disk-full; I2"
+    where: rig
+    tier: 1
+
+  - row: "#2889"
+    issues: [2889]
+    url: https://github.com/boxd-sh/virtax/issues/2889
+    title: "Each wake leaves one connection open in the guest's init. At about 1,000 wakes init runs out of files, stops answering and spins"
+    closed_at: 2026-12-29T05:08:12Z
+    clause: I6a
+    P: 0.1.25
+    F: 0.1.26
+    fixed_in_notes: [0.1.26]
+    P_evidence: "issue opened 2026-12-28T19:46Z, after 0.1.25"
+    trigger: "about 1,000 hibernate/wake cycles of one machine"
+    signature: "wake count > 900; I6a wake not terminal / init unresponsive"
+    where: rig
+    tier: 2
+    note: "v4: may run on runners in S2 if job time allows; listed as rig until then"
+
+out_of_reach: "From I2_r3, not rows: #2054 (no release has it), #2109 and #2062 (NOT_PLANNED), #2676 (no release note), #2245 (microsecond window), #3141 (feature gap), ingress/SDK/CLI bugs, #3109 (open). Not re-verified this round."

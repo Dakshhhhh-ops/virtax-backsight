@@ -1,0 +1,1288 @@
+# fix_map: per ground-truth row, the release-note lines that fix it, the other rows fixed by the
+# same release, and the attribution class. Generated from `gh release view vX -R boxd-sh/virtax`
+# bodies on 2027-01-01 (read-only); fix_lines are quoted verbatim.
+# Rule (I2_r3 K2.3): a row is bug-level only if exactly one listed fix in P..F matches its clause and
+# signature; otherwise its hits are reported as 'release-level: {fix list}' in a separate column.
+# Classification status: the same-clause co-fixes below come from grep of the notes (I2_r3) plus a
+# read of the cited lines. The other numbers in all_issues_listed_in_F are NOT yet classified by
+# clause one by one, so every bug-level attribution here is provisional until that is done.
+rows:
+- row: '#1987'
+  clause: I3c
+  P: 0.1.19
+  F: 0.1.20
+  fix_lines:
+    0.1.20:
+    - section: Fixed
+      line: '- **A point''s disks are never older than its memory.** A point is a machine''s memory and its disks at one moment. In every release from 0.1.11 to 0.1.19, a disk could be frozen for a point before the machine was held still for it: between the capture being asked for and the hold, a worker''s own pass could freeze the disk, and the hold then took that earlier freeze. The point became ready and nothing marked it. A machine carried on from it answered from memory and looked right; after a stop by force it had only the disk, and what had been written between the two moments was gone. It happened every time a capture had to be tried again while the machine wrote (the machine said its capture "has not gone through yet, and is tried again"), and now and then when a capture arrived while the worker was in the middle of a pass. A disk is now frozen for a point only while its machine is held still for that point, also when two points of one machine wait at once, and the points of one machine are taken in the order they were asked for. **If you keep points made by 0.1.11 to 0.1.19** of machines that were writing to their disks, and one of them must hold everything its machine showed, take it again after upgrading: nothing in a point tells whether it is affected. ([#1987](https://github.com/boxd-sh/virtax/issues/1987))'
+    - section: Fixed
+      line: '- **A machine at its most memory layers can be hibernated.** A hibernation asked of a machine whose memory had reached 64 layers never ended. Such a machine''s layers are now merged first, and the hibernation goes through. ([#1987](https://github.com/boxd-sh/virtax/issues/1987))'
+    - section: Issues fixed
+      line: '- [#1987](https://github.com/boxd-sh/virtax/issues/1987): A capture can become ready with memory newer than its disk, and committed writes are lost.'
+  rows_sharing_F: []
+  all_issues_listed_in_F:
+  - 1935
+  - 1944
+  - 1982
+  - 1983
+  - 1984
+  - 1985
+  - 1987
+  - 1991
+  - 1992
+  - 1998
+  - 2004
+  attribution: bug-level
+  attribution_basis: '0.1.20 also cites #1987 for ''A machine at its most memory layers can be hibernated'' (64-layer hibernation, I6a-like, different clause); no other I3c fix found by grep in 0.1.20'
+- row: '#2058'
+  clause: I6a
+  P: 0.1.20
+  F: 0.1.21
+  fix_lines:
+    0.1.21:
+    - section: Fixed
+      line: '- **A ready point always starts a machine: it is taken with exactly the devices it names.** A disk or a net plugged in right after a capture was asked could be saved into the point''s state while the point''s record named the devices from before. The point became ready, and no machine could be started from it (`the state has 6 devices where the machine has 5`). A capture asked before a change of devices is now taken before the worker makes that change, and one asked after it once the change is made; a capture is never taken while the machine has a device its point does not name: it waits, and the machine says why. A point an earlier release took that way still starts no machine; its disks are whole. ([#2058](https://github.com/boxd-sh/virtax/issues/2058))'
+    - section: Issues fixed
+      line: '- [#2058](https://github.com/boxd-sh/virtax/issues/2058): A point is ready, but no machine can ever start from it: two captures, then a disk plugged in.'
+  rows_sharing_F:
+  - '#2009'
+  - '#2017/#2057'
+  all_issues_listed_in_F:
+  - 1936
+  - 1982
+  - 2008
+  - 2009
+  - 2017
+  - 2024
+  - 2027
+  - 2030
+  - 2031
+  - 2032
+  - 2051
+  - 2052
+  - 2054
+  - 2056
+  - 2057
+  - 2058
+  - 2059
+  attribution: bug-level by signature
+  attribution_basis: '0.1.21 also carries the first #2051 fix (hibernation waits for a device change; also I6a). Separated by op order: capture-capture-plug-start vs unplug-hibernate-wake'
+- row: '#2051'
+  clause: I6a
+  P: 0.1.20
+  F: 0.1.22
+  fix_lines:
+    0.1.21:
+    - section: Fixed
+      line: '- **A hibernation waits for a change of devices that is still under way.** A machine hibernated right after a disk in use was unplugged, or after a disk or a net was given or taken while it was paused, was saved with a device its record no longer had, and never woke. A hibernation now waits until the change is made, and `vx machine get` says `its hibernation waits: …` and why; a move asked at that moment is called off with the same words. A machine an earlier release hibernated that way still does not wake: waking it follows in a later release. ([#2051](https://github.com/boxd-sh/virtax/issues/2051))'
+    - section: Issues fixed
+      line: '- [#2051](https://github.com/boxd-sh/virtax/issues/2051): A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost. A hibernation now waits for the change; waking a machine that was already hibernated that way comes later, and the issue stays open for it.'
+    0.1.22:
+    - section: The vmm
+      line: '- A state kept with other devices than its machine has is carried on with stand-ins. ([#2051](https://github.com/boxd-sh/virtax/issues/2051))'
+    - section: Issues fixed
+      line: '- [#2051](https://github.com/boxd-sh/virtax/issues/2051): A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost'
+  rows_sharing_F:
+  - '#2225'
+  all_issues_listed_in_F:
+  - 2027
+  - 2031
+  - 2041
+  - 2042
+  - 2043
+  - 2050
+  - 2051
+  - 2059
+  - 2068
+  - 2069
+  - 2070
+  - 2071
+  - 2072
+  - 2076
+  - 2080
+  - 2081
+  - 2082
+  - 2088
+  - 2089
+  - 2090
+  - 2091
+  - 2092
+  - 2099
+  - 2100
+  - 2101
+  - 2102
+  - 2110
+  - 2111
+  - 2112
+  - 2113
+  - 2114
+  - 2115
+  - 2116
+  - 2117
+  - 2141
+  - 2146
+  - 2147
+  - 2148
+  - 2149
+  - 2150
+  - 2151
+  - 2152
+  - 2153
+  - 2164
+  - 2172
+  - 2174
+  - 2175
+  - 2176
+  - 2198
+  - 2199
+  - 2200
+  - 2208
+  - 2210
+  - 2225
+  - 2226
+  - 2227
+  - 2228
+  - 2245
+  - 2246
+  - 2247
+  - 2248
+  - 2249
+  - 2250
+  - 2251
+  - 2252
+  - 2253
+  - 2254
+  - 2259
+  - 2261
+  - 2262
+  - 2263
+  - 2264
+  - 2265
+  - 2266
+  - 2269
+  - 2270
+  - 2271
+  - 2272
+  - 2273
+  - 2274
+  - 2275
+  - 2276
+  - 2277
+  - 2286
+  - 2287
+  - 2288
+  - 2289
+  - 2290
+  - 2291
+  - 2292
+  - 2293
+  - 2294
+  - 2295
+  - 2296
+  - 2297
+  - 2298
+  - 2299
+  - 2300
+  - 2301
+  - 2302
+  - 2303
+  - 2352
+  - 2357
+  attribution: bug-level by signature
+  attribution_basis: 'releases 0.1.21..0.1.22 also fix #2058 (0.1.21, I6a, capture+plug) and #2099 (0.1.22, pause-plug-hibernate deadlock, I6a); separated by op order'
+- row: '#2980'
+  clause: I5
+  P: 0.1.26
+  F: 0.1.27
+  fix_lines:
+    0.1.27:
+    - section: Machines, points and the vmm
+      line: '- A machine started or woken from a point draws nothing of its point''s randomness: its first processor takes a new first random number, so two machines woken from one point no longer share it. ([#2980](https://github.com/boxd-sh/virtax/issues/2980))'
+    - section: Issues fixed
+      line: '- [#2980](https://github.com/boxd-sh/virtax/issues/2980) The first random number after a wake can be the same in two machines woken from one point'
+  rows_sharing_F:
+  - '#2979'
+  - '#3025'
+  all_issues_listed_in_F:
+  - 2614
+  - 2916
+  - 2919
+  - 2920
+  - 2921
+  - 2923
+  - 2924
+  - 2925
+  - 2926
+  - 2927
+  - 2940
+  - 2942
+  - 2943
+  - 2944
+  - 2962
+  - 2963
+  - 2966
+  - 2979
+  - 2980
+  - 2981
+  - 2982
+  - 2990
+  - 2991
+  - 2992
+  - 2993
+  - 3010
+  - 3019
+  - 3022
+  - 3023
+  - 3025
+  - 3039
+  - 3040
+  - 3046
+  - 3047
+  - 3052
+  attribution: bug-level
+  attribution_basis: only I5 fix found in 0.1.27
+- row: '#2447'
+  clause: I1c
+  P: 0.1.24
+  F: 0.1.25
+  fix_lines:
+    0.1.24:
+    - section: Known limits
+      line: '- **The time a machine counts for itself goes on through a pause,** where it stands still through a hibernation. ([#2447](https://github.com/boxd-sh/virtax/issues/2447))'
+    0.1.25:
+    - section: The vmm
+      line: '- A machine''s own clock stands still while it is paused, as it does through a hibernation. ([#2447](https://github.com/boxd-sh/virtax/issues/2447))'
+    - section: Issues fixed
+      line: '- [#2447](https://github.com/boxd-sh/virtax/issues/2447) The guest''s monotonic clock goes on during a pause, but not during a hibernation'
+  rows_sharing_F: []
+  all_issues_listed_in_F:
+  - 2413
+  - 2414
+  - 2423
+  - 2447
+  - 2487
+  - 2488
+  - 2490
+  - 2493
+  - 2495
+  - 2496
+  - 2497
+  - 2499
+  - 2500
+  - 2501
+  - 2503
+  - 2504
+  - 2512
+  - 2519
+  - 2520
+  - 2521
+  - 2522
+  - 2523
+  - 2525
+  - 2527
+  - 2528
+  - 2531
+  - 2532
+  - 2545
+  - 2548
+  - 2549
+  - 2550
+  - 2553
+  - 2554
+  - 2555
+  - 2556
+  - 2557
+  - 2559
+  - 2560
+  - 2561
+  - 2563
+  - 2564
+  - 2565
+  - 2567
+  - 2568
+  - 2570
+  - 2572
+  - 2573
+  - 2574
+  - 2635
+  - 2637
+  - 2642
+  - 2645
+  - 2649
+  attribution: bug-level
+  attribution_basis: no other clock fix found by grep in 0.1.25
+- row: '#2726'
+  clause: I6a
+  P: 0.1.24
+  F: 0.1.26
+  fix_lines:
+    0.1.26:
+    - section: The vmm
+      line: '- A machine that ends asks its storage server nothing more, and a stop of a disk''s rings is bounded. A machine that restarts itself waits for its disks'' storage servers to let go of its memory, and one they do not let go of in time is not started again over that memory, saying why. ([#2726](https://github.com/boxd-sh/virtax/issues/2726))'
+    - section: Issues fixed
+      line: '- [#2726](https://github.com/boxd-sh/virtax/issues/2726) A forced stop still hangs when a write waits for room in the pool, on 0.1.24 (after #1996)'
+  rows_sharing_F:
+  - '#2821'
+  - '#2842'
+  - '#2859'
+  - '#2889'
+  all_issues_listed_in_F:
+  - 2485
+  - 2494
+  - 2516
+  - 2526
+  - 2529
+  - 2552
+  - 2562
+  - 2569
+  - 2571
+  - 2607
+  - 2610
+  - 2612
+  - 2615
+  - 2616
+  - 2618
+  - 2619
+  - 2620
+  - 2621
+  - 2622
+  - 2623
+  - 2626
+  - 2627
+  - 2629
+  - 2630
+  - 2631
+  - 2632
+  - 2634
+  - 2636
+  - 2638
+  - 2639
+  - 2640
+  - 2641
+  - 2643
+  - 2644
+  - 2647
+  - 2648
+  - 2650
+  - 2653
+  - 2654
+  - 2655
+  - 2656
+  - 2690
+  - 2696
+  - 2697
+  - 2726
+  - 2731
+  - 2732
+  - 2767
+  - 2790
+  - 2817
+  - 2818
+  - 2819
+  - 2820
+  - 2821
+  - 2822
+  - 2823
+  - 2842
+  - 2843
+  - 2844
+  - 2845
+  - 2846
+  - 2847
+  - 2848
+  - 2849
+  - 2850
+  - 2851
+  - 2852
+  - 2853
+  - 2854
+  - 2855
+  - 2856
+  - 2857
+  - 2859
+  - 2869
+  - 2889
+  - 2928
+  attribution: bug-level by signature
+  attribution_basis: '0.1.26 also fixes #2889 (I6a, ~1,000 wakes) and #2844 (pool reserve); signature pool-full + force stop'
+- row: '#2821'
+  clause: I6b
+  P: 0.1.25
+  F: 0.1.26
+  fix_lines:
+    0.1.26:
+    - section: The vmm
+      line: '- A block joined again at another size tells its machine, as a storage server''s change of size does. ([#2821](https://github.com/boxd-sh/virtax/issues/2821))'
+    - section: Issues fixed
+      line: '- [#2821](https://github.com/boxd-sh/virtax/issues/2821) A disk grown while its storage server restarts keeps its old size in the running machine'
+  rows_sharing_F:
+  - '#2726'
+  - '#2842'
+  - '#2859'
+  - '#2889'
+  all_issues_listed_in_F:
+  - 2485
+  - 2494
+  - 2516
+  - 2526
+  - 2529
+  - 2552
+  - 2562
+  - 2569
+  - 2571
+  - 2607
+  - 2610
+  - 2612
+  - 2615
+  - 2616
+  - 2618
+  - 2619
+  - 2620
+  - 2621
+  - 2622
+  - 2623
+  - 2626
+  - 2627
+  - 2629
+  - 2630
+  - 2631
+  - 2632
+  - 2634
+  - 2636
+  - 2638
+  - 2639
+  - 2640
+  - 2641
+  - 2643
+  - 2644
+  - 2647
+  - 2648
+  - 2650
+  - 2653
+  - 2654
+  - 2655
+  - 2656
+  - 2690
+  - 2696
+  - 2697
+  - 2726
+  - 2731
+  - 2732
+  - 2767
+  - 2790
+  - 2817
+  - 2818
+  - 2819
+  - 2820
+  - 2821
+  - 2822
+  - 2823
+  - 2842
+  - 2843
+  - 2844
+  - 2845
+  - 2846
+  - 2847
+  - 2848
+  - 2849
+  - 2850
+  - 2851
+  - 2852
+  - 2853
+  - 2854
+  - 2855
+  - 2856
+  - 2857
+  - 2859
+  - 2869
+  - 2889
+  - 2928
+  attribution: bug-level by signature
+  attribution_basis: '0.1.26 also fixes #2847 (grow while disk still made from image, I6b); targeted workload grows only whole disks'
+- row: '#2979'
+  clause: I6b
+  P: 0.1.26
+  F: 0.1.27
+  fix_lines:
+    0.1.27:
+    - section: Network
+      line: '- An address taken from one machine and given to another takes the host''s tracking of the first machine''s connections with it, also when the change was made while the worker''s program was down: the outside''s answers to the old machine''s connections no longer reach the new one. ([#2979](https://github.com/boxd-sh/virtax/issues/2979))'
+    - section: Issues fixed
+      line: '- [#2979](https://github.com/boxd-sh/virtax/issues/2979) A new machine that is given a removed machine''s address receives what the outside still sends to the old one'
+  rows_sharing_F:
+  - '#2980'
+  - '#3025'
+  all_issues_listed_in_F:
+  - 2614
+  - 2916
+  - 2919
+  - 2920
+  - 2921
+  - 2923
+  - 2924
+  - 2925
+  - 2926
+  - 2927
+  - 2940
+  - 2942
+  - 2943
+  - 2944
+  - 2962
+  - 2963
+  - 2966
+  - 2979
+  - 2980
+  - 2981
+  - 2982
+  - 2990
+  - 2991
+  - 2992
+  - 2993
+  - 3010
+  - 3019
+  - 3022
+  - 3023
+  - 3025
+  - 3039
+  - 3040
+  - 3046
+  - 3047
+  - 3052
+  attribution: bug-level
+  attribution_basis: no other address fix found by grep in 0.1.27
+- row: '#3073'
+  clause: I6a'
+  P: 0.1.27
+  F: 0.1.28
+  fix_lines:
+    0.1.28:
+    - section: Machines, points and the vmm
+      line: '- Machines started at the same instant on one worker each get a vmm of their own. A start that a vmm refuses because it already holds a machine leaves that vmm and its machine running. Before, now and then one machine ended with "vmm is gone" just as another''s start was refused with "this vmm already has a machine". ([#3073](https://github.com/boxd-sh/virtax/issues/3073))'
+    - section: Issues fixed
+      line: '- [#3073](https://github.com/boxd-sh/virtax/issues/3073) Two machines started at the same instant can get one vmm socket name, and one start ends the other''s vmm'
+  rows_sharing_F:
+  - '#2966'
+  - '#3108'
+  - 2966-regression
+  all_issues_listed_in_F:
+  - 3051
+  - 3063
+  - 3064
+  - 3067
+  - 3071
+  - 3072
+  - 3073
+  - 3074
+  - 3077
+  - 3078
+  - 3084
+  - 3085
+  - 3096
+  - 3097
+  - 3098
+  - 3107
+  - 3108
+  - 3114
+  - 3115
+  - 3123
+  - 3124
+  - 3132
+  - 3133
+  attribution: bug-level by clause
+  attribution_basis: '0.1.28 also fixes #3108 (I6a liveness) and the 2966-regression (I2a); different clauses'
+- row: '#3140'
+  clause: I4c
+  P: 0.1.28
+  F: 0.1.29
+  fix_lines:
+    0.1.29:
+    - section: The cluster's rules 16
+      line: '- A machine asked to stop or to hibernate keeps its room in what its worker has been given until the worker says it has stopped or is hibernated. Before, its memory could be given again while it still ran, and a worker could be given more than it may give. ([#3140](https://github.com/boxd-sh/virtax/issues/3140))'
+    - section: Issues fixed
+      line: '- [#3140](https://github.com/boxd-sh/virtax/issues/3140) A machine that was asked to stop or to hibernate still runs, but its memory is given again: a worker is given more than it may give'
+  rows_sharing_F: []
+  all_issues_listed_in_F:
+  - 3139
+  - 3140
+  - 3142
+  - 3154
+  - 3155
+  attribution: bug-level
+  attribution_basis: 0.1.29 lists 5 issues; no other I4c fix found by grep
+- row: '#2017/#2057'
+  clause: I3a
+  P: 0.1.19
+  F: 0.1.21
+  fix_lines:
+    0.1.21:
+    - section: Fixed
+      line: '- **A storage server that starts again carries each disk on where it was writing.** A capture accepted while a worker''s storage server was starting again could become ready without the last writes the machine had flushed; after two such captures the machine could not get its disk back and could not be stopped. The storage server now goes on with each disk at the layer it was writing, a hold takes only what the storage server said since it started again, and a machine is never kept from stopping by a layer of its disk that was never made. ([#2017](https://github.com/boxd-sh/virtax/issues/2017))'
+    - section: Issues fixed
+      line: '- [#2017](https://github.com/boxd-sh/virtax/issues/2017): A capture accepted while virtax-storage restarts becomes ready without the last flushed writes; after two, the machine loses its disk for good.'
+    - section: Fixed
+      line: '- **A write that was flushed is there after a storage server starts again, whatever the cluster had heard.** In every release so far, a worker''s storage server that was started again after it had frozen a disk''s layer, and before the cluster had agreed that freeze, went on in a new layer and never looked for the layer its freeze had made, which held every write since. The disk was served without an error, and those writes read as zeros. A storage server that starts again now carries each disk on in the layer its own freeze made. A write and a flush take what they took before. ([#2057](https://github.com/boxd-sh/virtax/issues/2057))'
+    - section: Issues fixed
+      line: '- [#2057](https://github.com/boxd-sh/virtax/issues/2057): A flushed write is gone after a restart if the cluster missed the freeze before it.'
+  rows_sharing_F:
+  - '#2009'
+  - '#2058'
+  all_issues_listed_in_F:
+  - 1936
+  - 1982
+  - 2008
+  - 2009
+  - 2017
+  - 2024
+  - 2027
+  - 2030
+  - 2031
+  - 2032
+  - 2051
+  - 2052
+  - 2054
+  - 2056
+  - 2057
+  - 2058
+  - 2059
+  attribution: 'release-level: {#2017, #2057}'
+  attribution_basis: 'same signature; 0.1.21 also fixes #2024 and #2009 on disk writes (pool-wait and power cut, different fault classes). Reported in its own column, never counted in k'
+- row: live-move write loss
+  clause: I3a
+  P: 0.1.29
+  F: 0.1.30
+  fix_lines:
+    0.1.30:
+    - section: Storage and images
+      line: '- **A live move keeps a disk''s newest writes.** A worker never hands out a place of the pool again while a give-back of its own that names the place is still on its way to the cluster. It passes on no give-back of a place that neither its own view nor the cluster holds by it for that layer. Before, the worker a machine moved to could be handed a place that its own storage server had just given back, a place of the checkpoint slot it did not take over. The disk''s newest writes went there, and the give-back, agreed after them, freed the place under them for the next grant to write over. A test of a written disk moved six times found it: under load, about 2 runs in 100 failed before, 0 of 200 after. Since 0.1.16.'
+  rows_sharing_F: []
+  all_issues_listed_in_F:
+  - 2816
+  - 3141
+  - 3161
+  - 3162
+  - 3171
+  - 3173
+  - 3174
+  - 3175
+  - 3176
+  - 3177
+  - 3180
+  - 3181
+  - 3182
+  - 3183
+  - 3186
+  - 3189
+  - 3190
+  - 3204
+  - 3221
+  - 3222
+  - 3244
+  - 3245
+  - 3258
+  attribution: bug-level if no other I3a move fix in 0.1.30
+  attribution_basis: 0.1.30 fix line has no issue number
+- row: '#2842'
+  clause: I4a/b, I3
+  P: 0.1.24
+  F: 0.1.26
+  fix_lines:
+    0.1.26:
+    - section: Workers
+      line: '- A worker that starts and finds a vmm still holding a machine the cluster has stopped or hibernated ends it, and gives up what its storage server still held of the machine''s disk, before the machine is started or woken there, and a start gives up what the storage server there still holds let go of the machine''s disk before it opens the disk; while the machine is still recorded as moving to another worker the start waits. ([#2842](https://github.com/boxd-sh/virtax/issues/2842))'
+    - section: Issues fixed
+      line: '- [#2842](https://github.com/boxd-sh/virtax/issues/2842) A worker that ends in the middle of a move can later let its old paused copy run, on a disk that''s newer than it'
+  rows_sharing_F:
+  - '#2726'
+  - '#2821'
+  - '#2859'
+  - '#2889'
+  all_issues_listed_in_F:
+  - 2485
+  - 2494
+  - 2516
+  - 2526
+  - 2529
+  - 2552
+  - 2562
+  - 2569
+  - 2571
+  - 2607
+  - 2610
+  - 2612
+  - 2615
+  - 2616
+  - 2618
+  - 2619
+  - 2620
+  - 2621
+  - 2622
+  - 2623
+  - 2626
+  - 2627
+  - 2629
+  - 2630
+  - 2631
+  - 2632
+  - 2634
+  - 2636
+  - 2638
+  - 2639
+  - 2640
+  - 2641
+  - 2643
+  - 2644
+  - 2647
+  - 2648
+  - 2650
+  - 2653
+  - 2654
+  - 2655
+  - 2656
+  - 2690
+  - 2696
+  - 2697
+  - 2726
+  - 2731
+  - 2732
+  - 2767
+  - 2790
+  - 2817
+  - 2818
+  - 2819
+  - 2820
+  - 2821
+  - 2822
+  - 2823
+  - 2842
+  - 2843
+  - 2844
+  - 2845
+  - 2846
+  - 2847
+  - 2848
+  - 2849
+  - 2850
+  - 2851
+  - 2852
+  - 2853
+  - 2854
+  - 2855
+  - 2856
+  - 2857
+  - 2859
+  - 2869
+  - 2889
+  - 2928
+  attribution: bug-level
+  attribution_basis: no other I4 fix found by grep in 0.1.26
+- row: '#3108'
+  clause: I6a
+  P: 0.1.27
+  F: 0.1.28
+  fix_lines:
+    0.1.28:
+    - section: Machines, points and the vmm
+      line: '- A point of a machine that came back to a worker gets ready, also when it names a layer that the worker saved for a point removed since: the layer is saved to the pool again. Before, the point stayed `ready: false` for good. ([#3108](https://github.com/boxd-sh/virtax/issues/3108))'
+    - section: Issues fixed
+      line: '- [#3108](https://github.com/boxd-sh/virtax/issues/3108) A machine that moves back to a worker soon can have no point there that ever gets ready'
+  rows_sharing_F:
+  - '#2966'
+  - '#3073'
+  - 2966-regression
+  all_issues_listed_in_F:
+  - 3051
+  - 3063
+  - 3064
+  - 3067
+  - 3071
+  - 3072
+  - 3073
+  - 3074
+  - 3077
+  - 3078
+  - 3084
+  - 3085
+  - 3096
+  - 3097
+  - 3098
+  - 3107
+  - 3108
+  - 3114
+  - 3115
+  - 3123
+  - 3124
+  - 3132
+  - 3133
+  attribution: bug-level
+  attribution_basis: '#3073 in 0.1.28 is a different clause'
+- row: '#2966'
+  clause: I2a
+  P: 0.1.26
+  F: 0.1.28
+  fix_lines:
+    0.1.27:
+    - section: Security
+      line: '- After a host restart, a capture, a hibernation or a move of a machine on releases up to 0.1.26 could freeze and save another machine''s memory with it. From this release the host module gives no region''s name twice, a worker uses a recorded region only while the module has it as that machine''s own, and the leader says in its log each point that holds another machine''s memory (certainly, or as "may hold" where it cannot tell it from a copy of a point removed since). Remove each point it names. Do not wake a machine whose hibernation is named: stop it, which boots it from its disks, and remove its point. It could be met on a host that restarted, or had its host module loaded anew, while machines'' records named regions, and that then captured, hibernated or moved one of them. ([#2966](https://github.com/boxd-sh/virtax/issues/2966))'
+    - section: Issues fixed
+      line: '- [#2966](https://github.com/boxd-sh/virtax/issues/2966) After a server restart, a capture of one machine freezes and saves another machine''s memory: region names start over and the worker keeps the old ones'
+    0.1.28:
+    - section: Security
+      line: '- 0.1.27 could start a machine over another machine''s memory. To start from a point, 0.1.27 chose between two memory regions that lie in one place by the name of each region''s newest layer. A capture leaves a layer named for the captured machine on top of every region it freezes. So on a host that had restarted while it ran 0.1.26 or older, a worker''s record could hold another machine''s region ([#2966](https://github.com/boxd-sh/virtax/issues/2966)), and a machine could then be started, woken or moved through a point over another machine''s memory. 0.1.26 and older refused such a point outright. A move through a point during an upgrade from 0.1.26 took the same path, with nobody starting anything.'
+  rows_sharing_F:
+  - '#3073'
+  - '#3108'
+  - 2966-regression
+  all_issues_listed_in_F:
+  - 3051
+  - 3063
+  - 3064
+  - 3067
+  - 3071
+  - 3072
+  - 3073
+  - 3074
+  - 3077
+  - 3078
+  - 3084
+  - 3085
+  - 3096
+  - 3097
+  - 3098
+  - 3107
+  - 3108
+  - 3114
+  - 3115
+  - 3123
+  - 3124
+  - 3132
+  - 3133
+  attribution: bug-level
+  attribution_basis: 'F=0.1.28 skips 0.1.27 (2966-regression); #3025 needs put_away, off in this arm'
+- row: 2966-regression
+  clause: I2a
+  P: 0.1.27
+  F: 0.1.28
+  fix_lines:
+    0.1.28:
+    - section: Security
+      line: '- 0.1.27 could start a machine over another machine''s memory. To start from a point, 0.1.27 chose between two memory regions that lie in one place by the name of each region''s newest layer. A capture leaves a layer named for the captured machine on top of every region it freezes. So on a host that had restarted while it ran 0.1.26 or older, a worker''s record could hold another machine''s region ([#2966](https://github.com/boxd-sh/virtax/issues/2966)), and a machine could then be started, woken or moved through a point over another machine''s memory. 0.1.26 and older refused such a point outright. A move through a point during an upgrade from 0.1.26 took the same path, with nobody starting anything.'
+  rows_sharing_F:
+  - '#2966'
+  - '#3073'
+  - '#3108'
+  all_issues_listed_in_F:
+  - 3051
+  - 3063
+  - 3064
+  - 3067
+  - 3071
+  - 3072
+  - 3073
+  - 3074
+  - 3077
+  - 3078
+  - 3084
+  - 3085
+  - 3096
+  - 3097
+  - 3098
+  - 3107
+  - 3108
+  - 3114
+  - 3115
+  - 3123
+  - 3124
+  - 3132
+  - 3133
+  attribution: bug-level
+  attribution_basis: may not be runnable on a fresh install
+- row: '#2009'
+  clause: I3a,I3b
+  P: 0.1.19
+  F: 0.1.21
+  fix_lines:
+    0.1.21:
+    - section: Fixed
+      line: '- **After a power loss a worker trusts only what it had made safe.** A worker whose host lost power could take a half-written copy of a disk''s layer on its own disk for the whole layer: a disk that was whole in the pool then read as zeros there, for good. A worker now reads from its own disk only what it made safe before the power went, and the pool beyond that; it never carries a layer on from less than the pool holds, and never says a layer is whole without its last writes. Copies left by earlier builds are checked, not trusted. ([#2009](https://github.com/boxd-sh/virtax/issues/2009))'
+    - section: Issues fixed
+      line: '- [#2009](https://github.com/boxd-sh/virtax/issues/2009): After a power loss a worker trusts its own half-written copies: disks that are whole in the pool read as zeros there for good.'
+  rows_sharing_F:
+  - '#2017/#2057'
+  - '#2058'
+  all_issues_listed_in_F:
+  - 1936
+  - 1982
+  - 2008
+  - 2009
+  - 2017
+  - 2024
+  - 2027
+  - 2030
+  - 2031
+  - 2032
+  - 2051
+  - 2052
+  - 2054
+  - 2056
+  - 2057
+  - 2058
+  - 2059
+  attribution: bug-level by signature; release-level if a shrunk core lacks the power cut
+  attribution_basis: '0.1.21 also fixes #2017, #2057, #2024 on I3a'
+- row: '#2859'
+  clause: I6c
+  P: 0.1.25
+  F: 0.1.26
+  fix_lines:
+    0.1.26:
+    - section: Storage
+      line: '- A worker gives back the places it holds in the pool for a layer of memory it no longer has. ([#2859](https://github.com/boxd-sh/virtax/issues/2859))'
+    - section: Issues fixed
+      line: '- [#2859](https://github.com/boxd-sh/virtax/issues/2859) After a reset during a capture, up to all of the point''s memory stays in use in the pool for good, also once everything is removed'
+  rows_sharing_F:
+  - '#2726'
+  - '#2821'
+  - '#2842'
+  - '#2889'
+  all_issues_listed_in_F:
+  - 2485
+  - 2494
+  - 2516
+  - 2526
+  - 2529
+  - 2552
+  - 2562
+  - 2569
+  - 2571
+  - 2607
+  - 2610
+  - 2612
+  - 2615
+  - 2616
+  - 2618
+  - 2619
+  - 2620
+  - 2621
+  - 2622
+  - 2623
+  - 2626
+  - 2627
+  - 2629
+  - 2630
+  - 2631
+  - 2632
+  - 2634
+  - 2636
+  - 2638
+  - 2639
+  - 2640
+  - 2641
+  - 2643
+  - 2644
+  - 2647
+  - 2648
+  - 2650
+  - 2653
+  - 2654
+  - 2655
+  - 2656
+  - 2690
+  - 2696
+  - 2697
+  - 2726
+  - 2731
+  - 2732
+  - 2767
+  - 2790
+  - 2817
+  - 2818
+  - 2819
+  - 2820
+  - 2821
+  - 2822
+  - 2823
+  - 2842
+  - 2843
+  - 2844
+  - 2845
+  - 2846
+  - 2847
+  - 2848
+  - 2849
+  - 2850
+  - 2851
+  - 2852
+  - 2853
+  - 2854
+  - 2855
+  - 2856
+  - 2857
+  - 2859
+  - 2869
+  - 2889
+  - 2928
+  attribution: release-level unless separated by signature
+  attribution_basis: '0.1.26 also fixes #2844 and #2822 (pool places held) on I6c'
+- row: '#2225'
+  clause: I2a/c
+  P: 0.1.21
+  F: 0.1.22
+  fix_lines:
+    0.1.22:
+    - section: The host module
+      line: '- A layer''s page is looked for once, in memory or put away, from one load. ([#2225](https://github.com/boxd-sh/virtax/issues/2225))'
+    - section: Issues fixed
+      line: '- [#2225](https://github.com/boxd-sh/virtax/issues/2225): `virtax_host`: with `put_away` on, a page another machine brings back is taken for missing, and a machine reads an older one'
+  rows_sharing_F:
+  - '#2051'
+  all_issues_listed_in_F:
+  - 2027
+  - 2031
+  - 2041
+  - 2042
+  - 2043
+  - 2050
+  - 2051
+  - 2059
+  - 2068
+  - 2069
+  - 2070
+  - 2071
+  - 2072
+  - 2076
+  - 2080
+  - 2081
+  - 2082
+  - 2088
+  - 2089
+  - 2090
+  - 2091
+  - 2092
+  - 2099
+  - 2100
+  - 2101
+  - 2102
+  - 2110
+  - 2111
+  - 2112
+  - 2113
+  - 2114
+  - 2115
+  - 2116
+  - 2117
+  - 2141
+  - 2146
+  - 2147
+  - 2148
+  - 2149
+  - 2150
+  - 2151
+  - 2152
+  - 2153
+  - 2164
+  - 2172
+  - 2174
+  - 2175
+  - 2176
+  - 2198
+  - 2199
+  - 2200
+  - 2208
+  - 2210
+  - 2225
+  - 2226
+  - 2227
+  - 2228
+  - 2245
+  - 2246
+  - 2247
+  - 2248
+  - 2249
+  - 2250
+  - 2251
+  - 2252
+  - 2253
+  - 2254
+  - 2259
+  - 2261
+  - 2262
+  - 2263
+  - 2264
+  - 2265
+  - 2266
+  - 2269
+  - 2270
+  - 2271
+  - 2272
+  - 2273
+  - 2274
+  - 2275
+  - 2276
+  - 2277
+  - 2286
+  - 2287
+  - 2288
+  - 2289
+  - 2290
+  - 2291
+  - 2292
+  - 2293
+  - 2294
+  - 2295
+  - 2296
+  - 2297
+  - 2298
+  - 2299
+  - 2300
+  - 2301
+  - 2302
+  - 2303
+  - 2352
+  - 2357
+  attribution: release-level unless the signature separates them
+  attribution_basis: '0.1.22 also fixes #2113 and #2117 (virtax_host page faults) that may hit I2'
+- row: '#3025'
+  clause: I2c
+  P: 0.1.26
+  F: 0.1.27
+  fix_lines:
+    0.1.27:
+    - section: Security
+      line: '- With `put_away` set, a failed write to the put-away file (a full or failing disk) could be taken for a success while machines were bringing pages back from it. The host module then dropped its copies in memory, and a machine later read stale memory from the file: another machine''s, where a place had been used before. From this release a batch learns of a failed write from the file''s own record, whatever else reads the file, and puts its pages back. A read is no longer failed for a write''s error that is not its own. In every release since 0.1.11, only with `put_away` set, and only when a write to that file fails. ([#3025](https://github.com/boxd-sh/virtax/issues/3025))'
+    - section: Issues fixed
+      line: '- [#3025](https://github.com/boxd-sh/virtax/issues/3025) With put_away on, a failed write to the put-away file can be taken for a success: machines read stale memory'
+  rows_sharing_F:
+  - '#2979'
+  - '#2980'
+  all_issues_listed_in_F:
+  - 2614
+  - 2916
+  - 2919
+  - 2920
+  - 2921
+  - 2923
+  - 2924
+  - 2925
+  - 2926
+  - 2927
+  - 2940
+  - 2942
+  - 2943
+  - 2944
+  - 2962
+  - 2963
+  - 2966
+  - 2979
+  - 2980
+  - 2981
+  - 2982
+  - 2990
+  - 2991
+  - 2992
+  - 2993
+  - 3010
+  - 3019
+  - 3022
+  - 3023
+  - 3025
+  - 3039
+  - 3040
+  - 3046
+  - 3047
+  - 3052
+  attribution: bug-level by arm
+  attribution_basis: '#2966 on I2 in 0.1.27 is absent from the put_away arm''s trigger'
+- row: '#2889'
+  clause: I6a
+  P: 0.1.25
+  F: 0.1.26
+  fix_lines:
+    0.1.26:
+    - section: In the machine (init)
+      line: '- Init closes a connection whose far end is gone within a minute, and waits where it is out of files. ([#2889](https://github.com/boxd-sh/virtax/issues/2889))'
+    - section: Issues fixed
+      line: '- [#2889](https://github.com/boxd-sh/virtax/issues/2889) Each wake leaves one connection open in the guest''s init. At about 1,000 wakes init runs out of files, stops answering and spins'
+  rows_sharing_F:
+  - '#2726'
+  - '#2821'
+  - '#2842'
+  - '#2859'
+  all_issues_listed_in_F:
+  - 2485
+  - 2494
+  - 2516
+  - 2526
+  - 2529
+  - 2552
+  - 2562
+  - 2569
+  - 2571
+  - 2607
+  - 2610
+  - 2612
+  - 2615
+  - 2616
+  - 2618
+  - 2619
+  - 2620
+  - 2621
+  - 2622
+  - 2623
+  - 2626
+  - 2627
+  - 2629
+  - 2630
+  - 2631
+  - 2632
+  - 2634
+  - 2636
+  - 2638
+  - 2639
+  - 2640
+  - 2641
+  - 2643
+  - 2644
+  - 2647
+  - 2648
+  - 2650
+  - 2653
+  - 2654
+  - 2655
+  - 2656
+  - 2690
+  - 2696
+  - 2697
+  - 2726
+  - 2731
+  - 2732
+  - 2767
+  - 2790
+  - 2817
+  - 2818
+  - 2819
+  - 2820
+  - 2821
+  - 2822
+  - 2823
+  - 2842
+  - 2843
+  - 2844
+  - 2845
+  - 2846
+  - 2847
+  - 2848
+  - 2849
+  - 2850
+  - 2851
+  - 2852
+  - 2853
+  - 2854
+  - 2855
+  - 2856
+  - 2857
+  - 2859
+  - 2869
+  - 2889
+  - 2928
+  attribution: bug-level by signature
+  attribution_basis: '#2726 in 0.1.26 has a different signature'

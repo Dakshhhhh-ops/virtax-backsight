@@ -1,0 +1,44 @@
+# Pre-registered S1 selection rule. Commit before the first calibration trial.
+rule_verbatim: 'Written in prereg/s1_selection.yaml and committed before the first calibration trial.
+  On 0.1.x P releases that passed the gate, run 10 P-arm trials per candidate row (single node, same trial
+  unit as S1). S1 rows are the 4 bug-level candidates with the most calibration hits. Ties are broken
+  by the fixed order #2058, #2051, #2980, #2447, #1987, #2726, #2821, #2979, #3073, #3140. Rows with 0
+  of 10 are not eligible. If fewer than 4 are eligible, m is the number eligible. m and the rows are then
+  committed in prereg/s1.yaml before the first S1 trial. If an S1 row later fails to finish for a reason
+  other than its outcome (harness error, runner outage), it is reported as ''not run'' and m stays as
+  committed, which is conservative. Calibration trials never enter S1 or S2 counts. Selection biases which
+  rows get tested, not the test: every S1 trial is new. The headline says ''k of m selected rows'', never
+  recall.'
+source: final_idea_v4.json calibration_and_selection_rule (copied verbatim above); the fields below restate
+  it for code
+calibration:
+  arm: P
+  trials_per_row: 10
+  trial_unit: single node, same trial unit as S1
+  counted_in_S1_or_S2: false
+candidates_in_tie_break_order:
+- '#2058'
+- '#2051'
+- '#2980'
+- '#2447'
+- '#1987'
+- '#2726'
+- '#2821'
+- '#2979'
+- '#3073'
+- '#3140'
+release_level_row_calibrated_in_own_column: '#2017/#2057'
+eligible_if_hits_at_least: 1
+select: the 4 eligible candidates with the most calibration hits, ties by the order above
+m: min(4, number eligible); committed with the rows in prereg/s1.yaml before the first S1 trial
+S1:
+  n_per_arm: 50
+  arms:
+  - P
+  - F
+  blocks: alternating blocks of 10 (P,F,P,F...), each block a fresh runner install
+  test: one-sided Fisher exact x_P/50 vs x_F/50
+  correction: Holm over the m committed rows
+  alpha: 0.05
+not_finished_for_non_outcome_reason: reported as 'not run'; m stays as committed
+headline_wording: k of m selected rows; never recall

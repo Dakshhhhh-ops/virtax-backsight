@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Regenerate results/tables/*.md from results/ and prereg/, and fail if the committed tables differ.
+#   report/report.sh           check only (CI)
+#   report/report.sh --write   overwrite results/tables with the regenerated tables
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=${PYTHON:-python3}
+if [ "${1:-}" = "--write" ]; then
+  "$PY" -m report.tables
+  exit 0
+fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+"$PY" -m report.tables --out "$tmp"
+status=0
+for f in "$tmp"/*.md; do
+  name=$(basename "$f")
+  if ! diff -u "results/tables/$name" "$f"; then
+    echo "results/tables/$name differs from what results/ regenerates" >&2
+    status=1
+  fi
+done
+for f in results/tables/*.md; do
+  [ -e "$f" ] || continue
+  [ -e "$tmp/$(basename "$f")" ] || { echo "$f is committed but no longer generated" >&2; status=1; }
+done
+[ $status -eq 0 ] && echo "tables match results/"
+exit $status
