@@ -93,7 +93,11 @@ def main() -> int:
         made["net"] = vx("network", "create", "--name", f"{TAG}-net", "--json")["id"]
         made["boot"] = vx("disk", "from-image", a.image, "--name", f"{TAG}-boot", "--json")["id"]
         vx("disk", "wait", made["boot"], timeout=300)
+        # the probe's disk log disk: an unmounted block named backsight (image/Dockerfile BACKSIGHT_DISK)
+        made["log"] = vx("disk", "create", "256M", "--name", f"{TAG}-log", "--json")["id"]
+        vx("disk", "wait", made["log"], timeout=300)
         made["a"] = vx("machine", "create", made["boot"], "--name", f"{TAG}-a", "--net", f"eth0={made['net']}",
+                       "--block", f"backsight={made['log']}",
                        "--memory", "512M", "--service", "backsight", "--config", 'backsight={"lineage":"LA"}',
                        "--env", "BACKSIGHT_LINEAGE=LA", "--wait", "--json", timeout=300)["id"]
         a_id = made["a"]
@@ -107,12 +111,13 @@ def main() -> int:
     def fork():
         made["point"] = vx("machine", "capture", made["a"], "--name", f"{TAG}-p", "--json")["id"]
         vx("point", "wait", made["point"], timeout=300)
-        disks = vx("point", "get", made["point"], "--json")["disks"]
-        src = next(d["disk"] for d in disks if d["name"] == "boot")
-        made["copy"] = vx("disk", "copy", src, "--name", f"{TAG}-copy", "--json")["id"]
-        vx("disk", "wait", made["copy"], timeout=300)
-        made["b"] = vx("machine", "create", made["copy"], "--point", made["point"], "--name", f"{TAG}-b",
-                       "--net", f"eth0={made['net']}", "--json", timeout=300)["id"]
+        disks = {d["name"]: d["disk"] for d in vx("point", "get", made["point"], "--json")["disks"]}
+        for name in ("boot", "backsight"):  # a fork matches its devices to the point's by name (build/fork.md)
+            made[f"copy-{name}"] = vx("disk", "copy", disks[name], "--name", f"{TAG}-{name}-copy", "--json")["id"]
+            vx("disk", "wait", made[f"copy-{name}"], timeout=300)
+        made["b"] = vx("machine", "create", made["copy-boot"], "--point", made["point"], "--name", f"{TAG}-b",
+                       "--net", f"eth0={made['net']}", "--block", f"backsight={made['copy-backsight']}", "--json",
+                       timeout=300)["id"]
         vx("machine", "wait", made["b"], "running", timeout=300)
         b_id = made["b"]
 
@@ -149,12 +154,23 @@ def main() -> int:
                 vx("point", "remove", made["point"])
             except Exception as e:  # noqa: BLE001
                 report.setdefault("cleanup_errors", []).append(str(e))
+        for d in ("log", "copy-backsight"):  # not removed with a machine whose disks were all removed first
+            if d in made:
+                try:
+                    vx("disk", "remove", made[d])
+                except Exception:  # noqa: BLE001 - already gone with its machine (--disks all)
+                    pass
         rec.close()
     probe = [r for r in rec.records if r.get("src") == "probe"]
     report["records"] = len(rec.records)
     report["probe_records"] = len(probe)
     report["untagged_probe_records"] = sum(1 for r in probe if not r.get("machine"))
     report["dropped_lines"] = rec.dropped
+    # informational: what the disk log saw (a disk from `vx disk create` starts as ext4, not zeros)
+    report["disk_reads"] = [{k: r.get(k) for k in ("machine", "prefix_end", "valid", "m_s")}
+                            | {"fresh_nonzero": len(r.get("fresh_nonzero") or [])}
+                            for r in probe if r.get("kind") == "disk_read"]
+    report["disk_flushed"] = sum(1 for r in probe if r.get("kind") == "disk_flushed")
     try:
         import checker
         import yaml
@@ -168,7 +184,8 @@ def main() -> int:
         report["ok"] = False
     with open(a.out + ".json", "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
-    print(json.dumps({k: v for k, v in report.items() if k != "steps"}))
+    print(json.dumps({k: v for k, v in report.items() if k not in ("steps", "disk_reads")}))
+    print(f"disk_read records: {report['disk_reads']}")
     for name, step in report["steps"].items():
         print(f"{name}: machine {step['machine']} kinds {step['kinds']}")
     return 0 if report["ok"] else 1

@@ -6,6 +6,11 @@
 //!
 //! `run` is the machine's command. Env: BACKSIGHT_LINEAGE (set by the driver), BACKSIGHT_HOSTSVC
 //! (the host service's `at` address and port), BACKSIGHT_DISK.
+//!
+//! `--disk` / BACKSIGHT_DISK is a device path (/dev/vdc) or the virtax name of a block device
+//! (the BlockDevice `name` the machine was given, e.g. `backsight`), which virtax sets as the
+//! device's serial: init finds a block the same way (guest/init/src/disks.rs at v0.1.20). The
+//! disk log writes raw blocks, so the disk must be the probe's own, never one that is mounted.
 
 mod canary;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // the disk thread is Linux-only
@@ -156,8 +161,14 @@ impl Shared {
     }
 }
 
-fn run(o: Opts) -> std::io::Result<()> {
+fn run(mut o: Opts) -> std::io::Result<()> {
     std::fs::create_dir_all(&o.state)?;
+    if let Some(d) = o.disk.take() {
+        o.disk = resolve_disk(std::path::Path::new("/sys/block"), &d);
+        if o.disk.is_none() {
+            eprintln!("backsight-probe: no block device {d}; running without a disk log");
+        }
+    }
     let lineage = std::fs::read_to_string(o.state.join("lineage"))
         .ok()
         .or_else(|| std::env::var("BACKSIGHT_LINEAGE").ok())
@@ -185,6 +196,18 @@ fn run(o: Opts) -> std::io::Result<()> {
     }
     writer(&sh, &o);
     Ok(())
+}
+
+/// A path is taken as it is; a name is looked up as a block's serial under `sys_block`. Blocks
+/// given at create are there before init runs the command, so there is no waiting.
+fn resolve_disk(sys_block: &std::path::Path, disk: &str) -> Option<String> {
+    if disk.starts_with('/') {
+        return Some(disk.to_string());
+    }
+    std::fs::read_dir(sys_block).ok()?.flatten().find_map(|e| {
+        let serial = std::fs::read_to_string(e.path().join("serial")).unwrap_or_default();
+        (serial.trim() == disk).then(|| format!("/dev/{}", e.file_name().to_string_lossy()))
+    })
 }
 
 fn spawn(name: &str, f: impl FnOnce() + Send + 'static) {
@@ -567,6 +590,19 @@ mod tests {
         assert!(clock_record(5, &s, 0).get("rtt").is_none());
         let v = clock_record(5, &s, 1_500_000);
         assert_eq!((v["rtt"].as_u64(), v["tsc"].as_i64(), v["real"].as_i64()), (Some(1_500_000), Some(2), Some(3)));
+    }
+
+    #[test]
+    fn disk_by_path_or_serial() {
+        let d = std::env::temp_dir().join(format!("bks-sysblock-{}", std::process::id()));
+        for (dev, serial) in [("vda", "boot\n"), ("vdb", "data\n"), ("vdc", "backsight\n")] {
+            std::fs::create_dir_all(d.join(dev)).unwrap();
+            std::fs::write(d.join(dev).join("serial"), serial).unwrap();
+        }
+        assert_eq!(resolve_disk(&d, "backsight").as_deref(), Some("/dev/vdc"));
+        assert_eq!(resolve_disk(&d, "/dev/vdz").as_deref(), Some("/dev/vdz"));
+        assert_eq!(resolve_disk(&d, "nope"), None);
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

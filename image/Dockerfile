@@ -49,6 +49,9 @@ RUN cd probe && cargo build --release --locked \
 FROM busybox:1.37-musl AS probe
 ARG HOSTSVC=10.64.255.201:7070
 ENV BACKSIGHT_HOSTSVC=$HOSTSVC
+# The disk log's disk: the machine's block named `backsight` (found by its serial), given unmounted.
+# A machine without one runs without a disk log.
+ENV BACKSIGHT_DISK=backsight
 COPY --from=build /src/probe/target/release/backsight-probe /backsight-probe
 ENTRYPOINT ["/backsight-probe"]
 CMD ["run"]
