@@ -77,6 +77,9 @@ sudo iptables -C FORWARD -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLIS
 # Releases before 0.1.14 (no installer/src/cluster_part.rs) have no cluster-level ssh/at or
 # [cluster.worker]: each node names its own ssh/at and the worker its outside card
 # (installer/src/spec.rs at v0.1.12, deny_unknown_fields).
+# These releases parse this file but cannot run control and worker on one host: both bind
+# telemetry :7402 on the same address (gate run 53133080867). One-host support arrived in 0.1.14
+# (installer/src/one_host.rs). No preregistered row uses a release before 0.1.19.
 patch=${VERSION##*.}
 if [ "${VERSION%.*}" = "0.1" ] && [ "$patch" -lt 14 ]; then
 cat >cluster.toml <<TOML
