@@ -129,8 +129,10 @@ source ./env
 if [ -n "${GITHUB_ENV:-}" ]; then echo "::add-mask::$VIRTAX_API_KEY"; fi
 vx node list
 
-vx_version=$(vx --version 2>&1 || true)
-case $vx_version in *"$VERSION"*) ;; *) fail "vx --version says '$vx_version', expected $VERSION" ;; esac
+# vx has no --version flag (run 53131698216). The binaries were checked against this
+# release's SHA256SUMS above, so record the control build hash from `vx node list` instead.
+vx_version=$(vx node list 2>/dev/null | awk '$2=="control"{print $(NF-1); exit}')
+[ -n "$vx_version" ] || vx_version="unknown"
 module=$(sudo modinfo -F version virtax_host 2>/dev/null || echo unknown)
 dkms=$(sudo dkms status 2>/dev/null | grep -i virtax || echo none)
 kernel=$(uname -r)
