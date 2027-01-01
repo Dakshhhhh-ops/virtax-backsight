@@ -314,7 +314,7 @@ def results_data() -> dict:
 
     return {"tables": tables, "readme_block": readme_block, "gt": gt, "s1": s1, "n1": n1, "sel": sel,
             "cal": cal_rows, "s1_rows": s1_rows, "release_level": release_level, "rows": rows_md,
-            "gate": gate_raw, "mutation": ms,
+            "gate": gate_raw, "mutation": ms, "review": cal_review(),
             "s1_lines": md_lines(tables["s1.md"]), "cal_lines": md_lines(tables["calibration.md"]),
             "holm_bars": holm_bars(4, int(n1)),
             "power": {b: (min_q(int(n1), b, 0.8), min_q(int(n1), b, 0.95)) for b in sorted(set(holm_bars(4, int(n1))), reverse=True)}}
@@ -426,7 +426,7 @@ def samples(out: str, params: dict) -> list[dict]:
             found = (f"the checker names {', '.join(e['clauses'])}" if e["clauses"] else "no violation")
             put("real-" + e["id"], hp, {
                 "group": "Campaign trials" if e["kind"] == "campaign" else "Smoke trials (before calibration)",
-                "kind": e["kind"], "source": rel, "run": run,
+                "kind": e["kind"], "source": rel, "run": run, "release": e["release"],
                 "title": f"Real trial: row #{e['row']}, arm {e['arm']}, virtax {e['release']}, {found}",
                 "description": f"Recorded by {e['source']}, "
                                f"seed {e['seed']}. virtax {env.get('install', {}).get('module_version', e['release'])} "
@@ -754,6 +754,85 @@ def status_block(res, build, ms) -> str:
 </div>"""
 
 
+def cal_review() -> dict:
+    """The sentences of prereg/CHANGELOG.md's calibration-review entry that carry the two incomplete fixes' numbers,
+    quoted as written (the site types none of them), and the entry's line for the link."""
+    md = read("prereg/CHANGELOG.md")
+    lines = md.split("\n")
+    at = next((i for i, l in enumerate(lines) if l.startswith("## ") and "calibration review" in l), None)
+    if at is None:
+        raise SystemExit("prereg/CHANGELOG.md: no calibration-review entry")
+    end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    text = " ".join(l.strip() for l in lines[at + 1:end] if l.strip())
+    sents = re.split(r"(?<=[.)])\s+(?=[A-Z(])", text)
+
+    def pick(*keys):
+        out = [next((x for x in sents if k in x), None) for k in keys]
+        if None in out:
+            raise SystemExit(f"prereg/CHANGELOG.md calibration review: no sentence with {keys[out.index(None)]!r}")
+        return out
+    return {"line": at + 1, "heading": lines[at][3:],
+            "I5": pick("consecutive draws", "(0.1.26,", "Consequence for S1"),
+            "I1b": pick("one constant offset", "started from a point")}
+
+
+def found_html(res) -> str:
+    """The home page's first screen: the README's Stage 1 table (report/tables.py headline()), each arm's progress."""
+    md = res["tables"]["headline.md"]
+    rows = {re.match(r"\[([^\]]+)\]", r["virtax bug"]).group(1): r for r in md_table(md)}
+    prose = [l for l in md_lines(md)]
+    n1 = int(res["n1"])
+
+    def arm_cell(flag, a, name, rel):
+        left = (f'<span class="prog">{a["n"]} of {a["need"]} trials in</span>' if not a["complete"] else "")
+        lab = f'{name} arm, virtax {rel}: {a["n"]} of {a["need"]} valid trials, {a["x"]} flagged'
+        return f'<td class="num"><b>{esc(flag)}</b>{left}{waffle(a["cells"], n1, lab)}</td>'
+    body = []
+    for r in res["s1_rows"]:
+        m = rows[r["row"]]
+        v = m["verdict"]
+        chip = ("chip-o" if v == "running" else "chip-live" if "detected" in v and "not" not in v else "chip-none")
+        body.append(f'<tr><th scope="row"><a href="{esc(r["url"])}">{esc(r["row"])}</a><span class="sub">{esc(r["title"])}</span></th>'
+                    f'<td><code>{esc(r["clause"])}</code><span class="sub">{esc(r["P"])} vs {esc(r["F"])}</span></td>'
+                    + arm_cell(m["flagged on P"], r["armP"], "P", r["P"]) + arm_cell(m["flagged on F"], r["armF"], "F", r["F"])
+                    + f'<td class="num">{esc(m["Holm p"])}</td><td><span class="chip {chip}">{md_inline(v)}</span></td></tr>')
+    table = ('<div class="tscroll"><table class="rt rt-found"><thead><tr><th scope="col">virtax bug</th><th scope="col">Clause, P vs F</th>'
+             '<th scope="col">Flagged on P</th><th scope="col">Flagged on F</th><th scope="col">Holm p</th><th scope="col">Verdict</th>'
+             f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>') if body else ""
+    intro, rest = (prose[0], prose[1:]) if body else ("", prose)
+    return (f'<p class="lede">{md_inline(intro, "")}</p>{table}'
+            + "".join(f'<p class="found-cal">{md_inline(l, "")}</p>' for l in rest)
+            + '<p class="found-more"><a href="results.html">Every table, interval and trial →</a></p>')
+
+
+def fixes_html(res, samples_meta) -> str:
+    """Two fixes calibration found incomplete, in the changelog's own sentences, each opening a real history."""
+    cr = res["review"]
+    gt = res["gt"]
+    fixed = next((r for r in gt.values() if r["clause"] == "I5" and r["F"] == "0.1.27"), None)
+    real = sorted((s for s in samples_meta if s["kind"] == "campaign" and s.get("release") == "0.1.27"), key=lambda s: s["bytes"])
+    used, cards = set(), []
+    for cid, head in (("I5", "Copies started from one point share their first random draws"),
+                      ("I1b", "A restored guest's wall clock stays behind")):
+        have = [s for s in real if any(v["clause"] == cid for v in s["violations"])]
+        smp = next((s for s in have if s["id"] not in used), have[0] if have else None)
+        link = ""
+        if smp:
+            used.add(smp["id"])
+            k = next(i for i, v in enumerate(smp["violations"]) if v["clause"] == cid)
+            n = sum(v["clause"] == cid for v in smp["violations"])
+            link = (f'<p><a class="act" href="viewer.html#s={urllib.parse.quote(smp["id"])}&amp;x={k}">[ open the {cid} records ]</a> '
+                    f'<span class="dim">{esc(smp["title"])}: {n} {cid} violations in {smp["records"]} records.</span></p>')
+        sub = (f'<a href="{esc(fixed["url"])}">{esc(fixed["row"])}</a>\'s fix, virtax {esc(fixed["F"])}' if cid == "I5" and fixed
+               else "after a start from a point, virtax 0.1.27")
+        cards.append(f'<div class="fix"><h3><span class="chip chip-crit">{cid}</span> {esc(head)}</h3><p class="sub">{sub}</p>'
+                     + "".join(f"<p>{md_inline(x, '')}</p>" for x in cr[cid]) + link + "</div>")
+    return (f'<section class="sec fixes" aria-labelledby="h-fixes"><div class="sec-head"><h2 id="h-fixes">Two fixes that are not complete</h2>'
+            f'<p>Found by calibration, judged before any Stage 1 trial. Quoted from <a href="{blob("prereg/CHANGELOG.md", cr["line"])}">'
+            f'prereg/CHANGELOG.md</a> ({md_inline(cr["heading"], "")}). The causes are being reported to the virtax maintainers privately.</p></div>'
+            f'<div class="fix-grid">{"".join(cards)}</div></section>')
+
+
 def overview(res, build, docs, why, ms, samples_meta) -> str:
     lim = md_bullets(md_section(read("docs/limits.md"), "1. Results"))
     lim += md_bullets(md_section(read("docs/limits.md"), "2. Checker"))[:3]
@@ -786,7 +865,7 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
         inv.append(f'<div class="inv"><h3><span class="lab">{esc(gname.split(" ")[0])}</span> {esc(" ".join(gname.split(" ")[1:]).capitalize())}</h3>'
                    f'<ul>{items}</ul><p class="src"><a href="{blob(mod)}"><code>{esc(mod)}</code></a></p></div>')
     # a real runner history the checker flags, else the synthetic contract sample
-    hero_sample = next((s for s in samples_meta if s["kind"] in ("campaign", "smoke") and s["violations"]),
+    hero_sample = min((s for s in samples_meta if s["kind"] in ("campaign", "smoke") and s["violations"]), key=lambda s: s["bytes"], default=None) or (
                        next((s for s in samples_meta if s["id"] == "contract-lost-write"), None))
     hero_src = ("real virtax on a GitHub runner" + (f", run {hero_sample['run']}" if hero_sample.get("run") else "")
                 if hero_sample and hero_sample["kind"] in ("campaign", "smoke") else "synthetic")
@@ -804,10 +883,15 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
                    f'</div><p class="fig-foot"><a href="viewer.html#s={esc(hero_sample["id"]) if hero_sample else ""}&amp;x=0">Open this history in the viewer →</a></p>',
                    cls="fig-hero")
     return f"""
-<section class="hero" aria-labelledby="h1">
+<section class="found" aria-labelledby="h1">
+  <p class="lab eyebrow">A history checker for virtax</p>
+  <h1 id="h1">What Backsight found</h1>
+  {found_html(res)}
+</section>
+{fixes_html(res, samples_meta)}
+<section class="hero sec" aria-labelledby="h-what">
   <div class="hero-text">
-    <p class="lab eyebrow">A history checker for virtax</p>
-    <h1 id="h1">Backsight checks what a virtax machine actually saw.</h1>
+    <h2 id="h-what" class="h-big">Backsight checks what a virtax machine actually saw.</h2>
     <p class="lede">A probe inside the guest records its clocks, memory, disk and heartbeats while the cluster captures, forks, hibernates, wakes and moves it under faults. One recorder puts the driver's operations, virtax's events and the guest's records on one clock. A pure Python checker then tests that history against {len(docs) - len(checker.EMPTY)} clauses of six invariants a virtax user relies on ({", ".join(checker.EMPTY)} has no predicate of its own yet).</p>
   </div>
   {status_block(res, build, ms)}

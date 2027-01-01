@@ -2,6 +2,49 @@
   "budget_bytes": 20971520,
   "samples": [
     {
+      "arm": "CAL",
+      "bytes": 5192180,
+      "clauses": [
+        "I1b",
+        "I1d",
+        "I5"
+      ],
+      "env": "3073-CAL-0.1.27-11812570524597564807.env.json",
+      "history": "3073-CAL-0.1.27-11812570524597564807.jsonl.gz",
+      "id": "3073-CAL-0.1.27-11812570524597564807",
+      "kind": "campaign",
+      "records": 93458,
+      "release": "0.1.27",
+      "row": "3073",
+      "seed": 11812570524597564807,
+      "shrunk": false,
+      "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
+      "title": "row #3073, arm CAL, virtax 0.1.27, seed 11812570524597564807",
+      "verdict": "3073-CAL-0.1.27-11812570524597564807.verdict.json",
+      "violations": 2505
+    },
+    {
+      "arm": "CAL",
+      "bytes": 4345737,
+      "clauses": [
+        "I1b",
+        "I5"
+      ],
+      "env": "3073-CAL-0.1.27-9970033189291836885.env.json",
+      "history": "3073-CAL-0.1.27-9970033189291836885.jsonl.gz",
+      "id": "3073-CAL-0.1.27-9970033189291836885",
+      "kind": "campaign",
+      "records": 77951,
+      "release": "0.1.27",
+      "row": "3073",
+      "seed": 9970033189291836885,
+      "shrunk": false,
+      "source": "matrix/runner.py on a GitHub runner (nested KVM, one-server virtax)",
+      "title": "row #3073, arm CAL, virtax 0.1.27, seed 9970033189291836885",
+      "verdict": "3073-CAL-0.1.27-9970033189291836885.verdict.json",
+      "violations": 1505
+    },
+    {
       "arm": "F",
       "bytes": 2390401,
       "clauses": [],

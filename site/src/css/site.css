@@ -519,3 +519,19 @@ main [id] { scroll-margin-top: 72px; }
 .inv .fire { font: 500 11.5px var(--mono); letter-spacing: .02em; white-space: nowrap; }
 .inv .fire.none { color: var(--ink-3); font-weight: 400; }
 .insp .act + .act { margin-left: 1ch; }
+
+/* home: the result first */
+.found { padding: clamp(28px, 4vw, 48px) 0 0; }
+.found h1 { margin: 12px 0 16px; }
+.found .lede { max-width: 80ch; margin-bottom: 20px; }
+.rt-found tbody th { min-width: 220px; }
+.rt-found td.num b { display: block; font: 500 15px/1.3 var(--mono); }
+.rt-found .prog { display: block; font: 400 12px/1.4 var(--sans); color: var(--ink-2); }
+.found-cal { margin: 16px 0 0; max-width: 80ch; }
+.found-more { margin: 8px 0 0; }
+.fix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px 48px; }
+.fix h3 { display: flex; gap: 10px; align-items: baseline; font-size: 1.1rem; }
+.fix .sub { margin: 4px 0 12px; color: var(--ink-2); font-size: 14px; }
+.fix p { max-width: 70ch; }
+.hero.sec { padding-top: clamp(48px, 7vw, 88px); }
+.hero .h-big { font-size: clamp(1.7rem, 3.4vw, 2.6rem); letter-spacing: -.024em; font-weight: 540; line-height: 1.06; margin: 0 0 20px; max-width: 18ch; }
