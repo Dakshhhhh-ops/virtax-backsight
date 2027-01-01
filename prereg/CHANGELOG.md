@@ -1,7 +1,36 @@
 # Preregistration changelog
 
 Every change to `prereg/` after the first commit of a file there, with its date and why. No calibration, S1 or S2
-trial had been recorded under `results/raw/` when any change below was made; `git log -- prereg/` is the record.
+trial had been recorded under `results/raw/` when any change below was made, except the calibration review at the
+top, which changes nothing; `git log -- prereg/` is the record.
+
+## 2027-01-01: calibration review of I5 and `epsilon_rt` (run 53165732850): no change
+
+What changed: nothing. `epsilon_rt` stays 0.05 s, I5 and its probe drawer stay as they are, and all 90 calibration
+verdicts reproduce under the committed checker (`python -m store.history verify results/raw/*/CAL/*/*.jsonl.gz`).
+Judged before any S1 trial and before `prereg/s1.yaml`, from calibration (P arm) histories only.
+
+I5 on #3073's P release 0.1.27 (10/10), which is #2980's fixed release. Not a probe or checker artefact. A copy's
+shared draws are its own: each has its own seq and its own `CLOCK_MONOTONIC`, so none is a resend, and they are
+several draws in a row, each taken after a `pi` sleep, so none is a draw in flight at the cut. On 0.1.27, 30 of 58
+copies (8 of 10 trials) drew 2 to 6 consecutive draws equal to the source machine's own draws after the capture,
+spanning up to 150 ms of guest time; 108 of the 111 shared draws reached the host service after virtax acked the
+start as running. (0.1.26, #2980 P: 17 of 25 copies, runs of up to 3 draws.) The copies' hook samples all differ,
+so the guest does reseed, but only later. 0.1.27's fix (virtax PR #2995) reseeds on processor 0 from a real-time
+thread when the carry is heard, and holds the other processors for at most 20 ms (`ALONE`); these copies kept the
+point's generator for far longer. This is virtax behaviour on this runner, and the clause judges it as it should.
+Consequence for S1: #2980's F arm (0.1.27) is expected to fire I5 as well, so the row may not separate.
+
+I1b after the 10 s settled window (commit 2be262d): the guest clock really is behind, not the host's stamp.
+Every machine's error `real - host_rt` holds one constant offset for the whole window: the medians of its first and
+last quarter agree within 0.1 ms, and no sample sits more than 7.6 ms from its machine's median, while `rtt` is
+1.2 to 1.6 ms (median). Machines on one host service at one time sit at different offsets, so it is not a queue
+there: created machines lag 7 to 45 ms, machines started from a point 17 to 300 ms (#3073 0.1.27; #2980 0.1.26 up
+to 74 ms; #1987 0.1.19 56 to 83 ms), and a copy's lag tracks how long its start took (correlation 0.63 over 83
+copies). In virtax 0.1.27, a carry stamps the host's time into the guest's page when the vmm writes it
+(`worker/vmm/src/vm/comeback.rs` `carried`, `time: now()`), and the guest module later sets `CLOCK_REALTIME` to that
+stamp as it stands (`guest/kernel/c/main.c` `restore`, `do_settimeofday64(taken.time)`), without the time that
+passed in between; nothing steps it again. Widening `epsilon_rt` would hide that error, so it stays.
 
 ## 2027-01-01: top-up rule for non-valid trials (`s1_selection.yaml` `top_up`)
 
