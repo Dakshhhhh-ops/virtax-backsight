@@ -1,9 +1,15 @@
 """#2051 (P 0.1.20 / F 0.1.22, I6a): a disk that a program holds a file open on is unplugged, the machine is
 hibernated at once, and the wake never ends ("the state has 6 devices where the machine has 5").
-From the issue's table: hibernated at once 12 of 12 on 0.1.20; 90 s later 0 of 5; so hibernate follows at ~0 s."""
+From the issue's table: hibernated at once 12 of 12 on 0.1.20; 90 s later 0 of 5; so hibernate follows at ~0 s.
+Through the SDK the wake is a hang ("the state has 6 devices where the machine has 5", worker/vmm/src/vm/pci.rs at
+v0.1.20): the driver gives up at B and I6a fires."""
 
 ROW, CLAUSE, P, F = "2051", "I6a", "0.1.20", "0.1.22"
-HOLD_OPEN = "sh -c 'nohup sh -c \"exec 3>>/data/held; sleep 1000000\" >/dev/null 2>&1 &'"
+# The issue's never_wakes.sh: a file held open on the disk for a short while, then 1 s before the unplug. The hold ends:
+# on F a hibernation waits while the disk is in use (worker/bin/src/work/alter.rs at v0.1.22), so a hold past B would
+# hang F's hibernate; 8 s keeps F's wait inside B while P hibernates at once with the file still open.
+HOLD_S = 8
+HOLD_OPEN = f"setsid nohup sh -c 'exec 3>/data/open; sleep {HOLD_S}' >/dev/null 2>&1 </dev/null & sleep 1"
 
 
 def build(rng, pm):
