@@ -1,4 +1,4 @@
-import { siteData, fetchText, blobText, el, canonical } from './common.js';
+import { siteData, fetchText, blobText, el, canonical, fmtDetail } from './common.js';
 import { run as runPy, onStatus } from './py-client.js';
 
 const statusBox = document.querySelector('[data-py-status]');
@@ -65,7 +65,7 @@ checkBtn.addEventListener('click', async () => {
     if (v.length) {
       parts.push(el('div', { class: 'tscroll' }, el('table', { class: 'rt' },
         el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Clause' }), el('th', { scope: 'col', text: 'Records' }), el('th', { scope: 'col', text: 'Detail' }))),
-        el('tbody', {}, ...v.map(x => el('tr', {}, el('td', {}, el('code', { text: x.clause })), el('td', {}, el('code', { text: x.record_ids.join(', ') })), el('td', { text: x.detail })))))));
+        el('tbody', {}, ...v.map(x => el('tr', {}, el('td', {}, el('code', { text: x.clause })), el('td', {}, el('code', { text: x.record_ids.join(', ') })), el('td', { title: x.detail, text: fmtDetail(x.detail) })))))));
     }
     if (meta) {
       const same = canonical(meta.violations) === canonical(v);

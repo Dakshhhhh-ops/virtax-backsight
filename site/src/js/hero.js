@@ -15,6 +15,14 @@ async function start() {
   const canvas = box.querySelector('canvas');
   const tl = new Timeline(canvas, { compact: true, labelW: 92, axisH: 22 });
   tl.hidden.add('harness');
+  // no canvas work until the figure is near the screen: a page's first canvas draw starts the browser's GPU
+  // canvas, which costs a long task (over a second where the GPU is software) that an unseen figure should not
+  tl.paused = true;
+  const near = new IntersectionObserver((es) => {
+    if (!es.some(e => e.isIntersecting)) return;
+    near.disconnect(); tl.paused = false; tl.draw();
+  }, { rootMargin: '200px' });
+  near.observe(box);
   tl.setModel(model);
   const v = meta.violations[0];
   const hit = v && model.itemOf.get(v.record_ids[0]);

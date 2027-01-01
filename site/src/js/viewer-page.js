@@ -1,4 +1,4 @@
-import { siteData, fetchText, blobText, el, canonical } from './common.js';
+import { siteData, fetchText, blobText, el, canonical, fmtDetail } from './common.js';
 import { Timeline, buildModel, parseJSONL, shortId, fmtT, fmtSpan, SOURCES } from './timeline.js';
 import { run as runPy, onStatus } from './py-client.js';
 
@@ -56,7 +56,7 @@ async function init() {
 
 async function loadSample(id, hp = new URLSearchParams(), clause = null) {
   const meta = site.samples.find(s => s.id === id);
-  setBusy(`Loading ${meta.title}…`);
+  setBusy(`Loading ${meta.title} (${meta.records.toLocaleString('en')} records, ${(meta.bytes / 2 ** 20).toFixed(1)} MB)…`);
   try {
     const [text, envText] = await Promise.all([fetchText(meta.file), meta.env ? fetchText(meta.env) : Promise.resolve(null)]);
     const records = parseJSONL(text);
@@ -184,7 +184,7 @@ function renderVerdict(clause) {
     vs.forEach(v => byClause[v.clause] = (byClause[v.clause] || 0) + 1);
     parts.push(el('p', {}, el('b', { text: `${vs.length} violation${vs.length > 1 ? 's' : ''}` }), ': ' + Object.entries(byClause).map(([c, n]) => `${c} ×${n}`).join(', ')));
     parts.push(el('ul', { class: 'vlist' }, ...vs.map((v, i) => el('li', {}, el('button', { type: 'button', 'aria-pressed': String(tl.focusViol === i), onclick: () => focusViolation(i, true) },
-      el('span', { class: 'cl', text: '× ' + v.clause }), v.detail.length > 140 ? v.detail.slice(0, 140) + '…' : v.detail)))));
+      el('span', { class: 'cl', text: '× ' + v.clause }), clip(fmtDetail(v.detail), 140))))));
     if (tl.focusViol != null && vs[tl.focusViol]) parts.push(stmt(vs[tl.focusViol].clause, vs[tl.focusViol]));
   }
   const src = cur.verdictSource === 'build'
@@ -196,13 +196,18 @@ function renderVerdict(clause) {
   verdictEl.replaceChildren(...parts);
 }
 
+const clip = (t, n) => t.length > n ? t.slice(0, n) + '…' : t;
+
 function stmt(clause, v, standalone = false) {
   const c = site.clauses[clause];
   if (!c) return el('p', { text: clause });
   const why = site.why[clause];
   return el('div', { class: 'stmt' },
     standalone ? el('p', {}, el('b', { text: `Clause ${clause}. ` }), why || '') : null,
-    v ? el('p', { class: 'detail', text: v.detail }) : null,
+    v ? el('p', { class: 'detail', title: v.detail, text: fmtDetail(v.detail) }) : null,
+    v && v.record_ids.length && !standalone ? el('p', { class: 'cites' }, v.record_ids.length > 1 ? 'Cited records: ' : 'Cited record: ',
+      ...v.record_ids.slice(0, 12).flatMap((id, k) => [k ? ' ' : '', el('button', { type: 'button', class: 'act', onclick: () => select(id, true, true) }, id)]),
+      v.record_ids.length > 12 ? ` and ${v.record_ids.length - 12} more` : '') : null,
     el('pre', { text: c.text }),
     !standalone && why ? el('p', { class: 'dim', text: why }) : null,
     el('p', { class: 'verdict-src' }, 'Formal statement from ', el('a', { href: `${site.repo}/blob/${site.branch}/${c.module}` }, el('code', { text: c.module })), '.'));
@@ -241,7 +246,7 @@ function focusViolation(i, zoom) {
     const v = cur.violations[i];
     if (zoom) tl.revealMany(v.record_ids);
     if (v.record_ids[0]) select(v.record_ids[0], false, true);
-    say(`Violation ${v.clause}: ${v.detail}`);
+    say(`Violation ${v.clause}: ${fmtDetail(v.detail)}`);
   }
   renderVerdict();
   tl.draw(); drawOver(); writeHashSoon();
@@ -416,7 +421,7 @@ searchEl.addEventListener('keydown', (e) => {
 
 // ---------------------------------------------------------------------------------------------------------
 // overview strip: record density, cited records, current window; drag to choose a window
-const octx = over.getContext('2d');
+const octx = over.getContext('2d', { willReadFrequently: true });  // CPU canvas, as in timeline.js
 function drawOver() {
   if (!tl.model) return;
   const r = over.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);

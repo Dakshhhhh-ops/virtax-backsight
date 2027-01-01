@@ -181,7 +181,9 @@ function spanItem(r) {
 export class Timeline {
   constructor(canvas, opts = {}) {
     this.cv = canvas;
-    this.ctx = canvas.getContext('2d');
+    // a CPU-backed canvas: thousands of 1 px marks raster fast on the CPU, and a GPU canvas costs a slow first frame
+    // wherever the GPU is software (1.6 s in headless Chrome, where Lighthouse runs)
+    this.ctx = canvas.getContext('2d', { willReadFrequently: true });
     this.opts = { labelW: 150, axisH: 26, compact: false, ...opts };
     this.model = null;
     this.v0 = 0; this.v1 = 1;
@@ -323,7 +325,7 @@ export class Timeline {
   // --------------------------------------------------------------------------------------------------------
   draw() {
     const { ctx, c } = this;
-    if (!this.W) return;
+    if (!this.W || this.paused) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.fillStyle = c.panel; ctx.fillRect(0, 0, this.W, this.H);
     if (!this.model) return;

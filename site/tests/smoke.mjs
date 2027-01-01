@@ -1,6 +1,6 @@
 // Smoke test of the built site (site/_site): every page, every link, every sample, the Pyodide checker and tests.
 // Fails on any console error, page error, failed request or broken link.
-//   node tests/smoke.mjs [--dir _site] [--no-python] [--shots DIR] [--slow3g]
+//   node tests/smoke.mjs [--dir _site] [--no-python] [--shots DIR] [--slow4g] [--mutation]
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -13,10 +13,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.resolve(here, '..', opt('--dir', '_site'));
 const python = !args.includes('--no-python');
 const shots = opt('--shots', null);
-const slow = args.includes('--slow3g');
+const slow = args.includes('--slow4g');  // Lighthouse's mobile profile: 150 ms RTT, 1.6 Mbps down, 750 kbps up, CPU 4x
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.jsonl': 'application/json',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.py': 'text/plain; charset=utf-8', '.yaml': 'text/plain; charset=utf-8', '.txt': 'text/plain' };
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.py': 'text/plain; charset=utf-8', '.yaml': 'text/plain; charset=utf-8', '.txt': 'text/plain', '.gz': 'application/gzip' };
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   let p = path.join(dir, decodeURIComponent(u.pathname));
@@ -39,12 +39,15 @@ async function newPage(opts = {}) {
   const page = await ctx.newPage();
   if (slow) {
     const cdp = await ctx.newCDPSession(page);
-    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 400 * 1024 / 8 * 10, uploadThroughput: 400 * 1024 / 8 });
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   }
   const where = () => new URL(page.url()).pathname.split('/').pop() || 'index.html';
   page.on('console', m => { if (m.type() === 'error') fail(where(), 'console: ' + m.text()); });
   page.on('pageerror', e => fail(where(), 'page error: ' + e.message));
-  page.on('requestfailed', r => { if (!r.url().startsWith('blob:')) fail(where(), `request failed: ${r.url()} ${r.failure() && r.failure().errorText}`); });
+  // ERR_ABORTED is the test moving to the next page while a request is in flight (slow network), not a broken link:
+  // a missing file is caught by the status check below
+  page.on('requestfailed', r => { const e = r.failure() && r.failure().errorText; if (!r.url().startsWith('blob:') && e !== 'net::ERR_ABORTED') fail(where(), `request failed: ${r.url()} ${e}`); });
   page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(base)) fail(where(), `HTTP ${r.status()} ${r.url()}`); });
   return { ctx, page };
 }
@@ -73,7 +76,7 @@ for (const l of links) {
   const r = await page.request.get(u.origin + u.pathname);
   if (r.status() !== 200) { fail('links', `${l} -> HTTP ${r.status()}`); continue; }
   if (u.hash && file.endsWith('.html') && !u.hash.includes('=')) {
-    await page.goto(u.href, { waitUntil: 'domcontentloaded' });
+    await page.goto(u.href, { waitUntil: 'networkidle' });
     if (!(await page.locator(u.hash.replace(/([:.'])/g, '\\$1')).count())) fail('links', `${l}: no element ${u.hash}`);
   }
 }

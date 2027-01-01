@@ -13,6 +13,7 @@ import argparse
 import ast
 import datetime
 import glob
+import gzip
 import hashlib
 import html
 import inspect
@@ -370,9 +371,14 @@ def samples(out: str, params: dict) -> list[dict]:
     made = []
 
     def put(sid, recs_path, meta):
-        ext = H.GZ if recs_path.endswith(H.GZ) else H.PLAIN  # finalized histories stay gzip; the browser inflates them
+        # every history ships gzip (Pages does not compress .jsonl); the browser inflates it, the Python reader too
+        ext = H.GZ
         dst = os.path.join(d, sid + ext)
-        shutil.copyfile(recs_path, dst)
+        if recs_path.endswith(H.GZ):
+            shutil.copyfile(recs_path, dst)
+        else:
+            with open(recs_path, "rb") as src, gzip.GzipFile(dst, "wb", mtime=0) as gz:
+                shutil.copyfileobj(src, gz)
         env_src = H.env_path(recs_path)
         if os.path.exists(env_src):
             shutil.copyfile(env_src, os.path.join(d, sid + ".env.json"))
@@ -895,19 +901,26 @@ def results_page(res, build, prov) -> str:
     why13 = [b for b in md_bullets(md_section(read("docs/limits.md"), "5. virtax and the single-node setup")) if "0.1.11" in b]
     gate_note = f'<p class="gate-why">{md_inline(why13[0])}</p>' if why13 else ""
 
-    rels = prov.get("releases")
-    real = [x for x in json.load(open(os.path.join(ROOT, "results", "samples", "index.json"), encoding="utf-8"))["samples"]
-            if x["kind"] == "campaign"] if os.path.exists(os.path.join(ROOT, "results", "samples", "index.json")) else []
-    if rels:
-        hist_html = '<ul class="rel">' + "".join(
-            f'<li><a href="{esc(r["url"])}"><code>{esc(r["tag"])}</code></a> · {r["assets"]} files · {r["bytes"] / 2**20:,.0f} MB · {esc(r["date"])}</li>'
-            for r in rels) + '</ul>'
-    elif rels is None:
-        hist_html = (f'<p class="pending">No release assets are listed here: this build ran without GitHub API access, so it did not list releases. '
-                     f'Full histories are published as a stage finishes; check <a href="{GH}/releases">the releases page</a>.</p>')
-    else:
-        hist_html = ('<p class="pending">No <code>campaign-&lt;stage&gt;</code> release exists yet: no stage has finished. '
-                     f'It will appear here, and at <a href="{GH}/releases">the releases page</a>, when one does.</p>')
+    sidx = os.path.join(ROOT, "results", "samples", "index.json")
+    real = [x for x in json.load(open(sidx, encoding="utf-8"))["samples"] if x["kind"] == "campaign"] if os.path.exists(sidx) else []
+    # the stage releases scripts/publish-histories.sh makes; git tags say which exist, the API only adds sizes
+    tags = set(sh("git", "tag", "-l", "campaign-*").split())
+    api = {r["tag"]: r for r in (prov.get("releases") or [])}
+    rrows = ""
+    for st, what in (("cal", "calibration"), ("s1", "Stage 1"), ("quick", "quick stage")):
+        tag = f"campaign-{st}"
+        if tag in tags or tag in api:
+            r = api.get(tag)
+            extra = f' · {r["assets"]} files, {r["bytes"] / 2**20:,.0f} MB · {esc(r["date"])}' if r else ""
+            state = f'<a href="{GH}/releases/tag/{tag}">published</a>{extra}'
+        else:
+            state = "not published: the stage has not finished"
+        rrows += f'<tr><th scope="row">{what}</th><td><code>{tag}</code></td><td>{state}</td></tr>'
+    hist_html = (f'<div class="tscroll"><table class="rt rt-small"><thead><tr><th scope="col">Stage</th><th scope="col">Release</th>'
+                 f'<th scope="col">Full histories</th></tr></thead><tbody>{rrows}</tbody></table></div>'
+                 '<p>To recheck a published stage: <code>gh release download campaign-s1 -p \'2058-P.tar\'</code>, '
+                 '<code>tar -xf 2058-P.tar -C results/raw</code>, then <code>python3 -m store.history verify results/raw/2058/P</code>: '
+                 'every history must give its committed verdict again.</p>')
     if real:
         r0 = real[0]
         hist_html += (f'<p>Already in the repository: one real finalized trial, row #{esc(r0["row"])} arm {esc(r0["arm"])} on virtax {esc(r0["release"])} '
