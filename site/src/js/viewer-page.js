@@ -273,10 +273,11 @@ function renderInspector(r) {
   const rows = [];
   const keys = [...FIELD_ORDER.filter(k => k in r), ...Object.keys(r).filter(k => !FIELD_ORDER.includes(k) && !k.startsWith('_'))];
   for (const k of keys) {
-    let v = r[k];
-    if (k === 'rt' || k === 't_req' || k === 't_ack' || k === 't_send' || k === 'host_rt') v = typeof v === 'number' ? `${v.toFixed(6)}  (${fmtT(v - m.t0)})` : v;
+    let v = r[k], title = null;
+    // times: from the first record first (what the axis shows), the recorded value in the tooltip and the raw record
+    if ((k === 'rt' || k === 't_req' || k === 't_ack' || k === 't_send' || k === 'host_rt') && typeof v === 'number') { title = `${k} = ${v.toFixed(6)}`; v = `${fmtT(v - m.t0)} from first`; }
     else if (typeof v === 'object' && v !== null) v = JSON.stringify(v).length > 160 ? JSON.stringify(v).slice(0, 160) + '…' : JSON.stringify(v);
-    rows.push(el('dt', { text: k }), el('dd', { text: String(v) }));
+    rows.push(el('dt', { text: k }), el('dd', { text: String(v), title }));
   }
   if (r.src === 'probe' && r.machine && m.machines.find(M => M.id === r.machine)) {
     const M = m.machines.find(M => M.id === r.machine);
