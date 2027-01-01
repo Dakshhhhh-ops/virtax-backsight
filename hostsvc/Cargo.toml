@@ -1,0 +1,17 @@
+[package]
+name = "backsight-hostsvc"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Virtax host service for Backsight: tags probe records with WhoIs(machine) and VIRTAX_NODE, streams them to the recorder."
+
+[[bin]]
+name = "backsight-hostsvc"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+panic = "abort"

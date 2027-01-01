@@ -1,0 +1,535 @@
+//! backsight-probe: the in-guest side of Backsight. Records follow docs/history-schema.md (src=probe).
+//!
+//!   backsight-probe run [--to ADDR:PORT] [--disk PATH] [--state DIR] [--lie NAME]...
+//!   backsight-probe guest-service [--state DIR] <socket>     (init adds the socket path last)
+//!   backsight-probe hook <before-capture|after-start-from-point|after-wake> [--state DIR]
+//!
+//! `run` is the machine's command. Env: BACKSIGHT_LINEAGE (set by the driver), BACKSIGHT_HOSTSVC
+//! (the host service's `at` address and port), BACKSIGHT_DISK.
+
+mod canary;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // the disk thread is Linux-only
+mod disklog;
+mod guest;
+#[allow(dead_code)] // the WhoIs client half is used by hostsvc, which includes this file
+mod h2;
+mod lie;
+mod report;
+mod sys;
+
+use lie::{Lie, Lies};
+use report::{pending, Outbox, Pending};
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+struct Opts {
+    to: String,
+    disk: Option<String>,
+    state: PathBuf,
+    lies: Vec<Lie>,
+    pi_ms: u64,
+    clock_ms: u64,
+    timer_ms: u64,
+    disk_ms: u64,
+    batch_us: u64,
+    read_ms: u64,
+    fresh_blocks: u64,
+    buffer_max: usize,
+}
+
+fn parse_opts(args: &[String]) -> Result<(Opts, Vec<String>), String> {
+    let env = |k: &str| std::env::var(k).ok();
+    let mut o = Opts {
+        to: env("BACKSIGHT_HOSTSVC").unwrap_or_default(),
+        disk: env("BACKSIGHT_DISK"),
+        state: PathBuf::from("/run/backsight"),
+        lies: vec![],
+        pi_ms: 20,
+        clock_ms: 100,
+        timer_ms: 50,
+        disk_ms: 50,
+        batch_us: 1000,
+        read_ms: 1000,
+        fresh_blocks: 1024,
+        buffer_max: 1_000_000,
+    };
+    let mut rest = vec![];
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let (k, inline) = match a.split_once('=') {
+            Some((k, v)) if k.starts_with("--") => (k.to_string(), Some(v.to_string())),
+            _ => (a.clone(), None),
+        };
+        if !k.starts_with("--") {
+            rest.push(a.clone());
+            continue;
+        }
+        let v = match inline {
+            Some(v) => v,
+            None => it.next().cloned().ok_or_else(|| format!("{k} needs a value"))?,
+        };
+        let num = |v: &str| v.parse::<u64>().map_err(|_| format!("{k}: not a number: {v}"));
+        match k.as_str() {
+            "--to" => o.to = v,
+            "--disk" => o.disk = Some(v),
+            "--state" => o.state = PathBuf::from(v),
+            "--lie" => {
+                for l in v.split(',') {
+                    o.lies.push(lie::parse(l)?);
+                }
+            }
+            "--pi-ms" => o.pi_ms = num(&v)?,
+            "--clock-ms" => o.clock_ms = num(&v)?,
+            "--timer-ms" => o.timer_ms = num(&v)?,
+            "--disk-ms" => o.disk_ms = num(&v)?,
+            "--batch-us" => o.batch_us = num(&v)?,
+            "--read-ms" => o.read_ms = num(&v)?,
+            "--fresh-blocks" => o.fresh_blocks = num(&v)?,
+            "--buffer-max" => o.buffer_max = num(&v)? as usize,
+            _ => return Err(format!("unknown flag {k}")),
+        }
+    }
+    Ok((o, rest))
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (cmd, tail) = match args.split_first() {
+        Some((c, t)) => (c.as_str(), t.to_vec()),
+        None => ("run", vec![]),
+    };
+    let (o, rest) = match parse_opts(&tail) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("backsight-probe: {e}");
+            std::process::exit(2);
+        }
+    };
+    let r = match cmd {
+        "run" => run(o),
+        "hook" => match rest.first().map(|s| s.as_str()) {
+            Some(m) if guest::HOOKS.contains(&m) => guest::do_hook(&o.state, m),
+            _ => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "hook needs a moment")),
+        },
+        #[cfg(unix)]
+        "guest-service" => match rest.last() {
+            Some(sock) => guest::serve(sock, &o.state),
+            None => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "guest-service needs the socket path")),
+        },
+        _ => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("unknown command {cmd}"))),
+    };
+    if let Err(e) = r {
+        eprintln!("backsight-probe {cmd}: {e}");
+        std::process::exit(1);
+    }
+}
+
+/// What every thread shares.
+struct Shared {
+    lineage: Mutex<String>,
+    /// Bumped once per new copy (a start from a point, a wake): disk readback, size, reconnect.
+    epoch: AtomicU64,
+    lies: Lies,
+    last_hb_seq: Arc<AtomicU64>,
+    tx: Mutex<Sender<Pending>>,
+}
+
+impl Shared {
+    fn lineage(&self) -> String {
+        self.lineage.lock().unwrap().clone()
+    }
+    fn emit(&self, kind: &'static str, fields: Value) {
+        let p = pending(&self.lineage(), kind, fields);
+        let _ = self.tx.lock().unwrap().send(p);
+    }
+}
+
+fn run(o: Opts) -> std::io::Result<()> {
+    std::fs::create_dir_all(&o.state)?;
+    let lineage = std::fs::read_to_string(o.state.join("lineage"))
+        .ok()
+        .or_else(|| std::env::var("BACKSIGHT_LINEAGE").ok())
+        .unwrap_or_else(|| "L0".into());
+    let (tx, rx) = channel();
+    let sh = Arc::new(Shared {
+        lineage: Mutex::new(lineage.trim().to_string()),
+        epoch: AtomicU64::new(0),
+        lies: Lies::new(o.lies.clone()),
+        last_hb_seq: Arc::new(AtomicU64::new(0)),
+        tx: Mutex::new(tx),
+    });
+    let o = Arc::new(o);
+
+    spawn("reporter", { let (sh, o) = (sh.clone(), o.clone()); move || reporter(rx, &sh, &o) });
+    spawn("ticker", { let (sh, o) = (sh.clone(), o.clone()); move || ticker(&sh, &o) });
+    #[cfg(target_os = "linux")]
+    spawn("timer", { let (sh, o) = (sh.clone(), o.clone()); move || timer(&sh, &o) });
+    #[cfg(target_os = "linux")]
+    if o.disk.is_some() {
+        spawn("disk", { let (sh, o) = (sh.clone(), o.clone()); move || disk(&sh, &o) });
+    }
+    writer(&sh, &o);
+    Ok(())
+}
+
+fn spawn(name: &str, f: impl FnOnce() + Send + 'static) {
+    thread::Builder::new().name(name.into()).spawn(f).expect("spawn");
+}
+
+/// Canary writer, full-region reader and hook intake, in one thread so a read never races a write.
+fn writer(sh: &Shared, o: &Opts) {
+    let mut c = canary::Canary::default();
+    let hooks = o.state.join("hooks.jsonl");
+    // Hooks written before this process started belong to earlier boots, not to this copy.
+    let mut hook_off = std::fs::metadata(&hooks).map(|m| m.len()).unwrap_or(0);
+    let mut last_read = Instant::now();
+    let mut batch = 0u64;
+    loop {
+        for _ in 0..canary::REPORT_EVERY {
+            if let Some(g) = c.step(&sh.lineage()) {
+                sh.emit("canary_g", json!({"g": g}));
+            }
+        }
+        batch += 1;
+        if batch % 64 == 0 {
+            refresh_lineage(sh, o);
+        }
+        let len = std::fs::metadata(&hooks).map(|m| m.len()).unwrap_or(0);
+        if len > hook_off {
+            for h in read_hooks(&hooks, &mut hook_off) {
+                on_hook(sh, o, &mut c, &h);
+            }
+        }
+        if last_read.elapsed() >= Duration::from_millis(o.read_ms) {
+            sh.emit("canary_read", read_record(&c, false));
+            last_read = Instant::now();
+        }
+        if o.batch_us > 0 {
+            thread::sleep(Duration::from_micros(o.batch_us));
+        }
+    }
+}
+
+fn refresh_lineage(sh: &Shared, o: &Opts) {
+    if let Ok(l) = std::fs::read_to_string(o.state.join("lineage")) {
+        let l = l.trim();
+        if !l.is_empty() && *sh.lineage.lock().unwrap() != l {
+            *sh.lineage.lock().unwrap() = l.to_string();
+        }
+    }
+}
+
+fn read_hooks(path: &std::path::Path, off: &mut u64) -> Vec<Value> {
+    let mut out = vec![];
+    let Ok(mut f) = std::fs::File::open(path) else { return out };
+    if f.seek(SeekFrom::Start(*off)).is_err() {
+        return out;
+    }
+    let mut s = String::new();
+    let _ = f.read_to_string(&mut s);
+    // Only whole lines; a half-written one is read next time.
+    let whole = s.rfind('\n').map(|i| i + 1).unwrap_or(0);
+    *off += whole as u64;
+    for l in s[..whole].lines() {
+        if let Ok(v) = serde_json::from_str(l) {
+            out.push(v);
+        }
+    }
+    out
+}
+
+fn on_hook(sh: &Shared, o: &Opts, c: &mut canary::Canary, h: &Value) {
+    sh.lies.arm();
+    if sh.lies.take(Lie::FakeExit) {
+        std::process::exit(0);
+    }
+    if sh.lies.take(Lie::DupHeartbeat) {
+        let (to, lineage, pi, real) = (o.to.clone(), sh.lineage(), o.pi_ms, sh.last_hb_seq.clone());
+        // The forged stream repeats the real stream's heartbeat seqs on a second connection.
+        spawn("liar-heartbeat", move || dup_heartbeat(&to, &lineage, pi, &real));
+    }
+    let moment = h["moment"].as_str().unwrap_or("");
+    if moment == "before-capture" {
+        return;
+    }
+    refresh_lineage(sh, o);
+    if let Some(s) = h["sample"].as_str() {
+        let mut real = [0u8; 32];
+        for (i, b) in real.iter_mut().enumerate() {
+            *b = s.get(i * 2..i * 2 + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).unwrap_or(0);
+        }
+        let sample = lie::entropy(&sh.lies, real);
+        sh.emit("entropy", json!({"sample": sys::hex(&sample)}));
+    }
+    lie::torn_cut(&sh.lies, c);
+    lie::foreign_tag(&sh.lies, c);
+    // First read of this copy. Writes between the copy's start and this hook are the parent's
+    // writer carrying on with the same lineage, so they extend the cut rather than tear it.
+    sh.emit("canary_read", read_record(c, true));
+    sh.epoch.fetch_add(1, Ordering::SeqCst);
+}
+
+fn read_record(c: &canary::Canary, before_first_write: bool) -> Value {
+    let pages: Vec<Value> = c
+        .read_all()
+        .into_iter()
+        .enumerate()
+        .map(|(i, t)| match t {
+            Some((l, g)) => json!([i, l, g]),
+            None => json!([i, null, 0]),
+        })
+        .collect();
+    json!({"pages": pages, "before_first_write": before_first_write})
+}
+
+/// Heartbeat every pi, clock every clock_ms, size every 5 s and on each new copy.
+fn ticker(sh: &Shared, o: &Opts) {
+    let mut prev_mono = None;
+    let mut last_clock = Instant::now() - Duration::from_secs(3600);
+    let mut last_size = last_clock;
+    let mut seen_epoch = u64::MAX;
+    loop {
+        sh.emit("heartbeat", json!({}));
+        if last_clock.elapsed() >= Duration::from_millis(o.clock_ms) {
+            let s = sys::sample();
+            let mono = lie::clock(&sh.lies, prev_mono, s.mono);
+            prev_mono = Some(s.mono.max(mono));
+            sh.emit("clock", json!({"mono": mono, "mono_raw": s.mono_raw, "real": s.real, "tsc": s.tsc}));
+            last_clock = Instant::now();
+        }
+        let e = sh.epoch.load(Ordering::SeqCst);
+        if e != seen_epoch || last_size.elapsed() >= Duration::from_secs(5) {
+            seen_epoch = e;
+            let disk = disk_bytes(o);
+            sh.emit("size", json!({"mem_bytes": sys::mem_bytes(), "disk_bytes": lie::disk_size(&sh.lies, disk)}));
+            last_size = Instant::now();
+        }
+        thread::sleep(Duration::from_millis(o.pi_ms));
+    }
+}
+
+fn disk_bytes(o: &Opts) -> u64 {
+    #[cfg(target_os = "linux")]
+    if let Some(p) = &o.disk {
+        // BLKGETSIZE64 needs only an open fd; O_DIRECT is not needed for the ioctl.
+        return disklog::direct::Direct::open(p).and_then(|d| d.size_bytes()).unwrap_or(0);
+    }
+    let _ = o;
+    0
+}
+
+#[cfg(target_os = "linux")]
+fn timer(sh: &Shared, o: &Opts) {
+    let d = o.timer_ms as i64 * 1_000_000;
+    loop {
+        match sys::timer_once(d) {
+            Ok((t0, t1)) => sh.emit("timer", json!({"t0": t0, "d": d, "t1": t1})),
+            Err(e) => eprintln!("backsight timer: {e}"),
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn disk(sh: &Shared, o: &Opts) {
+    use disklog::Dev;
+    let path = o.disk.as_deref().unwrap();
+    let mut d = match disklog::direct::Direct::open(path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("backsight disk {path}: {e}");
+            return;
+        }
+    };
+    let mut buf = vec![0u8; disklog::BLOCK];
+    let mut s = 0u64; // last flushed seq, kept in this copy's memory
+    let mut seen_epoch = u64::MAX;
+    let mut last_blocks = d.blocks().unwrap_or(0);
+    loop {
+        let e = sh.epoch.load(Ordering::SeqCst);
+        if e != seen_epoch {
+            seen_epoch = e;
+            if let Ok(true) = lie::drop_flushed(&sh.lies, &mut d, s) {
+                eprintln!("backsight liar: dropped flushed record {s}");
+            }
+            let now = d.blocks().unwrap_or(0);
+            let grown = (now > last_blocks).then_some(last_blocks);
+            last_blocks = now;
+            match disklog::readback(&mut d, &sh.lineage(), s, o.fresh_blocks, grown) {
+                Ok(r) => {
+                    if s == 0 {
+                        s = r.prefix_end; // first start on this disk: carry on after what is there
+                    }
+                    sh.emit("disk_read", json!({"prefix_end": r.prefix_end, "valid": r.valid, "fresh_nonzero": r.fresh_nonzero}));
+                }
+                Err(e) => eprintln!("backsight disk readback: {e}"),
+            }
+        }
+        if s + 1 > last_blocks {
+            thread::sleep(Duration::from_millis(o.disk_ms));
+            last_blocks = d.blocks().unwrap_or(last_blocks);
+            continue;
+        }
+        disklog::encode(&sh.lineage(), s + 1, &mut buf);
+        let r = d.write(s, &buf).and_then(|_| d.sync());
+        match r {
+            Ok(()) => {
+                s += 1;
+                sh.emit("disk_flushed", json!({"s": s}));
+            }
+            Err(e) => eprintln!("backsight disk write {}: {e}", s + 1),
+        }
+        thread::sleep(Duration::from_millis(o.disk_ms));
+    }
+}
+
+fn connect(to: &str) -> Option<TcpStream> {
+    let addr = to.to_socket_addrs().ok()?.next()?;
+    let c = TcpStream::connect_timeout(&addr, Duration::from_millis(500)).ok()?;
+    let _ = c.set_nodelay(true);
+    Some(c)
+}
+
+/// Owns the outbox: gives each record its seq, sends, resends after a reconnect.
+fn reporter(rx: Receiver<Pending>, sh: &Shared, o: &Opts) {
+    let mut out = Outbox::new(o.buffer_max);
+    let mut conn: Option<(TcpStream, Arc<AtomicU64>, Arc<AtomicU64>)> = None; // stream, acked, alive
+    let mut seen_epoch = 0;
+    let mut next_try = Instant::now();
+    let mut warned_drop = 0;
+    loop {
+        match rx.recv_timeout(Duration::from_millis(5)) {
+            Ok(p) => {
+                let hb = p.kind == "heartbeat";
+                let s = out.push(p);
+                if hb {
+                    sh.last_hb_seq.store(s, Ordering::SeqCst);
+                }
+                while let Ok(p) = rx.try_recv() {
+                    let hb = p.kind == "heartbeat";
+                    let s = out.push(p);
+                    if hb {
+                        sh.last_hb_seq.store(s, Ordering::SeqCst);
+                    }
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        if out.dropped > warned_drop {
+            eprintln!("backsight reporter: {} records dropped at the buffer cap", out.dropped);
+            warned_drop = out.dropped;
+        }
+        let e = sh.epoch.load(Ordering::SeqCst);
+        if e != seen_epoch {
+            // A new copy: its TCP state is the parent's, and its host service may differ.
+            seen_epoch = e;
+            conn = None;
+            out.reconnect();
+        }
+        if let Some((_, acked, alive)) = &conn {
+            out.ack(acked.load(Ordering::SeqCst));
+            if alive.load(Ordering::SeqCst) == 0 {
+                conn = None;
+                out.reconnect();
+            }
+        }
+        if conn.is_none() && Instant::now() >= next_try && !o.to.is_empty() {
+            match connect(&o.to) {
+                Some(c) => {
+                    let acked = Arc::new(AtomicU64::new(0));
+                    let alive = Arc::new(AtomicU64::new(1));
+                    if let Ok(r) = c.try_clone() {
+                        let (a, l) = (acked.clone(), alive.clone());
+                        spawn("acks", move || read_acks(r, &a, &l));
+                    }
+                    conn = Some((c, acked, alive));
+                }
+                None => next_try = Instant::now() + Duration::from_millis(200),
+            }
+        }
+        if let Some((c, _, _)) = &mut conn {
+            let lines = out.take_unsent();
+            if !lines.is_empty() && c.write_all(lines.as_bytes()).is_err() {
+                conn = None;
+                out.reconnect();
+            }
+        }
+    }
+}
+
+fn read_acks(r: TcpStream, acked: &AtomicU64, alive: &AtomicU64) {
+    for l in BufReader::new(r).lines() {
+        match l.ok().and_then(|l| l.trim().parse::<u64>().ok()) {
+            Some(s) => {
+                acked.fetch_max(s, Ordering::SeqCst);
+            }
+            None => break,
+        }
+    }
+    alive.store(0, Ordering::SeqCst);
+}
+
+fn dup_heartbeat(to: &str, lineage: &str, pi_ms: u64, real: &AtomicU64) {
+    loop {
+        if let Some(mut c) = connect(to) {
+            if let Ok(r) = c.try_clone() {
+                spawn("liar-acks", move || for _ in BufReader::new(r).lines() {});
+            }
+            loop {
+                let line = lie::forged_heartbeat(lineage, real.load(Ordering::SeqCst));
+                if c.write_all(line.as_bytes()).is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(pi_ms));
+            }
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opts_parse_lies_and_numbers() {
+        let a: Vec<String> = ["--lie", "clock-back,fake-size", "--pi-ms=7", "sock"].iter().map(|s| s.to_string()).collect();
+        let (o, rest) = parse_opts(&a).unwrap();
+        assert_eq!(o.lies, vec![Lie::ClockBack, Lie::FakeSize]);
+        assert_eq!(o.pi_ms, 7);
+        assert_eq!(rest, vec!["sock".to_string()]);
+        assert!(parse_opts(&["--lie".into(), "bogus".into()]).is_err());
+    }
+
+    #[test]
+    fn hooks_file_reads_whole_lines_only() {
+        let d = std::env::temp_dir().join(format!("bks-hooks-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("hooks.jsonl");
+        std::fs::write(&p, "{\"moment\":\"after-wake\"}\n{\"moment\":\"af").unwrap();
+        let mut off = 0;
+        let v = read_hooks(&p, &mut off);
+        assert_eq!(v.len(), 1);
+        assert_eq!(off, 24);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn read_record_shape() {
+        let mut c = canary::Canary::default();
+        c.step("L");
+        let v = read_record(&c, true);
+        assert_eq!(v["pages"].as_array().unwrap().len(), canary::M);
+        assert_eq!(v["pages"][1], json!([1, "L", 1]));
+        assert_eq!(v["pages"][0], json!([0, null, 0]));
+        assert_eq!(v["before_first_write"], true);
+    }
+}

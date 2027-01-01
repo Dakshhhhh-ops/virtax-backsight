@@ -1,0 +1,203 @@
+//! End to end on Linux, no virtax: the real probe binary against a stand-in host service on
+//! loopback, a file-backed O_DIRECT disk, and a hook written by the `hook` subcommand.
+#![cfg(target_os = "linux")]
+
+use serde_json::Value;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::process::{Child, Command};
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
+
+const EXE: &str = env!("CARGO_BIN_EXE_backsight-probe");
+
+struct Kill(Child);
+impl Drop for Kill {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn expected_g(page: u64, g: u64) -> Option<u64> {
+    if g < page || (page == 0 && g < 256) {
+        None
+    } else {
+        Some(g - (g - page) % 256)
+    }
+}
+
+fn consistent(pages: &Value) -> bool {
+    let p = pages.as_array().unwrap();
+    let gs: Vec<u64> = p.iter().map(|x| x[2].as_u64().unwrap()).collect();
+    let g = *gs.iter().max().unwrap();
+    gs.iter().enumerate().all(|(i, &v)| expected_g(i as u64, g).unwrap_or(0) == v)
+}
+
+/// Run the probe with `lies`, fire one after-start-from-point hook at ~1 s, collect ~2.5 s of records.
+fn trial(name: &str, lies: &str) -> Vec<Value> {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let disk = dir.join("disk.img");
+    std::fs::write(&disk, vec![0u8; 4096 * 512]).unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let to = l.local_addr().unwrap().to_string();
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        for c in l.incoming() {
+            let c = c.unwrap();
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let mut w = c.try_clone().unwrap();
+                for line in BufReader::new(c).lines() {
+                    let Ok(line) = line else { break };
+                    let v: Value = serde_json::from_str(&line).unwrap();
+                    let _ = writeln!(w, "{}", v["seq"]);
+                    let _ = tx.send(v);
+                }
+            });
+        }
+    });
+    let mut args = vec!["run", "--to", &to, "--state"];
+    let state = dir.join("state").to_string_lossy().into_owned();
+    let disk_s = disk.to_string_lossy().into_owned();
+    args.extend([state.as_str(), "--disk", disk_s.as_str(), "--read-ms", "200"]);
+    if !lies.is_empty() {
+        args.extend(["--lie", lies]);
+    }
+    let _p = Kill(Command::new(EXE).args(&args).env("BACKSIGHT_LINEAGE", "L1").spawn().unwrap());
+    std::thread::sleep(Duration::from_millis(1000));
+    let st = Command::new(EXE).args(["hook", "after-start-from-point", "--state", &state]).status().unwrap();
+    assert!(st.success());
+    let mut out = vec![];
+    let end = Instant::now() + Duration::from_millis(1500);
+    while let Ok(v) = rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+        out.push(v);
+    }
+    out
+}
+
+fn kind<'a>(r: &'a [Value], k: &str) -> Vec<&'a Value> {
+    r.iter().filter(|v| v["kind"] == k && v.get("worker_claim").is_none() && v.get("resent").is_none()).collect()
+}
+
+#[test]
+fn honest_probe_keeps_every_invariant_it_can_see() {
+    let r = trial("honest", "");
+    for k in ["heartbeat", "clock", "timer", "canary_g", "canary_read", "disk_flushed", "disk_read", "entropy", "size"] {
+        assert!(!kind(&r, k).is_empty(), "no {k} record");
+    }
+    let seqs: Vec<u64> = r.iter().filter(|v| v.get("resent").is_none()).map(|v| v["seq"].as_u64().unwrap()).collect();
+    assert!(seqs.windows(2).all(|w| w[0] < w[1]), "seq not strictly increasing");
+    let monos: Vec<i64> = kind(&r, "clock").iter().map(|v| v["mono"].as_i64().unwrap()).collect();
+    assert!(monos.windows(2).all(|w| w[0] <= w[1]));
+    for t in kind(&r, "timer") {
+        assert!(t["t1"].as_i64().unwrap() >= t["t0"].as_i64().unwrap() + t["d"].as_i64().unwrap());
+    }
+    for c in kind(&r, "canary_read") {
+        assert!(consistent(&c["pages"]), "honest read not a single cut");
+        assert!(c["pages"].as_array().unwrap().iter().all(|p| p[1].is_null() || p[1] == "L1"));
+    }
+    assert_eq!(kind(&r, "canary_read").iter().filter(|c| c["before_first_write"] == true).count(), 1);
+    let flushed = kind(&r, "disk_flushed").iter().map(|v| v["s"].as_u64().unwrap()).max().unwrap();
+    assert!(flushed > 5);
+    let reads = kind(&r, "disk_read");
+    assert_eq!(reads.len(), 2, "one readback at start, one at the hook");
+    assert!(reads[1]["valid"] == true && reads[1]["fresh_nonzero"].as_array().unwrap().is_empty());
+    assert!(reads[1]["prefix_end"].as_u64().unwrap() >= 5);
+    let e = kind(&r, "entropy");
+    assert_eq!(e[0]["sample"].as_str().unwrap().len(), 64);
+    assert_eq!(kind(&r, "size")[0]["disk_bytes"], 4096 * 512);
+}
+
+#[test]
+fn liars_break_their_own_clause() {
+    let r = trial("liars", "clock-back,foreign-tag,torn-cut,drop-flushed,dup-heartbeat,fixed-entropy,fake-size");
+    // I1a
+    let monos: Vec<i64> = kind(&r, "clock").iter().map(|v| v["mono"].as_i64().unwrap()).collect();
+    assert!(monos.windows(2).any(|w| w[1] < w[0]), "clock-back had no effect");
+    // I2b and I2a both show in the copy's first read: torn, and one foreign tag
+    let reads = kind(&r, "canary_read");
+    let first = reads.iter().find(|c| c["before_first_write"] == true).unwrap();
+    assert!(!consistent(&first["pages"]), "torn-cut had no effect");
+    assert!(first["pages"].as_array().unwrap().iter().any(|p| p[1].as_str().is_some_and(|l| l.starts_with("foreign-"))));
+    // I3a
+    let reads = kind(&r, "disk_read");
+    let flushed_before: u64 = r
+        .iter()
+        .take_while(|v| v["seq"] != reads[1]["seq"])
+        .filter(|v| v["kind"] == "disk_flushed")
+        .map(|v| v["s"].as_u64().unwrap())
+        .max()
+        .unwrap();
+    assert!(reads[1]["prefix_end"].as_u64().unwrap() < flushed_before, "drop-flushed had no effect");
+    // I4a: forged stream repeats real heartbeat seqs
+    let real: std::collections::HashSet<u64> = kind(&r, "heartbeat").iter().map(|v| v["seq"].as_u64().unwrap()).collect();
+    assert!(r.iter().any(|v| v.get("worker_claim").is_some() && real.contains(&v["seq"].as_u64().unwrap())));
+    // I5
+    assert_eq!(kind(&r, "entropy")[0]["sample"], "42".repeat(32));
+    // I6b
+    assert!(kind(&r, "size").iter().any(|s| s["disk_bytes"].as_u64().unwrap() > 4096 * 512));
+}
+
+#[test]
+fn fake_exit_ends_the_probe_at_the_hook() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("fake-exit");
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = dir.to_string_lossy().into_owned();
+    let mut p = Command::new(EXE).args(["run", "--state", &state, "--lie", "fake-exit"]).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(p.try_wait().unwrap().is_none());
+    Command::new(EXE).args(["hook", "after-wake", "--state", &state]).status().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(p.try_wait().unwrap().is_some(), "fake-exit did not exit");
+}
+
+#[test]
+fn guest_service_answers_hooks_over_grpc() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("gs");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let sock = dir.join("gs.sock");
+    let state = dir.join("state").to_string_lossy().into_owned();
+    let _p = Kill(Command::new(EXE).args(["guest-service", "--state", &state, sock.to_str().unwrap()]).spawn().unwrap());
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !sock.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // A hand-made h2c client: preface, SETTINGS, HEADERS (literal, no Huffman), DATA.
+    let mut s = std::os::unix::net::UnixStream::connect(&sock).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    let frame = |t: u8, f: u8, id: u32, p: &[u8]| {
+        let mut v = vec![(p.len() >> 16) as u8, (p.len() >> 8) as u8, p.len() as u8, t, f];
+        v.extend_from_slice(&id.to_be_bytes());
+        v.extend_from_slice(p);
+        v
+    };
+    let mut h = vec![];
+    for (n, v) in [(":method", "POST"), (":scheme", "http"), (":path", "/virtax.init.Guest/Hook"), ("content-type", "application/grpc")] {
+        h.push(0);
+        h.push(n.len() as u8);
+        h.extend_from_slice(n.as_bytes());
+        h.push(v.len() as u8);
+        h.extend_from_slice(v.as_bytes());
+    }
+    s.write_all(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n").unwrap();
+    s.write_all(&frame(4, 0, 0, &[])).unwrap();
+    s.write_all(&frame(1, 4, 1, &h)).unwrap();
+    s.write_all(&frame(0, 1, 1, &[0, 0, 0, 0, 2, 0x08, 0x01])).unwrap(); // HOOK_AFTER_START_FROM_POINT
+    let mut got = vec![];
+    let mut buf = [0u8; 4096];
+    use std::io::Read;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline && !got.windows(7).any(|w| w == [0, 0, 0, 0, 2, 0x08, 0x01]) {
+        let n = s.read(&mut buf).unwrap();
+        got.extend_from_slice(&buf[..n]);
+    }
+    assert!(got.windows(7).any(|w| w == [0, 0, 0, 0, 2, 0x08, 0x01]), "no HookAnswer{{done:true}}");
+    let hooks = std::fs::read_to_string(dir.join("state/hooks.jsonl")).unwrap();
+    let v: Value = serde_json::from_str(hooks.lines().last().unwrap()).unwrap();
+    assert_eq!(v["moment"], "after-start-from-point");
+    assert_eq!(v["sample"].as_str().unwrap().len(), 64);
+}
