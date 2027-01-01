@@ -54,6 +54,8 @@ jobs:
 
   deploy:
     needs: build
+    # A fork builds and smoke-tests the site; it deploys only where Pages is set up.
+    if: github.repository == 'Dakshhhhh-ops/virtax-backsight'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:

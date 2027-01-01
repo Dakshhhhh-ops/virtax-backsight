@@ -2,16 +2,16 @@
 
 | row | clause | P | F | where | status |
 |---|---|---|---|---|---|
-| #1987 | I3c | 0.1.19 | 0.1.20 | single_node | not run (budget) |
-| #2058 | I6a | 0.1.20 | 0.1.21 | single_node | not run (budget) |
-| #2051 | I6a | 0.1.20 | 0.1.22 | single_node | not run (budget) |
-| #2980 | I5 | 0.1.26 | 0.1.27 | single_node | not run (budget) |
-| #2447 | I1c | 0.1.24 | 0.1.25 | single_node | not run (budget) |
-| #2726 | I6a | 0.1.24 | 0.1.26 | single_node | not run (budget) |
-| #2821 | I6b | 0.1.25 | 0.1.26 | single_node | not run (budget) |
-| #2979 | I6b | 0.1.26 | 0.1.27 | single_node | not run (budget) |
-| #3073 | I6a' | 0.1.27 | 0.1.28 | single_node | not run (budget) |
-| #3140 | I4c | 0.1.28 | 0.1.29 | single_node | not run (budget) |
+| #1987 | I3c | 0.1.19 | 0.1.20 | single_node | not run yet (calibration pending) |
+| #2058 | I6a | 0.1.20 | 0.1.21 | single_node | not run yet (calibration pending) |
+| #2051 | I6a | 0.1.20 | 0.1.22 | single_node | not run yet (calibration pending) |
+| #2980 | I5 | 0.1.26 | 0.1.27 | single_node | not run yet (calibration pending) |
+| #2447 | I1c | 0.1.24 | 0.1.25 | single_node | not run yet (calibration pending) |
+| #2726 | I6a | 0.1.24 | 0.1.26 | single_node | not run yet (calibration pending) |
+| #2821 | I6b | 0.1.25 | 0.1.26 | single_node | not run yet (calibration pending) |
+| #2979 | I6b | 0.1.26 | 0.1.27 | single_node | not run yet (calibration pending) |
+| #3073 | I6a' | 0.1.27 | 0.1.28 | single_node | not run yet (calibration pending) |
+| #3140 | I4c | 0.1.28 | 0.1.29 | single_node | not run yet (calibration pending) |
 | #2017/#2057 | I3a | 0.1.19 | 0.1.21 | release_level | release-level (see s1.md) |
 | live-move write loss | I3a | 0.1.29 | 0.1.30 | rig | not run: needs 2-worker rig |
 | #2842 | I4a/b, I3 | 0.1.24 | 0.1.26 | rig | not run: needs 2-worker rig |

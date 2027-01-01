@@ -147,7 +147,7 @@ def build(root):
     for c, a in arms.items():
         r, (x, n) = gt[c], cal[c]
         if a["used"] == 0:
-            note = gate_reason(gate, r) or "not run (budget)"
+            note = gate_reason(gate, r) or "not run yet (calibration pending)"
         elif a["exhausted"]:
             note = a["reason"]
         elif not a["complete"]:
@@ -185,7 +185,7 @@ def build(root):
             r, (xp, np_, xf, nf) = gt[row], res[row]
             if np_ < n1 or nf < n1:
                 reason = ((why[row] and f"{why[row]}; no test, p = 1 in Holm") or gate_reason(gate, r)
-                          or f"not run (budget): {np_}/{n1} P, {nf}/{n1} F valid; no test")
+                          or f"not run yet (calibration pending): {np_}/{n1} P, {nf}/{n1} F valid; no test")
                 lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {xp}/{np_} | {xf}/{nf} | - | - | - | {reason} |")
                 continue
             hit = h[row]["reject"]
@@ -204,7 +204,7 @@ def build(root):
         lines.append(f"{rl['row']} ({rl['P']} vs {rl['F']}): {xp}/{n1} vs {xf}/{n1}, unadjusted p = {fisher_greater(xp, n1, xf, n1):.4g}")
     else:
         rl_why = "; ".join(f"{a} {t['reason']}" for a, t in (("P", P), ("F", F)) if t["exhausted"])
-        lines.append(f"{rl['row']}: {rl_why or gate_reason(gate, rl) or f'not run (budget): {np_}/{n1} P, {nf}/{n1} F valid'}")
+        lines.append(f"{rl['row']}: {rl_why or gate_reason(gate, rl) or f'not run yet (calibration pending): {np_}/{n1} P, {nf}/{n1} F valid'}")
     out["s1.md"] = "\n".join(lines) + "\n"
     trials = sum(n for _, n in cal.values()) + sum(v[1] + v[3] for v in (res.values() if s1 is not None else [])) + np_ + nf
 
@@ -221,9 +221,9 @@ def build(root):
         elif row == "#2017/#2057":
             st = "release-level (see s1.md)"
         elif s1 is not None:
-            st = f"not selected for S1 (calibration {cal[row][0]}/{cal[row][1]}); S2 not run (budget)"
+            st = f"not selected for S1 (calibration {cal[row][0]}/{cal[row][1]}); S2 not run yet"
         else:
-            st = gate_reason(gate, r) or "not run (budget)"
+            st = gate_reason(gate, r) or "not run yet (calibration pending)"
         lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {r['where']} | {st} |")
     out["rows.md"] = "\n".join(lines) + "\n"
     out[README] = results_block(root, out, trials, gate)

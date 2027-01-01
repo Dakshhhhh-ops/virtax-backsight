@@ -2,7 +2,17 @@
 
 Site: **[dakshhhhh-ops.github.io/virtax-backsight](https://dakshhhhh-ops.github.io/virtax-backsight/)**: results generated from `results/`, a history viewer, and the checker and its tests running in your browser.
 
-Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 20 classes of injected history corruption under the right clause and stay silent on 12 classes of legal but unusual behaviour, and the in-guest probe has 16 liar modes, each a false observation that, fed through the recorder, the checker must flag under its own clause (run on every push). The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
+Backsight records what happens while a virtax cluster runs lifecycle operations (create, capture, start from a point, fork, move, hibernate, wake, stop, plug, grow, remove) under faults, and checks that recording offline against six invariants a virtax user relies on: clocks behave, memory and disk come back from a point as they were, one copy of a machine runs at a time, forks get fresh randomness, and what the API says agrees with what the guest sees. The checker is tested before it is trusted: it must flag 20 classes of injected history corruption under the right clause and stay silent on 12 classes of legal but unusual behaviour, and the in-guest probe has 16 liar modes, each a false observation that, fed through the recorder, the checker must flag under its own clause (15 run on every push; `fake-exit` needs a real cluster, see [docs/limits.md](docs/limits.md)). The claim Backsight is built to make is narrow and can fail: on a release P that still has a known, since-fixed virtax bug, the checker flags that bug's clause significantly more often than on the fixing release F, with the rows, thresholds, seeds and test fixed in `prereg/` before any trial runs.
+
+## Verify in a few minutes
+
+```sh
+pip install -r requirements.txt
+python -m pytest -q        # about 2.5 minutes; probe tests skip off Linux
+python -m stats.power      # the preregistered power numbers
+```
+
+The same checker and its tests also run in your browser on the [site](https://dakshhhhh-ops.github.io/virtax-backsight/run.html). Running virtax itself needs KVM, so trials run on GitHub runners: [docs/reproduce.md](docs/reproduce.md).
 
 ## How it fits together
 

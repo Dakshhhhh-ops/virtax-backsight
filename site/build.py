@@ -1177,7 +1177,7 @@ def run_page(build, bundle) -> str:
   <li>In your fork, open the <b>Actions</b> tab and press <b>I understand my workflows, go ahead and enable them</b>.</li>
   <li>Open <b>campaign</b> (<a href="{GH}/actions/workflows/campaign.yml"><code>campaign.yml</code></a>), press <b>Run workflow</b>, choose stage <code>quick</code>. It runs row #2058 with 2 seeds on its P release and 2 on its F release, about 15 minutes. The run summary says how many trials were flagged per arm.</li>
   <li>Or run one block with <a href="{GH}/actions/workflows/trial.yml"><code>trial.yml</code></a>: inputs <code>row</code>, <code>arm</code>, <code>release</code>, <code>seeds</code>.</li>
-  <li>Download the artifact from the run page (or <code>gh run download &lt;run id&gt; -R &lt;you&gt;/virtax-backsight</code>), then open its <code>.jsonl</code> in the <a href="viewer.html">viewer</a> or <a href="#check">check it above</a>.</li>
+  <li>Download the artifact from the run page (or <code>gh run download &lt;run id&gt; -R &lt;you&gt;/virtax-backsight</code>), then open its <code>.jsonl.gz</code> in the <a href="viewer.html">viewer</a> or <a href="#check">check it above</a>.</li>
 </ol>
 <p>Exact commands for every stage, gate to campaign: <a href="{blob('docs/reproduce.md')}"><code>docs/reproduce.md</code></a>.</p>
 </div></section>

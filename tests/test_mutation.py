@@ -65,7 +65,7 @@ def test_mutation_score():
     }
     out = os.path.join(ROOT, "results", "tables", "mutation_score.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(score, f, indent=2, sort_keys=True)
     print(json.dumps({"mutated": k_app + e_app, "killed": f"{k_hit}/{k_app}", "equiv_flagged": f"{e_flag}/{e_app}"}))
     assert k_app + e_app >= 1000

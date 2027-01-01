@@ -10,12 +10,13 @@ Runs on every push and pull request, and by hand:
 
 ```sh
 gh workflow run ci.yml -R Dakshhhhh-ops/virtax-backsight
-gh run watch -R Dakshhhhh-ops/virtax-backsight
+sleep 5; RUN_ID=$(gh run list -R Dakshhhhh-ops/virtax-backsight --workflow ci.yml -L1 --json databaseId -q '.[0].databaseId')
+gh run watch $RUN_ID -R Dakshhhhh-ops/virtax-backsight
 ```
 
 Job `python`: `matrix/gate.py --self-test`, then `pytest` over the whole repository, which includes the checker unit tests, the Hypothesis property test, the mutation test (it rewrites `results/tables/mutation_score.json`), the stats tests, the shrink tests and `report/test_tables.py`. Job `rust`: `cargo test` in `probe/` and `hostsvc/`, which on Linux includes the probe's end-to-end liar-mode test (`probe/tests/e2e_linux.rs`). No KVM and no virtax are needed for this step.
 
-To run the same locally, if you prefer: Python 3 with `pytest`, `pyyaml` and `hypothesis` (`scipy` optional, for the cross-check in `tests/test_stats.py`), then from the repository root:
+To run the same locally, if you prefer (off Linux, the 38 probe tests skip): Python 3 with `pytest`, `pyyaml` and `hypothesis` (`scipy` optional, for the cross-check in `tests/test_stats.py`), then from the repository root:
 
 ```sh
 python -m pytest -q
@@ -39,15 +40,16 @@ Installs each virtax release on its own fresh runner and runs the lifecycle smok
 gh workflow run gate.yml -R Dakshhhhh-ops/virtax-backsight
 # or a subset:
 gh workflow run gate.yml -R Dakshhhhh-ops/virtax-backsight -f releases='["0.1.19","0.1.20","0.1.21"]'
-gh run watch -R Dakshhhhh-ops/virtax-backsight
-gh run download -R Dakshhhhh-ops/virtax-backsight -n gate -D results/gate
+sleep 5; RUN_ID=$(gh run list -R Dakshhhhh-ops/virtax-backsight --workflow gate.yml -L1 --json databaseId -q '.[0].databaseId')
+gh run watch $RUN_ID -R Dakshhhhh-ops/virtax-backsight
+gh run download $RUN_ID -R Dakshhhhh-ops/virtax-backsight -n gate -D results/gate
 ```
 
 The default input is every release from 0.1.11 to 0.1.30. The `gate` job writes `results/gate/gate.json` with each release's status (`usable`, `install_failed`, `smoke_failed` or `missing`), kernel, module version, install time, the failed step and the error. Releases 0.1.11 to 0.1.13 fail here: they cannot run control and worker on one host (both bind telemetry port 7402), so gate coverage is 0.1.14 to 0.1.30, 17 of 20 ([limits.md](limits.md) section 5). No preregistered row uses a release before 0.1.19. Commit `results/gate/gate.json`; `python -m matrix.runner step ...` refuses to plan a queue step without it.
 
 ## 3. Trials (`trial.yml`)
 
-`trial.yml` runs campaign trials on fresh runners with `matrix/runner.py`, one block per job. It is being added; until it is in `.github/workflows/`, this section describes the commands it wraps, which are the repository's own scripts:
+`trial.yml` runs campaign trials on fresh runners with `matrix/runner.py`, one block per job. It wraps the repository's own scripts:
 
 ```sh
 # N trials of one row on one arm and release; seeds are the first N lines of prereg/seeds.txt
@@ -75,7 +77,7 @@ On a fork, enable Actions once (Actions tab > "I understand my workflows"); noth
 For the experiment, run it with `stage` `cal` (calibration) or `s1` (after `prereg/s1.yaml` is committed) and `max-parallel` (1 to 20). The `plan` job runs `python -m matrix.plan plan <stage>`: for every arm of the queue step in `matrix/run.yaml`, the top-up rule (`matrix/seeds.py:top_up`) reads what `results/raw/` holds and names the seeds still needed, cut into blocks of 10 consecutive seed lines, per row P, F, P, F, ... Each `block` job is `trial.yml` (called as a reusable workflow) for one block: a fresh runner, `row`/`arm`/`release`, `seeds` seeds starting at seeds.txt line `first`. The `collect` job merges every block artifact into `results/raw/` (`scripts/collect.sh`: a file already there is never overwritten), moves any block (the trials one runner ran) with more than `void_fraction` harness errors or missing verdicts to `results/raw/void/`, writes `results/raw/<STEP>-campaign.json` (every arm's valid count, non-valid trials, extra seeds used and state), regenerates the tables and uploads the artifact `campaign-<stage>-<run id>`. It never pushes. Inspect the artifact, then merge it locally and commit:
 
 ```sh
-gh run download <RUN_ID> -n campaign-cal-<RUN_ID> -D ../campaign
+gh run download <RUN_ID> -R Dakshhhhh-ops/virtax-backsight -n campaign-cal-<RUN_ID> -D ../campaign
 scripts/collect.sh cal ../campaign          # same merge, void pass and tables as the collect job
 python -m matrix.plan status cal            # per arm: valid trials, flagged, not valid, extra seeds used
 ```
