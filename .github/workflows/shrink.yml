@@ -4,7 +4,7 @@
 # every candidate's and the core's histories, and report.json / the step summary.
 # The images, the install and the probe check are trial.yml's steps, copied: works from a fork with no secrets.
 # Budget: a trial takes about 2 min (wall_s 90 + settle 5 + observe 10 + cleanup), a legal candidate 2 to `repeats`
-# of them, so a 6-op schedule at repeats 3 takes 1 to 2 hours; the job stops at GitHub's 6 h limit.
+# of them: #2058's 6-op schedule at repeats 3 took 56 min (run 53172452146); the job stops at GitHub's 6 h limit.
 name: shrink
 
 on:
