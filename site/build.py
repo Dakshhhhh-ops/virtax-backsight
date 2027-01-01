@@ -575,8 +575,10 @@ def py_bundle(out: str) -> dict:
     for pat in ("checker/*.py", "store/__init__.py", "store/history.py", "stats/*.py", "tests/*.py", "prereg/prereg.yaml",
                 "results/tables/mutation_score.json"):
         files += sorted(glob.glob(os.path.join(ROOT, pat)))
-    # test data only pytest reads (tests/test_history_store.py rechecks every committed sample): fetched on first test run
-    lazy = set(sorted(glob.glob(os.path.join(ROOT, "results", "samples", "*"))))
+    # test data only pytest reads (tests/test_history_store.py rechecks every committed sample, and
+    # tests/test_real_false_alarms.py reads the real-history fixtures): fetched on first test run
+    lazy = set(sorted(glob.glob(os.path.join(ROOT, "results", "samples", "*"))
+                      + glob.glob(os.path.join(ROOT, "tests", "fixtures", "real", "*"))))
     files += sorted(lazy)
     manifest, tests = [], []
     for p in files:
