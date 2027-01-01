@@ -145,3 +145,29 @@ def test_history_round_trip_and_torn_tail(tmp_path):
     assert history.read_history(p) == recs
     history.write_env(p, {"lineage_parent": {"L1": "L0"}})
     assert history.read_env(p)["lineage_parent"] == {"L1": "L0"}
+
+
+def test_close_cuts_live_connections_so_next_recorder_gets_records(tmp_path):
+    """The runner starts one Recorder per trial on the same port; a host service connection left open to the
+    previous trial's recorder sent every later record nowhere (trial run 53140491808)."""
+    first = Recorder(str(tmp_path / "a.jsonl"))
+    port = first.serve("127.0.0.1", 0)
+    s = socket.create_connection(("127.0.0.1", port))
+    s.sendall(b'{"kind":"heartbeat","seq":1,"machine":"m"}\n')
+    deadline = time.time() + 5
+    while not first.records and time.time() < deadline:
+        time.sleep(0.02)
+    first.close()
+    s.settimeout(5)
+    assert s.recv(1) == b""  # the peer sees the drop, so a real host service reconnects
+    s.close()
+    second = Recorder(str(tmp_path / "b.jsonl"))
+    assert second.serve("127.0.0.1", port) == port
+    with socket.create_connection(("127.0.0.1", port)) as s2:
+        s2.sendall(b'{"kind":"heartbeat","seq":2,"machine":"m"}\n')
+    deadline = time.time() + 5
+    while not second.records and time.time() < deadline:
+        time.sleep(0.02)
+    second.close()
+    assert [r["seq"] for r in first.records] == [1]
+    assert [r["seq"] for r in second.records] == [2]

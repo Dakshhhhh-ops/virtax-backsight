@@ -28,6 +28,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import json
+import socket
 import socketserver
 import threading
 import time
@@ -152,8 +153,22 @@ class Recorder:
     def serve(self, host: str = "0.0.0.0", port: int = 0) -> int:
         """Starts the TCP sink in a thread; returns the bound port."""
         rec = self
+        conns = self._conns = set()
+        lock = self._conns_lock = threading.Lock()
 
         class Handler(socketserver.StreamRequestHandler):
+            # Accepted connections are tracked so close() can cut them: a host service that kept a
+            # connection to an old trial's recorder would otherwise send the next trial's records nowhere.
+            def setup(self):
+                super().setup()
+                with lock:
+                    conns.add(self.connection)
+
+            def finish(self):
+                with lock:
+                    conns.discard(self.connection)
+                super().finish()
+
             def handle(self):
                 for line in self.rfile:
                     if line.strip():
@@ -208,9 +223,18 @@ class Recorder:
         if getattr(self, "_server", None):
             self._server.shutdown()
             self._server.server_close()
-        if self._f:
-            self._f.close()
-            self._f = None
+            with self._conns_lock:
+                live = list(self._conns)
+            for c in live:
+                try:
+                    c.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass  # peer already gone
+                c.close()
+        with self._lock:  # a handler thread may be mid-emit
+            if self._f:
+                self._f.close()
+                self._f = None
 
 
 def merge(streams: dict[str, list[tuple[float, dict]]]) -> list[dict]:
