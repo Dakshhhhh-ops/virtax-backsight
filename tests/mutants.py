@@ -8,6 +8,8 @@ flagged at all.
 """
 import copy
 
+NS = 1_000_000_000
+
 _TERM = {
     "create": {"running"}, "start_from_point": {"running"}, "fork": {"running"},
     "wake": {"running"}, "resume": {"running"}, "hibernate": {"hibernated"},
@@ -230,6 +232,62 @@ def m15(h, env, p, rng):
     return out, env
 
 
+def m16(h, env, p, rng):
+    """I1b: guest CLOCK_REALTIME not stepped on wake, so it lags by the time the machine sat hibernated."""
+    cands = []
+    for w in _ops(h, "wake"):
+        hib = [o for o in _ops(h, "hibernate") if o["machine"] == w["machine"] and o["t_req"] < w["t_req"]]
+        if hib:
+            cands.append((w, w["t_req"] - hib[-1]["t_req"]))
+    if not cands:
+        return None
+    w, lag = rng.choice(cands)
+    out = h
+    for r in _kind(h, "clock"):
+        if r["machine"] == w["machine"] and r["rt"] > w["t_req"]:
+            out = _replace(out, r, dict(r, real=r["real"] - int(lag * NS)))
+    return out, env
+
+
+def m17(h, env, p, rng):
+    """I1c: guest monotonic clock runs on through a pause / hibernate (the pre-0.1.25 policy)."""
+    cands = [o for o in _ops(h, "pause", "hibernate") if _next_op_t(h, o) < float("inf")]
+    if not cands:
+        return None
+    o = rng.choice(cands)
+    held = int((_next_op_t(h, o) - o["t_req"]) * NS)
+    out = h
+    for r in _kind(h, "clock"):
+        if r["machine"] == o["machine"] and r["rt"] > o["t_req"]:
+            out = _replace(out, r, dict(r, mono=r["mono"] + held))
+    return out, env
+
+
+def m18(h, env, p, rng):
+    """I1d: a guest timer fires past its deadline + epsilon_t (vCPU descheduled, or the timer not re-armed on restore)."""
+    timers = _kind(h, "timer")
+    if not timers:
+        return None
+    r = rng.choice(timers)
+    eps = int(float(p["epsilon_t"]) * NS)
+    return _replace(h, r, dict(r, t1=r["t0"] + r["d"] + eps + rng.randint(1, eps))), env
+
+
+def m19(h, env, p, rng):
+    """I4b: a move reported failed after it had switched over: the guest runs on the destination, the API says it stayed."""
+    moves = _ops(h, "move", "back")
+    if not moves:
+        return None
+    o = rng.choice(moves)
+    hi = min(o["t_req"] + float(p["B"]), _next_op_t(h, o))
+    done = [s for s in h if s["src"] == "moving" and s["machine"] == o["machine"] and s["step"] == "DONE"
+            and o["t_req"] <= s["rt"] <= hi]
+    out = _replace(h, o, dict(o, status="error:move_failed"))
+    for s in done:
+        out = _replace(out, s, dict(s, step="FAILED"))
+    return out, env
+
+
 # ---- equivalent mutants (legal behaviour) ------------------------------------
 def e_drop_unflushed(h, env, p, rng):
     """A point lost more of its unflushed tail: prefix end falls to m_s."""
@@ -298,13 +356,88 @@ def e_delay_within_eps(h, env, p, rng):
     return out, env
 
 
+def _settled(h, t):
+    marks = sorted([(r["rt"], 0) for r in h if r["src"] == "harness" and r.get("kind") == "settled"]
+                   + [(r["t_req"], 1) for r in h if r["src"] == "driver"]
+                   + [(r["t_send"], 1) for r in h if r["src"] == "nemesis"])
+    last = [f for tm, f in marks if tm <= t]
+    return bool(last) and last[-1] == 0
+
+
+def e_realtime_within_rtt(h, env, p, rng):
+    """A settled clock sample off by just under epsilon_rt + rtt/2, on a link whose round trip was measured."""
+    clocks = [r for r in _kind(h, "clock") if _settled(h, r["rt"])]
+    if not clocks:
+        return None
+    eps = float(p["epsilon_rt"])
+    out = h
+    for r in rng.sample(clocks, min(5, len(clocks))):
+        rtt = rng.randint(1, 20) * 1_000_000
+        off = 0.99 * (eps + rtt / NS / 2) * rng.choice((-1, 1))
+        out = _replace(out, r, dict(r, rtt=rtt, real=int((r["rt"] + off) * NS)))
+    return out, env
+
+
+def e_suspend_slack(h, env, p, rng):
+    """The guest clock ran a few ms into a pause / hibernate before it froze: advance stays under pi + epsilon_t."""
+    cands = [o for o in _ops(h, "pause", "hibernate")]
+    if not cands:
+        return None
+    o = rng.choice(cands)
+    slack = rng.randint(1, int(float(p["epsilon_t"]) * NS) - 1)
+    out = h
+    for r in _kind(h, "clock"):
+        if r["machine"] == o["machine"] and r["rt"] > o["t_req"]:
+            out = _replace(out, r, dict(r, mono=r["mono"] + slack))
+    return out, env
+
+
+def e_timer_edges(h, env, p, rng):
+    """Timers firing exactly on their deadline or exactly epsilon_t after it (both ends of the allowed band)."""
+    timers = _kind(h, "timer")
+    if not timers:
+        return None
+    eps = int(float(p["epsilon_t"]) * NS)
+    out = h
+    for r in rng.sample(timers, min(4, len(timers))):
+        out = _replace(out, r, dict(r, t1=r["t0"] + r["d"] + rng.choice((0, eps))))
+    return out, env
+
+
+def e_failed_move_stays(h, env, p, rng):
+    """A move virtax rolled back before switch-over (Moving FAILED, op errors): the stream stays on its worker."""
+    cands = []
+    for o in _ops(h, "move", "back"):
+        m = o["machine"]
+        before = [r["rt"] for r in h if r["src"] in ("event", "moving", "driver") and r.get("machine") == m
+                  and r["rt"] < o["t_req"]] + [x["t_ack"] for x in h if x["src"] == "driver"
+                                              and x.get("machine") == m and x["t_req"] < o["t_req"]]
+        lo = max(before, default=None)
+        if lo is not None and o["t_req"] - lo > 0.01:
+            cands.append((o, lo))
+    if not cands:
+        return None
+    o, lo = rng.choice(cands)
+    t = rng.uniform(lo + 0.001, o["t_req"] - 0.005)
+    m = o["machine"]
+    add = [{"src": "moving", "rt": t + 0.001, "id": _fresh_id(h, "fm0"), "machine": m, "step": "PREPARING", "raw": {}},
+           {"src": "moving", "rt": t + 0.002, "id": _fresh_id(h, "fm1"), "machine": m, "step": "FAILED", "raw": {}},
+           {"src": "driver", "rt": t + 0.003, "id": _fresh_id(h, "fm2"), "op": "move", "op_id": "mut-fm",
+            "args": {"to": "elsewhere"}, "t_req": t, "t_ack": t + 0.003, "status": "error:move_failed",
+            "machine": m, "point": None}]
+    return h + add, env
+
+
 KILLING = {
     "M1": (m1, "I1a"), "M2": (m2, "I2a"), "M3": (m3, "I2b"), "M4": (m4, "I2c"), "M5": (m5, "I3a"),
     "M6": (m6, "I3c"), "M7": (m7, "I3b"), "M8": (m8, "I4a"), "M9": (m9, "I4c"), "M10": (m10, "I5"),
     "M11": (m11, "I6a"), "M12": (m12, "I6a'"), "M13": (m13, "I6b"), "M14": (m14, "I6b"), "M15": (m15, "I6c"),
+    "M16": (m16, "I1b"), "M17": (m17, "I1c"), "M18": (m18, "I1d"), "M19": (m19, "I4b"),
 }
 EQUIVALENT = {
     "drop_unflushed": e_drop_unflushed, "reorder_same_at": e_reorder_same_at,
     "duplicate_events": e_duplicate_events, "add_k_inflight_heartbeats": e_add_inflight,
     "delay_within_epsilon": e_delay_within_eps,
+    "realtime_within_rtt": e_realtime_within_rtt, "suspend_slack": e_suspend_slack,
+    "timer_edges": e_timer_edges, "failed_move_stays": e_failed_move_stays,
 }

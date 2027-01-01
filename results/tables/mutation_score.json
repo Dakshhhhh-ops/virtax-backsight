@@ -1,7 +1,7 @@
 {
   "base_histories": 60,
   "equivalent": {
-    "applied": 258,
+    "applied": 498,
     "flagged": 0,
     "per_mutant": {
       "add_k_inflight_heartbeats": {
@@ -24,7 +24,27 @@
         "clauses": {},
         "flagged": 0
       },
+      "failed_move_stays": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "realtime_within_rtt": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
       "reorder_same_at": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "suspend_slack": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "timer_edges": {
         "applied": 60,
         "clauses": {},
         "flagged": 0
@@ -32,8 +52,8 @@
     }
   },
   "killing": {
-    "applied": 900,
-    "caught_right_clause": 900,
+    "applied": 1140,
+    "caught_right_clause": 1140,
     "per_mutant": {
       "M1": {
         "applied": 60,
@@ -79,6 +99,30 @@
         "applied": 60,
         "caught_right_clause": 60,
         "expected_clause": "I6c",
+        "other_clauses_seen": {}
+      },
+      "M16": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I1b",
+        "other_clauses_seen": {}
+      },
+      "M17": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I1c",
+        "other_clauses_seen": {}
+      },
+      "M18": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I1d",
+        "other_clauses_seen": {}
+      },
+      "M19": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I4b",
         "other_clauses_seen": {}
       },
       "M2": {
@@ -140,6 +184,6 @@
     },
     "score": 1.0
   },
-  "mutated_histories": 1158,
+  "mutated_histories": 1638,
   "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)"
 }
