@@ -19,6 +19,8 @@ Stage 1: each row is a real virtax bug, run 50 times on the release that has it 
 Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](results/tables/calibration.md)).
 <!-- headline:end -->
 
+Against the API's own word: [results/tables/baseline.md](results/tables/baseline.md) sets each trial's virtax answers beside Backsight's verdict. Several of the bugs return ok for every op and are visible only from inside the guest.
+
 Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and a restored guest's wall clock left up to 0.3 s behind for good (I1b). Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
 ## Verify in a few minutes

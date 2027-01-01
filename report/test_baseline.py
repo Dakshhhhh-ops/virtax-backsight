@@ -1,0 +1,44 @@
+"""report/baseline.py: a trial's API outcome is read from its driver records, the bug's from its committed verdict."""
+import gzip
+import json
+import os
+import shutil
+
+import pytest
+
+from report import baseline
+from report.tables import ROOT
+
+
+def _trial(root, seed, statuses, violated, harness_error=None, history=True):
+    d = os.path.join(root, "results", "raw", "2980", "CAL", "0.1.26")
+    os.makedirs(d, exist_ok=True)
+    if history:
+        with gzip.open(os.path.join(d, f"{seed}.jsonl.gz"), "wt") as f:
+            for i, s in enumerate(statuses):
+                f.write(json.dumps({"src": "driver", "op": "fork", "op_id": f"o{i}", "status": s, "rt": i, "id": f"r{i}"}) + "\n")
+    with open(os.path.join(d, f"{seed}.verdict.json"), "w") as f:
+        json.dump({"harness_error": harness_error, "violations": [{"clause": "I5"}] if violated else []}, f)
+
+
+@pytest.fixture
+def root(tmp_path):
+    shutil.copytree(os.path.join(ROOT, "prereg"), tmp_path / "prereg")
+    (tmp_path / "prereg" / "s1.yaml").unlink(missing_ok=True)
+    os.makedirs(tmp_path / "results" / "tables")
+    return str(tmp_path)
+
+
+def test_silent_means_flagged_while_every_api_answer_was_ok(root):
+    _trial(root, 1, ["ok", "ok"], True)                 # silent
+    _trial(root, 2, ["ok", "error:timeout"], True)      # flagged, API saw an error
+    _trial(root, 3, ["ok", "not_sent"], False)          # API error only
+    _trial(root, 4, ["ok"], True, harness_error="boom")  # not valid: not counted
+    line = next(l for l in baseline.build(root).splitlines() if l.startswith("| #2980"))
+    assert line == "| #2980 | I5 | CAL | 0.1.26 | 3 | 2 | 2 | 1 |"
+
+
+def test_a_valid_trial_without_its_history_is_refused(root):
+    _trial(root, 1, ["ok"], True, history=False)
+    with pytest.raises(SystemExit, match="no history"):
+        baseline.build(root)
