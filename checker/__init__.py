@@ -32,6 +32,8 @@ from . import i1_clocks, i2_memory, i3_disk, i4_one_running, i5_entropy, i6_sett
 
 CLAUSES = (i1_clocks.CLAUSES + i2_memory.CLAUSES + i3_disk.CLAUSES
            + i4_one_running.CLAUSES + i5_entropy.CLAUSES + i6_settle.CLAUSES)
+# Clauses with no predicate of their own: I2d is covered by I2a-I2c over every lineage (docs/limits.md section 2).
+EMPTY = ("I2d",)
 
 
 def check(history, env, params):

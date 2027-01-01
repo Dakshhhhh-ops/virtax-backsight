@@ -63,7 +63,7 @@ t = time.perf_counter()
 h = history.fix_lineage(history.read_history('/work/h.jsonl'))
 env = history.read_env('/work/h.jsonl') if HAS_ENV else {}
 v = checker.check(h, env, env.get('params') or params)  # as store.history.verify: the params the trial was checked with
-json.dumps({"violations": v, "records": len(h), "seconds": time.perf_counter() - t, "clauses": len(checker.CLAUSES)})
+json.dumps({"violations": v, "records": len(h), "seconds": time.perf_counter() - t, "clauses": len(checker.CLAUSES) - len(checker.EMPTY)})
 `);
   return JSON.parse(out);
 }

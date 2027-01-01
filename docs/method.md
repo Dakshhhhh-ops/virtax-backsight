@@ -44,7 +44,7 @@ The checker is a pure function, `checker.check(history, env, params) -> [Violati
 
 ## 3. The invariants
 
-Six invariants, split into 18 clauses. Each clause is a predicate over one history; a violation names the clause and the record ids that break it.
+Six invariants, split into 20 clauses, of which 19 are checked: I2d has no predicate of its own ([limits.md](limits.md) section 2, `checker.EMPTY`). Each clause is a predicate over one history; a violation names the clause and the record ids that break it.
 
 ### I1 Clocks (`checker/i1_clocks.py`)
 

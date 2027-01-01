@@ -61,7 +61,7 @@ checkBtn.addEventListener('click', async () => {
     const res = await runPy('check', { jsonl: text, env: envText });
     const v = res.violations;
     const parts = [el('p', { class: v.length ? 'errbox' : 'okbox' }, el('b', { text: v.length ? `${v.length} violation${v.length > 1 ? 's' : ''}` : 'No violations' }),
-      ` in ${label}: ${res.records.toLocaleString('en')} records, ${res.clauses} clauses, ${res.seconds.toFixed(3)} s in the browser.`)];
+      ` in ${label}: ${res.records.toLocaleString('en')} records, ${res.clauses} clauses checked, ${res.seconds.toFixed(3)} s in the browser.`)];
     if (v.length) {
       parts.push(el('div', { class: 'tscroll' }, el('table', { class: 'rt' },
         el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Clause' }), el('th', { scope: 'col', text: 'Records' }), el('th', { scope: 'col', text: 'Detail' }))),
