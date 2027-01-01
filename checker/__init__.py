@@ -5,7 +5,7 @@
 
 Pure: no I/O, no clock, no randomness. One function per clause, in
 i1_clocks .. i6_settle; each module docstring gives the formal statement.
-Clause ids: I1a-d, I2a-d, I3a-c, I4a-c, I5, I6a, I6a', I6b, I6c.
+Clause ids: I1a-d, I2a-d, I3a-d, I4a-c, I5, I6a, I6a', I6b, I6c.
 Params (seconds unless noted) come from prereg/prereg.yaml.
 
 Reading of the schema (docs/history-schema.md), where it leaves a choice open:

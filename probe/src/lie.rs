@@ -115,7 +115,7 @@ pub fn drop_flushed<D: crate::disklog::Dev>(lies: &Lies, d: &mut D, last_flushed
     if last_flushed == 0 || !lies.take(Lie::DropFlushed) {
         return Ok(false);
     }
-    d.write(last_flushed - 1, &vec![0u8; crate::disklog::BLOCK])?;
+    d.write(last_flushed, &vec![0u8; crate::disklog::BLOCK])?; // record s lives in block s
     d.sync()?;
     Ok(true)
 }
@@ -201,11 +201,11 @@ mod tests {
         let mut b = vec![0u8; BLOCK];
         for s in 1..=8 {
             disklog::encode("L", s, &mut b);
-            d.write(s - 1, &b).unwrap();
+            d.write(s, &b).unwrap();
         }
         assert!(drop_flushed(&x, &mut d, 8).unwrap());
         assert!(!drop_flushed(&x, &mut d, 8).unwrap());
-        let r = readback(&mut d, "L", 8, 8, None).unwrap();
+        let r = readback(&mut d, "L", 8, 17, 8, None).unwrap();
         assert_eq!(r.prefix_end, 7);
     }
 

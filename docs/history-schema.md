@@ -23,8 +23,9 @@ Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are f
         - `timer`: `t0`, `d`, `t1` (guest mono ns)
         - `canary_g`: `g` (global write counter, reported every 256 writes)
         - `canary_read`: `pages` (list of [page_index, lineage, g]), `before_first_write` (bool)
+        - `disk_format`: `result` (`fresh` | `existing` | `header_lost`); with fresh/existing also the header: `version` (1), `disk_id` (32 hex, the same on every copy of the disk), `created_lineage`, `created_boot` (the probe that formatted it), `zeroed_to` (blocks [1, zeroed_to) were zeroed by the log). One per copy: at the probe's first open in a boot (which formats a disk holding no header and no log record: `fresh`), and for each new copy after a start from a point or a wake (reads the header only). `header_lost`: a damaged header, or log records with no header; the probe never formats over them, emits one `disk_read` with `valid: false` and stops its log. Disk layout: block 0 the header, record seq s in block s; content from before the header (virtax `disk create` makes ext4) is never read as the log's.
         - `disk_flushed`: `s` (seq whose fsync returned)
-        - `disk_read`: `prefix_end`, `valid` (bool), `fresh_nonzero` (list of block idx), `m_s` (last flushed seq this copy's memory held at the readback; 0 on a cold boot)
+        - `disk_read`: `prefix_end`, `valid` (bool), `fresh_nonzero` (list of block idx, judged only below the header's `zeroed_to` and in an extent added by a grow), `m_s` (last flushed seq this copy's memory held at the readback; 0 on a cold boot)
         - `heartbeat`: (seq only)
         - `entropy`: `sample` (hex, 32 bytes from getrandom in the after-start-from-point / after-wake hook)
         - `size`: `mem_bytes`, `disk_bytes` (BLKGETSIZE64 of the probe's disk, 0 without one)

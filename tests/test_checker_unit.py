@@ -342,4 +342,4 @@ def test_dedupe_and_purity():
 @pytest.mark.parametrize("params", [P])
 def test_every_clause_registered(params):
     from checker import CLAUSES
-    assert len(CLAUSES) == 4 + 4 + 3 + 3 + 1 + 4
+    assert len(CLAUSES) == 4 + 4 + 4 + 3 + 1 + 4

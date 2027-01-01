@@ -379,7 +379,7 @@ fn timer(sh: &Shared, o: &Opts) {
 
 #[cfg(target_os = "linux")]
 fn disk(sh: &Shared, o: &Opts) {
-    use disklog::Dev;
+    use disklog::{Dev, HeaderBlock, Opened};
     let path = o.disk.as_deref().unwrap();
     let mut d = match disklog::direct::Direct::open(path) {
         Ok(d) => d,
@@ -390,12 +390,41 @@ fn disk(sh: &Shared, o: &Opts) {
     };
     let mut buf = vec![0u8; disklog::BLOCK];
     let mut s = 0u64; // last flushed seq, kept in this copy's memory
+    let mut h: Option<disklog::Header> = None; // the header as this copy last read or wrote it
     let mut seen_epoch = u64::MAX;
     let mut last_blocks = d.blocks().unwrap_or(0);
     loop {
         let e = sh.epoch.load(Ordering::SeqCst);
         if e != seen_epoch {
             seen_epoch = e;
+            // This boot's first look at the disk may format it; a new copy (start from a point,
+            // wake) only reads the header it must have carried.
+            let opened = match &h {
+                None => {
+                    let id = sys::entropy32().map(|r| sys::hex(&r[..16])).unwrap_or_default();
+                    disklog::open(&mut d, &sh.lineage(), &sh.boot, o.fresh_blocks, &id)
+                }
+                Some(_) => d.read(0, &mut buf).map(|_| match disklog::decode_header(&buf) {
+                    HeaderBlock::Ours(x) => Opened::Existing(x),
+                    _ => Opened::HeaderLost,
+                }),
+            };
+            let opened = match opened {
+                Ok(x) => x,
+                Err(e) => {
+                    eprintln!("backsight disk open: {e}");
+                    return;
+                }
+            };
+            sh.emit("disk_format", disk_format_record(&opened));
+            let Some(head) = opened.header().cloned() else {
+                // Never format over a log: report what is left and stop writing.
+                if let Ok(r) = disklog::readback(&mut d, &sh.lineage(), s, 0, o.fresh_blocks, None) {
+                    sh.emit("disk_read", json!({"prefix_end": r.prefix_end, "valid": false, "fresh_nonzero": r.fresh_nonzero, "m_s": s}));
+                }
+                return;
+            };
+            h = Some(head);
             if let Ok(true) = lie::drop_flushed(&sh.lies, &mut d, s) {
                 eprintln!("backsight liar: dropped flushed record {s}");
             }
@@ -404,7 +433,8 @@ fn disk(sh: &Shared, o: &Opts) {
             last_blocks = now;
             // I3c: the last flushed seq this copy's memory holds, against what its disk holds.
             let m_s = s;
-            match disklog::readback(&mut d, &sh.lineage(), s, o.fresh_blocks, grown) {
+            let zeroed_to = h.as_ref().map_or(0, |x| x.zeroed_to);
+            match disklog::readback(&mut d, &sh.lineage(), s, zeroed_to, o.fresh_blocks, grown) {
                 Ok(r) => {
                     if s == 0 {
                         s = r.prefix_end; // first start on this disk: carry on after what is there
@@ -414,13 +444,19 @@ fn disk(sh: &Shared, o: &Opts) {
                 Err(e) => eprintln!("backsight disk readback: {e}"),
             }
         }
-        if s + 1 > last_blocks {
+        if s + 1 >= last_blocks {
             thread::sleep(Duration::from_millis(o.disk_ms));
             last_blocks = d.blocks().unwrap_or(last_blocks);
             continue;
         }
+        let head = h.as_mut().expect("set at the first epoch");
+        if let Err(e) = disklog::ensure_zeroed(&mut d, head, s + 1, o.fresh_blocks) {
+            eprintln!("backsight disk zeroing: {e}");
+            thread::sleep(Duration::from_millis(o.disk_ms));
+            continue;
+        }
         disklog::encode(&sh.lineage(), s + 1, &mut buf);
-        let r = d.write(s, &buf).and_then(|_| d.sync());
+        let r = d.write(s + 1, &buf).and_then(|_| d.sync());
         match r {
             Ok(()) => {
                 s += 1;
@@ -430,6 +466,20 @@ fn disk(sh: &Shared, o: &Opts) {
         }
         thread::sleep(Duration::from_millis(o.disk_ms));
     }
+}
+
+/// `disk_format` (docs/history-schema.md): what this copy found on its disk, with the header.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn disk_format_record(o: &disklog::Opened) -> Value {
+    let mut v = json!({"result": o.result()});
+    if let Some(h) = o.header() {
+        v["version"] = json!(h.version);
+        v["disk_id"] = json!(h.disk_id);
+        v["created_lineage"] = json!(h.lineage);
+        v["created_boot"] = json!(h.boot);
+        v["zeroed_to"] = json!(h.zeroed_to);
+    }
+    v
 }
 
 fn connect(to: &str) -> Option<TcpStream> {
@@ -590,6 +640,15 @@ mod tests {
         assert!(clock_record(5, &s, 0).get("rtt").is_none());
         let v = clock_record(5, &s, 1_500_000);
         assert_eq!((v["rtt"].as_u64(), v["tsc"].as_i64(), v["real"].as_i64()), (Some(1_500_000), Some(2), Some(3)));
+    }
+
+    #[test]
+    fn disk_format_record_shape() {
+        let h = disklog::Header { version: 1, disk_id: "ab".into(), lineage: "L1".into(), boot: "b".into(), zeroed_to: 9 };
+        let v = disk_format_record(&disklog::Opened::Fresh(h));
+        assert_eq!((v["result"].as_str(), v["disk_id"].as_str(), v["zeroed_to"].as_u64()), (Some("fresh"), Some("ab"), Some(9)));
+        assert_eq!(v["created_lineage"], "L1");
+        assert_eq!(disk_format_record(&disklog::Opened::HeaderLost), json!({"result": "header_lost"}));
     }
 
     #[test]

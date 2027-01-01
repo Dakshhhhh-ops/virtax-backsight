@@ -39,8 +39,18 @@ fn trial(name: &str, lies: &str) -> Vec<Value> {
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("disk.img"), vec![0u8; 4096 * 512]).unwrap();
+    run_on(&dir, lies, true)
+}
+
+/// What `vx disk create` gives: a file system, not zeros (here: a non-zero pattern from byte 0).
+fn ext4ish() -> Vec<u8> {
+    (0..4096 * 512).map(|i: usize| (i * 7 % 251) as u8 | 1).collect()
+}
+
+/// One probe boot on `dir`/disk.img (kept between calls, as a machine's disk across a restart).
+fn run_on(dir: &std::path::Path, lies: &str, hook: bool) -> Vec<Value> {
     let disk = dir.join("disk.img");
-    std::fs::write(&disk, vec![0u8; 4096 * 512]).unwrap();
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let to = l.local_addr().unwrap().to_string();
     let (tx, rx) = channel();
@@ -61,6 +71,7 @@ fn trial(name: &str, lies: &str) -> Vec<Value> {
     });
     let mut args = vec!["run", "--to", &to, "--state"];
     let state = dir.join("state").to_string_lossy().into_owned();
+    let _ = std::fs::remove_dir_all(&state); // /run is a tmpfs: a new boot starts with none
     let disk_s = disk.to_string_lossy().into_owned();
     args.extend([state.as_str(), "--disk", disk_s.as_str(), "--read-ms", "200"]);
     if !lies.is_empty() {
@@ -68,8 +79,10 @@ fn trial(name: &str, lies: &str) -> Vec<Value> {
     }
     let _p = Kill(Command::new(EXE).args(&args).env("BACKSIGHT_LINEAGE", "L1").spawn().unwrap());
     std::thread::sleep(Duration::from_millis(1000));
-    let st = Command::new(EXE).args(["hook", "after-start-from-point", "--state", &state]).status().unwrap();
-    assert!(st.success());
+    if hook {
+        let st = Command::new(EXE).args(["hook", "after-start-from-point", "--state", &state]).status().unwrap();
+        assert!(st.success());
+    }
     let mut out = vec![];
     let end = Instant::now() + Duration::from_millis(1500);
     while let Ok(v) = rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
@@ -106,9 +119,41 @@ fn honest_probe_keeps_every_invariant_it_can_see() {
     assert_eq!(reads.len(), 2, "one readback at start, one at the hook");
     assert!(reads[1]["valid"] == true && reads[1]["fresh_nonzero"].as_array().unwrap().is_empty());
     assert!(reads[1]["prefix_end"].as_u64().unwrap() >= 5);
+    let f = kind(&r, "disk_format");
+    assert_eq!(f.len(), 2, "one at the first open, one for the copy after the hook");
+    assert_eq!((f[0]["result"].as_str(), f[1]["result"].as_str()), (Some("fresh"), Some("existing")));
+    assert_eq!(f[0]["disk_id"], f[1]["disk_id"]);
     let e = kind(&r, "entropy");
     assert_eq!(e[0]["sample"].as_str().unwrap().len(), 64);
     assert_eq!(kind(&r, "size")[0]["disk_bytes"], 4096 * 512);
+}
+
+#[test]
+fn ext4_disk_is_formatted_once_and_a_restart_finds_its_log() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ext4");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("disk.img"), ext4ish()).unwrap();
+    let first = run_on(&dir, "", false);
+    let f = kind(&first, "disk_format");
+    assert_eq!(f[0]["result"], "fresh");
+    let r = kind(&first, "disk_read");
+    assert!(r[0]["valid"] == true && r[0]["fresh_nonzero"].as_array().unwrap().is_empty(), "ext4 read as ours: {}", r[0]);
+    let flushed = kind(&first, "disk_flushed").iter().map(|v| v["s"].as_u64().unwrap()).max().unwrap();
+    // a cold restart (new boot, no memory): the header is found, nothing is formatted again
+    let second = run_on(&dir, "", false);
+    let g = kind(&second, "disk_format");
+    assert_eq!((g[0]["result"].as_str(), &g[0]["disk_id"]), (Some("existing"), &f[0]["disk_id"]));
+    let r2 = kind(&second, "disk_read");
+    assert!(r2[0]["valid"] == true && r2[0]["m_s"] == 0);
+    assert!(r2[0]["prefix_end"].as_u64().unwrap() >= flushed, "restart lost flushed records");
+    // the header wiped (as a lost disk would be): never reformatted over the log
+    let mut img = std::fs::read(dir.join("disk.img")).unwrap();
+    img[..4096].fill(0);
+    std::fs::write(dir.join("disk.img"), img).unwrap();
+    let third = run_on(&dir, "", false);
+    assert_eq!(kind(&third, "disk_format")[0]["result"], "header_lost");
+    assert!(kind(&third, "disk_flushed").is_empty(), "a log without its header must stop");
 }
 
 #[test]

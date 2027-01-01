@@ -13,11 +13,25 @@ I3a  forall disk_read r of lineage L: let b = the latest op t_req or fault
      Unflushed records may be missing.
 I3b  forall disk_read r: fresh_nonzero(r) = {}  (every block of a new, grown
      or recycled extent reads zero or as a record of this lineage).
+     The probe judges only blocks the log itself zeroed (below its header's
+     zeroed_to) and extents virtax added by a grow; what `disk create` put on
+     the disk before the log's header (ext4) is never read.
 I3c  forall disk_read r carrying m_s (the last seq whose fsync had returned,
      as this copy's memory holds it at the readback): prefix_end(r) >= m_s(r)
      (memory may not be newer than its disk; 0 on a cold boot).
+I3d  a disk the log was written on stays the log's. Over the disk_format
+     records (one per copy: the probe's first open in a boot, and each new copy
+     after a start from a point or a wake):
+       - no result is header_lost (a damaged header, or log records with no
+         header: the probe stopped rather than format over them);
+       - per machine, only its first disk_format may be fresh (a later fresh
+         is a cold restart that found its disk blank: its log was lost);
+       - a machine whose lineage was started from a point has a first
+         disk_format that is existing, with a disk_id its parent lineage's
+         disk_format records carry (the point's disk, not a blank one).
 """
 from bisect import bisect_left
+from collections import defaultdict
 from ._history import V
 
 
@@ -48,4 +62,32 @@ def i3c(ix):
             if r.get("m_s") is not None and r["prefix_end"] < r["m_s"]]
 
 
-CLAUSES = [i3a, i3b, i3c]
+def i3d(ix):
+    out = []
+    fmts = ix.probe["disk_format"]
+    ids_of = defaultdict(set)  # lineage -> disk ids its copies carried
+    for r in fmts:
+        if r.get("disk_id"):
+            ids_of[r.get("lineage")].add(r["disk_id"])
+    by_machine = defaultdict(list)
+    for r in fmts:
+        if r.get("result") == "header_lost":
+            out.append(V("I3d", [r], "the log's header is damaged or gone from a disk the log was written on"))
+        by_machine[r.get("machine")].append(r)
+    for m, rs in by_machine.items():
+        for r in rs[1:]:
+            if r.get("result") == "fresh":
+                out.append(V("I3d", [rs[0], r], f"machine {m}: disk formatted again (its log was lost)"))
+        first = rs[0]
+        L = first.get("lineage")
+        parent = ix.parent.get(L)
+        if L not in ix._origin or parent is None:
+            continue
+        if first.get("result") == "fresh":
+            out.append(V("I3d", [first], f"copy {L} of {parent} started from a point on a blank disk"))
+        elif first.get("result") == "existing" and ids_of.get(parent) and first.get("disk_id") not in ids_of[parent]:
+            out.append(V("I3d", [first], f"copy {L} carries disk {first.get('disk_id')}, not one of {parent}'s"))
+    return out
+
+
+CLAUSES = [i3a, i3b, i3c, i3d]
