@@ -64,14 +64,18 @@ class _Client:
             self.envs.append(env)
             return arrived
         self.machine = types.SimpleNamespace(create=create)
-        self.image = types.SimpleNamespace(oci=lambda ref, timeout=None: ("oci", ref))
+        self.image = types.SimpleNamespace(oci=lambda ref, name=None: ("oci", ref))
+        self.disk = types.SimpleNamespace(create=lambda size, name=None, wait=False: types.SimpleNamespace(id="dsk_1"))
+        self.network = types.SimpleNamespace(create=lambda name=None: types.SimpleNamespace(id="net_1"))
 
     def close(self):
         pass
 
 
 def test_driver_gives_echo_rows_a_peer_and_others_none(monkeypatch):
-    monkeypatch.setitem(sys.modules, "virtax", types.SimpleNamespace(VirtaxError=RuntimeError))
+    monkeypatch.setitem(sys.modules, "virtax", types.SimpleNamespace(
+        VirtaxError=RuntimeError, NetDevice=types.SimpleNamespace, BlockDevice=types.SimpleNamespace,
+        UsesService=types.SimpleNamespace))
     c = _Client()
     d = Driver(lambda: c, Recorder(), image="img")
     op = {"op_id": "o0", "op": "create", "machine": "m0", "point": None, "args": {"lineage": "L0"}}

@@ -83,27 +83,34 @@ class Arrived:
 
 
 class Point:
-    def __init__(self, pid):
-        self.id, self.ready, self.failed = pid, True, False
+    def __init__(self, pid, disks=(), devices=()):
+        self.id, self.ready, self.failed = pid, True, None
+        self.disks = tuple(types.SimpleNamespace(name=n, disk=d) for n, d in disks)
+        self.shape = types.SimpleNamespace(devices=tuple(devices))
 
 
 class FakeCluster:
-    """A virtax cluster on a fake clock: every call takes 10 ms and its events reach the recorder as it returns."""
+    """A virtax cluster on a fake clock: every call takes 10 ms and its events reach the recorder as it returns.
+    Call signatures are the 0.1.20 SDK's (virtax/_sync/*.py), keyword-only and without **kwargs, so a driver call the
+    real SDK would refuse (a timeout= it does not take, env or services on a machine from a point) fails here too; a
+    machine from a point is refused unless it has a device of the same name for every device of the point."""
 
     def __init__(self, clock):
         self.T = clock
         self.events = []  # (receive time, src=event record)
-        self.n = {"m": 0, "p": 0, "at": 0}
-        self.phase, self.point_of = {}, {}
+        self.n = {"m": 0, "p": 0, "at": 0, "d": 0}
+        self.phase, self.point_of, self.devices_of, self.services_of = {}, {}, {}, {}
+        self.configured = []  # (machine, service, config) handed to a running machine's guest service
+        self.labels, self.points = {}, {}
         self.pool = 1000
-        self.image = types.SimpleNamespace(oci=lambda ref, timeout=None: ("oci", ref),
-                                           point=lambda p, timeout=None: ("point", p))
-        self.network = types.SimpleNamespace(create=lambda name=None: types.SimpleNamespace(id="net_0"),
-                                             remove=lambda n: None)
+        self.image = types.SimpleNamespace(oci=self._oci, point=self._image_point)
+        self.disk = types.SimpleNamespace(create=self._disk_create, copy=self._disk_copy, remove=lambda d: None)
+        self.network = types.SimpleNamespace(create=self._network_create, remove=lambda n: None)
         self.cluster = types.SimpleNamespace(totals=lambda: types.SimpleNamespace(pool_used=self.pool))
-        self.point = types.SimpleNamespace(remove=self._point_remove)
+        self.point = types.SimpleNamespace(remove=self._point_remove, ready=self._point_ready)
         self.machine = types.SimpleNamespace(create=self._create, capture=self._capture, stop=self._stop,
-                                             start=self._start, remove=self._remove)
+                                             start=self._start, remove=self._remove, add_service=self._add_service,
+                                             list=self._list)
 
     def _tick(self):
         self.T[0] += 0.01
@@ -116,36 +123,80 @@ class FakeCluster:
         self._ev(MachinePhase, machine=m, from_=self.phase.get(m, "stopped"), to=to)
         self.phase[m] = to
 
-    def _create(self, start, name=None, labels=None, env=None, devices=(), wait=True, timeout=None, **kw):
+    def _new_disk(self):
+        self.n["d"] += 1
+        return types.SimpleNamespace(id=f"dsk_{self.n['d']}", size=256 << 20)
+
+    def _oci(self, image, *, credentials=None, architecture=None, name=None, labels=None, tags=None):
+        return ("oci", self._new_disk().id)
+
+    def _image_point(self, point, *, disk=None):
+        return ("point", point, disk)
+
+    def _disk_create(self, size, *, name=None, labels=None, tags=None, wait=False):
+        return self._new_disk()
+
+    def _disk_copy(self, disk, *, name=None, labels=None, tags=None, wait=False):
+        return self._new_disk()
+
+    def _network_create(self, *, range=None, extern=None, name=None, labels=None, tags=None):
+        return types.SimpleNamespace(id="net_0")
+
+    def _create(self, start, *, cpus=None, memory=None, most=None, command=None, args=None, workdir=None, user=None,
+                stop_signal=None, when_it_ends=None, env=None, env_from=None, files=None, services=None, devices=None,
+                on=None, name=None, labels=None, tags=None, wait=False):
         self._tick()
+        devices = list(devices or ())
+        if start[0] == "point":
+            if env is not None or services is not None:
+                raise TypeError("a machine from a point takes no env or services")
+            want = {d.name for d in self.devices_of[self.point_of[start[1]]]}
+            if {d.name for d in devices} != want:
+                raise VirtaxError(f"the point has devices {sorted(want)}, not {sorted(d.name for d in devices)}")
         m = f"mch_{self.n['m']}"
         self.n["m"] += 1
+        self.devices_of[m] = devices
+        self.services_of[m] = services if start[0] == "oci" else self.services_of[self.point_of[start[1]]]
+        self.labels[m] = dict(labels or {})
         self._ev(MachineCreated, machine=m)
         self._phase(m, "running")
         dev = types.SimpleNamespace(address=f"10.64.0.{self.n['m'] + 1}")
         return Arrived(types.SimpleNamespace(id=m, shape=types.SimpleNamespace(devices=[dev])))
 
-    def _capture(self, m, wait=True, timeout=None):
+    def _capture(self, m, *, name=None, labels=None, tags=None, wait=False):
         self._tick()
         p = f"pnt_{self.n['p']}"
         self.n["p"] += 1
         self.point_of[p] = m
         self._ev(PointCaptured, point=p, of=m)
-        return Point(p)
+        frozen = [("boot", f"frozen_{p}_boot")] + [(d.name, f"frozen_{p}_{d.name}") for d in self.devices_of[m]
+                                                  if not hasattr(d, "network")]
+        self.points[p] = Point(p, frozen, self.devices_of[m])
+        return self.points[p]
 
-    def _stop(self, m, force=None, wait=True, timeout=None):
+    def _point_ready(self, p):
+        return self.points[p]
+
+    def _stop(self, m, *, force=None, grace=None, wait=False):
         self._tick()
         self._phase(m, "stopped")
         return Arrived(types.SimpleNamespace(id=m))
 
-    def _start(self, m, wait=True, timeout=None):
+    def _start(self, m, *, wait=False):
         self._tick()
         self._phase(m, "running")
         return Arrived(types.SimpleNamespace(id=m))
 
-    def _remove(self, m, disks=None):
+    def _remove(self, m, *, disks=None):
         self._tick()
         self._ev(MachineRemoved, machine=m)
+
+    def _add_service(self, m, service):
+        self._tick()
+        self.configured.append((m, service.service, service.config))
+
+    def _list(self, *, on=None, phase=None, kind=None, network=None, disk=None, name=None, labels=None, tags=None):
+        return [types.SimpleNamespace(id=m, labels=lab) for m, lab in self.labels.items()]
 
     def _point_remove(self, p):
         self._tick()
@@ -201,8 +252,20 @@ class VirtaxError(Exception):
     pass
 
 
-FAKE_SDK = types.SimpleNamespace(VirtaxError=VirtaxError, NetDevice=lambda **kw: types.SimpleNamespace(**kw),
-                                 BlockDevice=lambda **kw: types.SimpleNamespace(**kw))
+def _sdk_type(name, *fields):
+    """An SDK dataclass stand-in: keyword-only, only the 0.1.20 fields (virtax/_types/machine.py)."""
+    def make(**kw):
+        unknown = set(kw) - set(fields)
+        if unknown:
+            raise TypeError(f"{name} takes no {sorted(unknown)}")
+        return type(name, (types.SimpleNamespace,), {})(**{f: kw.get(f) for f in fields})
+    return make
+
+
+FAKE_SDK = types.SimpleNamespace(VirtaxError=VirtaxError,
+                                 NetDevice=_sdk_type("NetDevice", "network", "name", "address", "egress", "names"),
+                                 BlockDevice=_sdk_type("BlockDevice", "disk", "name", "mount_at"),
+                                 UsesService=_sdk_type("UsesService", "service", "config"))
 
 
 def build_trial(tmp_path, lost_flushed_write):
@@ -233,6 +296,13 @@ def build_trial(tmp_path, lost_flushed_write):
     parent, child = create["machine"], fork["machine"]
     # gap 8: a fork's record names the new machine, its lineage, and the captured parent
     assert child != parent and fork["args"]["parent"] == parent and fork["args"]["lineage"] == "L1"
+    # every machine has eth0 and the probe's unmounted `backsight` block; the fork carries both under the same names
+    for m in (parent, child):
+        assert {d.name: getattr(d, "mount_at", None) for d in fake.devices_of[m]} == {"eth0": None, "backsight": None}
+    assert fake.devices_of[child][1].disk != fake.devices_of[parent][1].disk  # a copy of the frozen log, not the live one
+    # the guest service carries the lineage: the parent's at create, the child's handed over once it arrived
+    assert [(s.service, s.config) for s in fake.services_of[parent]] == [("backsight", {"lineage": "L0"})]
+    assert fake.configured == [(child, "backsight", {"lineage": "L1"})] and fork["args"]["lineage_config"] == "ok"
     assert create["args"]["addr"] and fork["args"]["addr"] and fork["args"]["addr"] != create["args"]["addr"]
 
     probe = []

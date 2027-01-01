@@ -35,7 +35,8 @@ I6b   Record agrees with guest, over settled instants t:
         (machine null), are not judged: they can hide a violation, not make one.
       Not checked: "API says running but the probe is silent".
       Weakened (docs/history-schema.md): the driver emits no args.disk_bytes
-      (it does not give the probe its disk, so it cannot say which disk the
+      (it gives the probe its disk but has not yet checked on a real run that
+      the guest's size of it equals the API size, so it cannot yet say what the
       guest measures); that part judges nothing until it does. Heartbeat and
       echo agreement are fully checked.
 I6c   Hygiene. If every created machine has an ok remove, with t_rm = the

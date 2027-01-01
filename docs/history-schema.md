@@ -37,7 +37,7 @@ Guest times and durations are integer ns; `rt`, `t_req`, `t_ack`, `t_send` are f
 
 env.json: `lineage_parent` {child lineage: parent lineage}; `pool_baseline` (the trial_start `pool_used`, or null); the environment stamp.
 
-Lineage: `L` is assigned by the generator at create/fork/start_from_point and passed to the guest as env `BACKSIGHT_LINEAGE`. A machine started from a point inherits its parent's guest env, so the probe's `lineage` field is the PARENT's value. `store.history.fix_lineage` rewrites `lineage` for every probe record from the driver's `args.lineage` for that `machine` (records of machines the driver never named get `lineage_unverified: true`); the checker only trusts the rewritten value. The recorder's resend dedupe uses the probe's own value, before the rewrite. `event_id` is synthesised as `kind:subject` (+ `:from>to` for phases) because virtax events carry no id.
+Lineage: `L` is assigned by the generator at create/fork/start_from_point. At create it goes to the guest as env `BACKSIGHT_LINEAGE` and as the config `{"lineage": L}` of the guest service `backsight`. A machine started from a point inherits its parent's env and service config, so its probe reports (and tags canary pages and disk records with) the PARENT's lineage until the driver hands its guest service the child's own config right after the child arrived (driver record `args.lineage_config`: ok or error:<code>); from then on the probe's `lineage` is the child's. `store.history.fix_lineage` rewrites `lineage` for every probe record from the driver's `args.lineage` for that `machine` (records of machines the driver never named get `lineage_unverified: true`); the checker only trusts the rewritten value. The recorder's resend dedupe uses the probe's own value, before the rewrite. `event_id` is synthesised as `kind:subject` (+ `:from>to` for phases) because virtax events carry no id.
 
 Checker API (Python): `checker.check(history: list[dict], env: dict, params: dict) -> list[Violation]`,
 `Violation = {"clause": "I1a", "record_ids": [...], "detail": str}`. Pure: no I/O, no clock, no randomness. Input is `fix_lineage(read_history(path))`.
@@ -46,6 +46,6 @@ A copy is (`machine`, `lineage`, `boot`) for the per-copy clock clauses (I1a, I1
 
 ## Weakened clauses (a producer cannot give the value today)
 
-- I6b size: the driver emits no `args.disk_bytes`, because it does not give the probe its disk (`BACKSIGHT_DISK` / `--disk` are not set by the driver) and so cannot say which disk the guest measures. The sub-clause judges nothing until the driver both assigns the probe's disk and records its API size.
+- I6b size: the driver gives every machine the probe's disk (an unmounted block named `backsight`, 256 MiB, copied under the same name into a machine from a point), but emits no `args.disk_bytes` yet: no real run has yet shown that the guest's BLKGETSIZE64 equals the size virtax was asked for, and a mismatch would fire on every trial of both arms. Row #2821 also grows its data disk, not the probe's. The sub-clause judges nothing until both are done.
 - I1b: `rtt` covers only the probe -> host-service leg; the host-service -> recorder leg must fit in `epsilon_rt`. Without a measured `rtt` the allowance is 0.
 - I6c: judges nothing when the API gives no `pool_used` (no baseline, or no `pool` record).

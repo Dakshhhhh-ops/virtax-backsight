@@ -1,24 +1,39 @@
 """Runs one op schedule (driver/generator.py) against a live cluster through the blocking virtax SDK and writes
 src=driver records to the recorder.
 
-SDK calls, as defined in https://github.com/boxd-sh/virtax/tree/main/sdk/python/src/virtax/_async (virtax.Client
-has the same names, blocking) and https://docs.virtax.dev/reference/python-sdk:
-  client.image.oci(ref) -> FromOci            client.image.point(point, timeout=) -> FromPoint (waits point ready)
-  client.machine.create(start, cpus=, memory=, env=, devices=, on=, labels=, stop_signal=, wait=True, timeout=)
-      -> Arrival (Arrived | CalledOff | Overtaken); a machine from a point takes no env, only devices/on/labels
-  client.machine.capture(m, wait=, timeout=) -> Point(id, ready, failed)
-  client.machine.{pause,resume,hibernate,wake,start,stop}(m, wait=True, timeout=) -> Arrival; stop(force=, grace=)
-  client.machine.move(m, to=, wait=True, timeout=) -> Arrival; client.machine.back(m) -> Placed
-  client.machine.remove(m, disks="all"); client.point.remove(p); client.disk.create(size, name=, wait=True)
-  client.disk.grow(disk, size); client.machine.plug(m, BlockDevice(...)); client.machine.unplug(m, name)
+SDK calls, as the 0.1.20 wheel defines them (virtax/_sync/*.py; the wheel matrix/install.sh installs from the
+release bucket) and https://docs.virtax.dev/reference/python-sdk. None of them takes a timeout; the driver keeps its
+own deadline (Driver._bounded):
+  client.image.oci(ref) -> FromOci (disk.from_image + ready)   client.image.point(point, disk=) -> FromPoint
+  client.machine.create(start, cpus=, memory=, env=, services=, devices=, on=, name=, labels=, stop_signal=,
+      wait=True) -> Arrival (Arrived | CalledOff | Overtaken); a machine from a point takes only devices, on and
+      how it is described: no env, no services (they come from the point)
+  client.machine.capture(m, wait=) -> Point(id, ready, failed, shape.devices, disks: (name, disk))
+  client.point.ready(p) -> Point        client.disk.create(size, name=, wait=True)   client.disk.copy(d, name=, wait=True)
+  client.machine.{pause,resume,hibernate,wake,start,stop}(m, wait=) -> Arrival | Wanted; stop(force=, grace=)
+  client.machine.move(m, to=, wait=True) -> Arrival; client.machine.back(m) -> Placed
+  client.machine.add_service(m, UsesService(service=, config=)): a running machine's guest service is handed the new
+      config (Configure); client.machine.remove(m, disks="all"); client.point.remove(p); client.disk.grow(d, size)
+  client.machine.plug(m, BlockDevice(...)); client.machine.unplug(m, name); client.machine.list()
   client.machine.get(m).waiting / .on / .shape.devices; client.cluster.totals().memory
-  client.inside.exec(m, argv) as command: command.end(); iterate until Exited
+  client.inside.exec(m, argv, timeout=) as command: command.end(); iterate until Exited
   client.network.create(name=) -> Network(id)
 Failures are virtax.VirtaxError subclasses carrying `.failure` (sdk/python/README.md "Failures").
 
-Lineage: BACKSIGHT_LINEAGE goes in the env at create. A machine from a point cannot take env, so its guest keeps
-the parent's env; its own lineage is carried in the driver record's args.lineage and the label backsight-lineage,
-and the checker maps machine -> lineage through those records.
+Devices. Every machine the driver creates has a net device eth0 (the trial's network, or the row's args.net), an
+unmounted raw block `backsight` of PROBE_DISK_BYTES (the probe's disk log: image/Dockerfile BACKSIGHT_DISK=backsight,
+found by block serial), and the row's data disks. A machine from a point must be given a device for every device of
+the point, by name ("A fork matches its devices to the point's by name, and refuses anything else",
+docs.virtax.dev/build/fork.md): the driver copies each frozen disk of the point and gives it under its name (so the
+child's `backsight` block is a copy of the parent's log as of the point), and a net device of the same name on the
+same network.
+
+Lineage. BACKSIGHT_LINEAGE goes in the env at create, and the same lineage in the config of the guest service
+`backsight` ({"lineage": L}), which the probe's guest service writes for the probe to tag with (probe/src/guest.rs).
+A machine from a point keeps the point's env and service config, so right after it arrives the driver hands its
+guest service the child's own config (machine.add_service), and the probe tags canary pages and disk records with
+the child's lineage from then on. Its outcome is in the record's args.lineage_config. Pages a child writes before
+that carry the parent's lineage, which I2a allows.
 
 Record shape (docs/history-schema.md): `machine` is the machine the op acts on; for create, start_from_point and fork
 it is the NEW machine (null if none arrived), with args.lineage its lineage and, for fork, args.parent the machine
@@ -37,9 +52,17 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
+from checker._history import STOP_GRACE_S
+
 LINEAGE_ENV = "BACKSIGHT_LINEAGE"
 ECHO_ENV = "BACKSIGHT_ECHO"
 LINEAGE_LABEL = "backsight-lineage"
+GUEST_SERVICE = "backsight"      # the probe's guest service (scripts/services.toml)
+PROBE_DISK = "backsight"         # block name the probe looks for (image/Dockerfile BACKSIGHT_DISK)
+PROBE_DISK_BYTES = 256 << 20     # the probe's disk log: raw, unmounted
+NET_NAME = "eth0"
+TRIAL_NET = "nt"                 # symbolic network of a trial's machines when the row names none
+CANCEL_WAIT_S = 10.0             # how long a cancelled call may take to end after its client is closed
 MAKES_MACHINE = ("create", "start_from_point", "fork")
 
 
@@ -82,7 +105,7 @@ class Driver:
         self.client = client_factory()
         self.rec = recorder
         self.image = image
-        self.bound = timedelta(seconds=bound_s)
+        self.bound_s = float(bound_s)  # B: the checker's liveness bound (prereg/prereg.yaml), kept by the driver
         self.workers = workers
         self.probe_env = dict(probe_env or {})
         self.echo_at = echo_at  # host:port of the echo peer as guests reach it
@@ -114,7 +137,7 @@ class Driver:
                     list(pool.map(lambda oc: self.op(oc[0], oc[1], barrier=barrier, skip_wait=True),
                                   zip(batch, clients)))
                 for c in clients:
-                    c.close()
+                    self._close(c)
             i = j
 
     def op(self, o: dict, client, barrier=None, skip_wait: bool = False) -> dict:
@@ -129,6 +152,13 @@ class Driver:
         if args.get("until_waiting"):
             extra["until_met"] = self._until_waiting(client, self.ids[o["machine"]], args["until_waiting"],
                                                      args.get("until_timeout_s", 120))
+        prep = getattr(self, "_prep_" + o["op"], None)
+        if prep is not None:  # making disks and the boot disk is not the op under test, but must not hang the trial
+            try:
+                o = {**o, "_prep": self._bounded(client, self.bound_s, lambda c: prep(c, o))}
+            except TimeoutError:
+                client = self._renew(client)
+                raise RuntimeError(f"{o['op_id']}: preparing {o['op']} took longer than B ({self.bound_s:g} s)") from None
         if barrier is not None:
             barrier.wait()
         self.rec.notify({"signal": "op_start", "op_id": o["op_id"], "op": o["op"],
@@ -136,9 +166,11 @@ class Driver:
         t_req = self.rec.now()
         machine = point = None
         try:
-            result, machine, point = getattr(self, "_" + o["op"])(client, o)
+            result, machine, point = self._bounded(client, self.op_bound(o), lambda c: getattr(self, "_" + o["op"])(c, o))
             status = status_of(result)
         except Exception as e:  # noqa: BLE001 - virtax answers are outcomes; anything else is a harness error
+            if isinstance(e, TimeoutError):
+                client = self._renew(client)
             status = error_status(e)
             if status is None:
                 raise
@@ -151,13 +183,72 @@ class Driver:
             addr = next(iter(self.addresses.get(new) or ()), None) if machine else None
             if addr is not None:
                 extra["addr"] = str(addr)
+            if o["op"] != "create" and machine is not None and status == "ok":
+                extra["lineage_config"] = self._give_lineage(client, machine, args["lineage"])
         return self.rec.emit({"src": "driver", "op": o["op"], "op_id": o["op_id"],
                               "args": {**args, **extra, "sym": {"machine": o["machine"], "point": o["point"]}},
                               "t_req": t_req, "t_ack": t_ack, "status": status, "machine": machine, "point": point})
 
     # --- helpers ------------------------------------------------------------------------------------------------
-    def _wait(self, **kw):
-        return {"wait": True, "timeout": self.bound, **kw}
+    def op_bound(self, o: dict) -> float:
+        """The deadline the driver keeps for an op, as the checker judges it (checker/_history.py Index.bound): B,
+        plus the stop grace for a stop that is not forced."""
+        a = o["args"]
+        if o["op"] == "stop" and not a.get("force"):
+            return self.bound_s + float(a.get("grace_s", STOP_GRACE_S))
+        return self.bound_s
+
+    def _bounded(self, client, limit_s: float, fn):
+        """fn(client), given up after limit_s seconds: the SDK takes no timeout, so the call runs on its own thread and,
+        at the deadline, its client is closed, which ends the gRPC calls in flight on it, and TimeoutError is raised.
+        The caller must not use that client again (_renew)."""
+        box: dict = {}
+
+        def call():
+            try:
+                box["r"] = fn(client)
+            except BaseException as e:  # noqa: BLE001 - handed to the caller as it is
+                box["e"] = e
+
+        t = threading.Thread(target=call, name="backsight-op", daemon=True)
+        t.start()
+        t.join(limit_s)
+        if t.is_alive():
+            self._close(client)
+            t.join(CANCEL_WAIT_S)
+            raise TimeoutError(f"no answer within {limit_s:g} s")
+        if "e" in box:
+            raise box["e"]
+        return box["r"]
+
+    def _renew(self, client):
+        """A client given up by _bounded is closed; the driver's own one is replaced."""
+        if client is self.client:
+            self.client = self.new_client()
+            return self.client
+        return client
+
+    @staticmethod
+    def _close(client) -> None:
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - closing twice, or a transport already gone
+            pass
+
+    def _give_lineage(self, client, machine_id: str, lineage: str) -> str:
+        """Hand a machine from a point its own lineage through its guest service config: ok or error:<code>."""
+        vx = _virtax()
+        try:
+            self._bounded(client, self.bound_s, lambda c: c.machine.add_service(
+                machine_id, vx.UsesService(service=GUEST_SERVICE, config={"lineage": lineage})))
+            return "ok"
+        except Exception as e:  # noqa: BLE001
+            if isinstance(e, TimeoutError):
+                self._renew(client)
+            status = error_status(e)
+            if status is None:
+                raise
+            return status
 
     def _exec(self, client, machine_id: str, cmd: str) -> None:
         with client.inside.exec(machine_id, ["sh", "-c", cmd], timeout=timedelta(seconds=30)) as command:
@@ -204,18 +295,48 @@ class Driver:
             self.ids[sym] = placed.id
             self.addresses[sym] = [d.address for d in placed.shape.devices if getattr(d, "address", None)]
 
+    def _disk(self, client, size: int, sym: str, name: str):
+        disk = client.disk.create(size, name=name, wait=True)
+        with self._lock:
+            self.ids[sym] = disk.id
+        return disk
+
+    def _net(self, client, o):
+        a = o["args"]
+        address = self.addresses.get(a["address_of"], [None])[0] if a.get("address_of") else None
+        return _virtax().NetDevice(network=self._network(client, a.get("net") or TRIAL_NET), name=NET_NAME,
+                                   address=address, egress=a.get("egress"))
+
     def _devices(self, client, o):
+        """eth0, the probe's unmounted `backsight` block, and the row's data disks (created here, before t_req)."""
         vx = _virtax()
-        args, devices = o["args"], []
+        args, m = o["args"], o["machine"]
+        probe = self._disk(client, PROBE_DISK_BYTES, f"d{m}.{PROBE_DISK}", f"backsight-{m}-{PROBE_DISK}")
+        devices = [self._net(client, o), vx.BlockDevice(disk=probe.id, name=PROBE_DISK)]
         for name, dsym in args.get("disks", {}).items():
-            disk = client.disk.create(args.get("disk_size", 1 << 30), name=f"backsight-{dsym}", wait=True)
-            self.ids[dsym] = disk.id
+            disk = self._disk(client, args.get("disk_size", 1 << 30), dsym, f"backsight-{dsym}")
             devices.append(vx.BlockDevice(disk=disk.id, name=name, mount_at=args.get("mount_at")))
-        if args.get("net"):
-            address = self.addresses.get(args["address_of"], [None])[0] if args.get("address_of") else None
-            devices.append(vx.NetDevice(network=self._network(client, args["net"]), address=address,
-                                        egress=args.get("egress")))
         return devices
+
+    def _from_point(self, client, p, sym: str, lineage: str, on=None):
+        """A machine from point p (ready): a copy of each of its frozen disks under the same name, the boot copy as
+        the start, and a net device for each of its net devices, on the same network (docs.virtax.dev/build/fork.md)."""
+        vx = _virtax()
+        frozen = {d.name: d.disk for d in p.disks}
+        copies, devices = {}, []
+        for name, disk in sorted(frozen.items()):
+            copies[name] = client.disk.copy(disk, name=f"backsight-{sym}-{name}", wait=True)
+            with self._lock:
+                self.ids[f"d{sym}.{name}"] = copies[name].id  # removed with the machine; by cleanup if it never came
+        for d in p.shape.devices:
+            if hasattr(d, "network"):
+                devices.append(vx.NetDevice(network=d.network, name=d.name, egress=getattr(d, "egress", None)))
+            elif d.name != "boot":
+                devices.append(vx.BlockDevice(disk=copies[d.name].id, name=d.name, mount_at=getattr(d, "mount_at", None)))
+        start = client.image.point(p.id, disk=copies["boot"].id)
+        kw = {"on": on} if on is not None else {}
+        return client.machine.create(start, devices=devices, name=f"backsight-{sym}",
+                                     labels={LINEAGE_LABEL: lineage}, wait=True, **kw)
 
     def _arrived_id(self, sym, result):
         if type(result).__name__ in ("Arrived", "CalledOff", "Overtaken"):
@@ -224,7 +345,12 @@ class Driver:
         return None
 
     # --- ops ------------------------------------------------------------------------------------------------------
+    def _prep_create(self, client, o):
+        return {"start": client.image.oci(self.image, name=f"backsight-{o['machine']}-boot"),
+                "devices": self._devices(client, o)}
+
     def _create(self, client, o):
+        vx = _virtax()
         a = o["args"]
         env = {LINEAGE_ENV: a["lineage"], **self.probe_env}
         if a.get("echo"):
@@ -234,40 +360,38 @@ class Driver:
             kw["memory"] = self._memory(client, a["memory"])
         if "on" in a:
             kw["on"] = self._on(client, a["on"])
-        start = client.image.oci(self.image, timeout=self.bound)
-        r = client.machine.create(start, env=env, devices=self._devices(client, o), name=f"backsight-{o['machine']}",
-                                  labels={LINEAGE_LABEL: a["lineage"]}, **kw, **self._wait())
+        r = client.machine.create(o["_prep"]["start"], env=env, devices=o["_prep"]["devices"],
+                                  services=[vx.UsesService(service=GUEST_SERVICE, config={"lineage": a["lineage"]})],
+                                  name=f"backsight-{o['machine']}", labels={LINEAGE_LABEL: a["lineage"]},
+                                  wait=True, **kw)
         return r, self._arrived_id(o["machine"], r), None
 
     def _start_from_point(self, client, o):
         a = o["args"]
-        start = client.image.point(self.ids[o["point"]], timeout=self.bound)
-        kw = {"on": self._on(client, a["on"])} if "on" in a else {}
-        r = client.machine.create(start, name=f"backsight-{o['machine']}", labels={LINEAGE_LABEL: a["lineage"]},
-                                  **kw, **self._wait())
-        return r, self._arrived_id(o["machine"], r), self.ids[o["point"]]
+        p = client.point.ready(self.ids[o["point"]])
+        if p.failed:
+            return p, None, p.id
+        r = self._from_point(client, p, o["machine"], a["lineage"], self._on(client, a["on"]) if "on" in a else None)
+        return r, self._arrived_id(o["machine"], r), p.id
 
     def _capture(self, client, o):
-        wait = o["args"].get("wait", True)
-        p = client.machine.capture(self.ids[o["machine"]], wait=wait, timeout=self.bound if wait else None)
+        p = client.machine.capture(self.ids[o["machine"]], wait=o["args"].get("wait", True))
         self.ids[o["point"]] = p.id
         return p, None, p.id
 
     def _fork(self, client, o):
         a = o["args"]
-        p = client.machine.capture(self.ids[o["machine"]], wait=True, timeout=self.bound)
+        p = client.machine.capture(self.ids[o["machine"]], wait=True)
         self.ids[o["point"]] = p.id
         if p.failed:
             return p, None, p.id
-        start = client.image.point(p.id, timeout=self.bound)
-        r = client.machine.create(start, name=f"backsight-{a['child']}", labels={LINEAGE_LABEL: a["lineage"]},
-                                  **self._wait())
+        r = self._from_point(client, p, a["child"], a["lineage"])
         return r, self._arrived_id(a["child"], r), p.id
 
     def _move(self, client, o):
         mid = self.ids[o["machine"]]
         self.rec.follow_moving(client, mid)
-        return client.machine.move(mid, to=o["args"].get("to"), **self._wait()), None, None
+        return client.machine.move(mid, to=o["args"].get("to"), wait=True), None, None
 
     def _back(self, client, o):
         return client.machine.back(self.ids[o["machine"]]), None, None
@@ -275,9 +399,7 @@ class Driver:
     def _phase_op(self, client, o, **kw):
         fn = getattr(client.machine, o["op"])
         mid = self.ids[o["machine"]]
-        if o["args"].get("wait", True):
-            return fn(mid, **kw, **self._wait()), None, None
-        return fn(mid, **kw), None, None
+        return fn(mid, **kw, wait=o["args"].get("wait", True) is not False), None, None
 
     def _pause(self, client, o):
         return self._phase_op(client, o)
@@ -330,6 +452,15 @@ class Driver:
     def cleanup(self) -> None:
         """Force-stop and remove every machine, point and disk of this trial, as recorded driver ops (c<n>), so the
         next trial starts on a fresh machine set and I6c can compare pool use with the baseline."""
+        n = 0
+        known = set(self.ids.values())
+        try:  # machines whose create was given up at the deadline, and so never got a symbol, are this trial's too
+            for placed in self._bounded(self.client, self.bound_s, lambda c: c.machine.list()):
+                if LINEAGE_LABEL in (getattr(placed, "labels", None) or {}) and placed.id not in known:
+                    self.ids[f"mleak{n}"] = placed.id
+                    n += 1
+        except TimeoutError:
+            self._renew(self.client)
         n = 0
         for sym, real in sorted(self.ids.items()):
             if sym[0] != "m":

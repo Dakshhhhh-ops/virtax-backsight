@@ -1,0 +1,120 @@
+"""driver/driver.py against the 0.1.20 SDK's call shapes: its own deadline (the SDK takes no timeout), devices of a
+machine from a point, the probe's disk, and the child's lineage handed to its guest service."""
+import sys
+import threading
+import time
+
+import pytest
+
+from driver.driver import Driver
+from driver.phase_model import PhaseModel
+from store.recorder import Recorder
+from test_contract_e2e import FAKE_SDK, FakeCluster
+
+
+@pytest.fixture(autouse=True)
+def fake_sdk(monkeypatch):
+    monkeypatch.setitem(sys.modules, "virtax", FAKE_SDK)
+
+
+def driver(fake, bound_s=30.0, factory=None):
+    T = fake.T if fake is not None else [100.0]
+    rec = Recorder(clock=lambda: T[0])
+    return Driver(factory or (lambda: fake), rec, image="img", bound_s=bound_s,
+                  sleep=lambda s: T.__setitem__(0, T[0] + s)), rec
+
+
+def ops_of(rec):
+    return {r["op_id"]: r for r in rec.records if r["src"] == "driver"}
+
+
+class Hanging(FakeCluster):
+    """pause never answers until the client is closed, as a hung SDK wait; close() ends the call, as gRPC does."""
+
+    def __init__(self, clock):
+        super().__init__(clock)
+        self.closed = threading.Event()
+        self.machine.pause = self._pause
+
+    def _pause(self, m, *, wait=False):
+        self.closed.wait(5)
+        raise ConnectionError("channel closed")
+
+    def close(self):
+        self.closed.set()
+
+
+def test_a_hung_op_is_given_up_at_the_drivers_deadline_and_its_client_replaced():
+    made = []
+
+    def factory():
+        made.append(Hanging([0.0]))
+        return made[-1]
+
+    d, rec = driver(None, bound_s=0.2, factory=factory)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    pm.apply("pause", "m0")
+    t0 = time.monotonic()
+    d.run({"ops": pm.ops})
+    assert time.monotonic() - t0 < 3  # not the 5 s the call would have hung
+    pause = ops_of(rec)["o1"]
+    assert pause["status"] == "error:timeout"
+    assert made[0].closed.is_set() and d.client is made[1]  # the hung client was closed and replaced
+
+
+def test_deadline_is_the_checkers_bound():
+    d, _ = driver(FakeCluster([0.0]), bound_s=30.0)
+    assert d.op_bound({"op": "pause", "args": {}}) == 30.0
+    assert d.op_bound({"op": "stop", "args": {"force": True}}) == 30.0
+    assert d.op_bound({"op": "stop", "args": {}}) == 40.0  # virtax's default grace, 10 s
+    assert d.op_bound({"op": "stop", "args": {"grace_s": 300}}) == 330.0
+
+
+def test_start_from_point_copies_every_frozen_disk_under_its_name_and_hands_over_the_lineage():
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create", data_disks=1, mount_at="/data")
+    pm.apply("capture", "m0")
+    pm.apply("start_from_point", point="p0")
+    d.run({"ops": pm.ops})
+    o = ops_of(rec)
+    parent, child = o["o0"]["machine"], o["o2"]["machine"]
+    assert o["o2"]["status"] == "ok" and child != parent
+    want = {"eth0": None, "backsight": None, "data0": "/data"}
+    for m in (parent, child):
+        assert {x.name: getattr(x, "mount_at", None) for x in fake.devices_of[m]} == want
+    assert not {x.disk for x in fake.devices_of[child] if hasattr(x, "disk")} & \
+        {x.disk for x in fake.devices_of[parent] if hasattr(x, "disk")}
+    assert fake.configured == [(child, "backsight", {"lineage": "L1"})]
+    assert o["o2"]["args"]["lineage_config"] == "ok"
+
+
+def test_a_failed_point_is_the_ops_outcome():
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    pm.apply("capture", "m0")
+    pm.apply("start_from_point", point="p0")
+    real = fake.point.ready
+    fake.point.ready = lambda p: _failed(real(p))
+    d.run({"ops": pm.ops})
+    assert ops_of(rec)["o2"]["status"] == "error:point_failed" and ops_of(rec)["o2"]["machine"] is None
+
+
+def _failed(p):
+    p.failed = "could not be kept"
+    return p
+
+
+def test_cleanup_also_removes_a_machine_that_never_got_a_symbol():
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    fake.labels["mch_leak"] = {"backsight-lineage": "L9"}  # a create given up at the deadline that arrived later
+    fake.labels["mch_other"] = {}
+    fake.phase["mch_leak"] = "running"
+    d.cleanup()
+    acted = {(r["op"], r["machine"]) for r in rec.records if r["src"] == "driver"}
+    assert acted == {("stop", "mch_leak"), ("remove", "mch_leak")}

@@ -78,14 +78,22 @@ def m1(h, env, p, rng):
 
 
 def m2(h, env, p, rng):
+    """A sibling's page leaks into a copy's read. The real probe tags a page with the sibling's own lineage only
+    after the driver handed the sibling its lineage config, which is after the op that made it was acked
+    (driver/driver.py _give_lineage); so the leaked page is put only in a read that arrives after that ack."""
     par = env["lineage_parent"]
-    reads = [r for r in _kind(h, "canary_read")
-             if any(c != r["lineage"] and par.get(c) == par.get(r["lineage"]) for c in par)
-             and r["lineage"] in par]
+    tagged_from = {o["args"]["lineage"]: o["t_ack"] for o in _ops(h, "create", "fork", "start_from_point")
+                   if (o.get("args") or {}).get("lineage") and o["args"].get("lineage_config", "ok") == "ok"}
+
+    def sibs(r):
+        return [c for c in par if c != r["lineage"] and par[c] == par.get(r["lineage"])
+                and c in tagged_from and tagged_from[c] < r["rt"]]
+
+    reads = [r for r in _kind(h, "canary_read") if r["lineage"] in par and sibs(r)]
     if not reads:
         return None
     r = rng.choice(reads)
-    sib = rng.choice([c for c in par if c != r["lineage"] and par[c] == par[r["lineage"]]])
+    sib = rng.choice(sibs(r))
     new = dict(r, pages=copy.deepcopy(r["pages"]))
     k = rng.choice([k for k, pg in enumerate(new["pages"]) if pg[2] > 0])
     new["pages"][k][1] = sib
