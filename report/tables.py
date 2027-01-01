@@ -61,7 +61,7 @@ def clauses_of(r):
     return {c.strip() for c in str(r["clause"]).split(",")}
 
 
-TRIAL_FILES = (".jsonl", ".env.json", ".verdict.json")
+TRIAL_FILES = (".jsonl.gz", ".jsonl", ".env.json", ".verdict.json")
 
 
 def _stems(d):

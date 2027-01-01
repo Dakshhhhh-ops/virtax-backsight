@@ -248,6 +248,11 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
     client.close()
     verdict = {"harness_error": harness_error, "violations": check(path, cfg)}
     dump_json(path[:-6] + ".verdict.json", verdict)
+    # Keep only the canary reports a clause can read, gzip, and prove the stored history still gives this verdict.
+    differs = history.verify(history.finalize(path), params)
+    if differs:
+        verdict["harness_error"] = verdict["harness_error"] or f"finalize changed the verdict: {differs}"
+        dump_json(path[:-6] + ".verdict.json", verdict)
     return verdict
 
 
@@ -274,7 +279,7 @@ def void_block(blk: dict, root: str = RAW) -> str:
     dst = os.path.join(root, "void", f"{blk['row']}-{blk['arm']}-{blk['release']}-b{blk['block']}-{int(time.time())}")
     os.makedirs(dst, exist_ok=True)
     for seed in blk["seeds"]:
-        for suffix in (".jsonl", ".env.json", ".verdict.json"):
+        for suffix in history.TRIAL_SUFFIXES:
             f = os.path.join(src, f"{seed}{suffix}")
             if os.path.exists(f):
                 shutil.move(f, dst)

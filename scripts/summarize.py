@@ -13,7 +13,6 @@ trial has a harness error, no verdict, or no probe record tagged with a machine.
 from __future__ import annotations
 
 import collections
-import glob
 import json
 import os
 import sys
@@ -21,7 +20,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from store.history import read_history  # noqa: E402
+from store.history import histories, read_history, verdict_path  # noqa: E402
 
 
 def one(path: str) -> dict:
@@ -36,7 +35,7 @@ def one(path: str) -> dict:
         "probe_untagged": sum(1 for r in probe if not r.get("machine")),
         "driver_ops": [f"{r.get('op')}:{r.get('status')}" for r in recs if r.get("src") == "driver"],
     }
-    verdict = path[: -len(".jsonl")] + ".verdict.json"
+    verdict = verdict_path(path)
     if os.path.exists(verdict):
         with open(verdict, encoding="utf-8") as f:
             v = json.load(f)
@@ -108,8 +107,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--run-url")
     a = ap.parse_args(argv)
     raw, out_path, strict = a.raw, a.out, a.strict
-    paths = sorted(p for p in glob.glob(os.path.join(raw, "**", "*.jsonl"), recursive=True)
-                   if os.sep + "void" + os.sep not in p)
+    paths = [p for p in histories([raw]) if os.sep + "void" + os.sep not in p]
     rows = [one(p) for p in paths]
     for r in rows:
         print(f"{r['history']}: {r['records']} records {r['by_src']}")
