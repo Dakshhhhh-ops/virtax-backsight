@@ -240,7 +240,7 @@ class Sim:
         self.event(c["m"], "paused", self.t + 0.003)
         c["status"] = "paused"
         self.finish()
-        self.advance(self.r.randint(1, 3))
+        self.advance(self.r.randint(3, 5))  # held > epsilon_t plus the guest's lag after the resume (I1c, M17)
         self.t += 0.001
         self.driver("resume", c["m"], self.t, self.t + 0.004)
         self.event(c["m"], "running", self.t + 0.003)

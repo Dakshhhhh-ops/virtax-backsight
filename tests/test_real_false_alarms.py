@@ -28,6 +28,7 @@ FIXTURES = {
     "1987-F-0.1.20-13275012211763023420-i2b": 53148837222,
     "2447-F-0.1.25-13275012211763023420-i1c": 53148413090,
     "2051-F-0.1.22-5453916417506916005-i1c": 53144821752,
+    "2051-F-0.1.22-5453916417506916005-i1c-pi": 53154424659,  # clocks from 0.3 s before each hibernation froze to 0.5 s after its wake
     "2058-P-0.1.20-14502255285767560638-i1b": 53141895848,  # probe records within 3 s of the settled marker
     "1987-F-0.1.20-13275012211763023420-i1d": 53148837222,  # timers, and heartbeats within 0.4 s of a late one
 }
@@ -101,18 +102,21 @@ def test_2447_clock_stood_still_within_one_recorded_period():
     h, env = load("2447-F-0.1.25-13275012211763023420-i1c")
     period = _clock_period(h)
     assert 0.099 < period < 0.102  # the recorded period: 100 ms, five times pi
-    assert clauses(h, env).count("I1c") == 4  # with the preregistered pi
+    assert "I1c" in clauses(h, env)  # with the preregistered pi
     assert "I1c" not in clauses(h, env, {**PARAMS, "pi": period})  # with the period the probe really used
 
 
-@pytest.mark.parametrize("name", ["2447-F-0.1.25-13275012211763023420-i1c", "2051-F-0.1.22-5453916417506916005-i1c"])
+EVERY_PAIR = {**PARAMS, "pi": -1000.0}  # an allowance below any advance: every pair I1c judges is reported
+
+
+@pytest.mark.parametrize("name", ["2447-F-0.1.25-13275012211763023420-i1c", "2051-F-0.1.22-5453916417506916005-i1c",
+                                  "2051-F-0.1.22-5453916417506916005-i1c-pi"])
 def test_i1c_judges_the_pair_across_the_suspension(name):
-    """With no allowance every judged pair is reported: there must be one per ok pause or hibernate, and each must
-    span the time the machine sat suspended (seconds), not two samples of a guest still running after the request.
-    #2051's hibernations acked 12 to 14 s after their request; the guest ran on for most of that time."""
+    """Every judged pair reported: there must be one per ok pause or hibernate, and each must span the time the
+    machine sat suspended (seconds), not two samples of a guest still running after the request. #2051's
+    hibernations acked 12 to 14 s after their request; the guest ran on for most of that time."""
     h, env = load(name)
-    v = checker.check(h, env, {**PARAMS, "pi": 0.0, "epsilon_t": 0.0})
-    pairs = [x for x in v if x["clause"] == "I1c"]
+    pairs = [x for x in checker.check(h, env, EVERY_PAIR) if x["clause"] == "I1c"]
     byid = {r["id"]: r for r in h}
     susp = [r for r in h if r["src"] == "driver" and r["op"] in ("pause", "hibernate") and r["status"] == "ok"]
     assert len(pairs) == len(susp) > 0
@@ -120,6 +124,33 @@ def test_i1c_judges_the_pair_across_the_suspension(name):
         a, b = (byid[i] for i in x["record_ids"])
         assert b["rt"] - a["rt"] > 1.0, (a["rt"], b["rt"])
         assert b["mono"] - a["mono"] < 0.2e9  # and across it the clock stood still
+
+
+# With the clock sampled every pi (run 53154424659, after the probe fix), the pair across each #2051 wake advanced
+# 36 to 44 ms: 16 to 24 ms past the next 20 ms deadline. The woken guest took that long to run its sampler, which the
+# host sees: the sample reached the host service 0.39 to 0.41 s after the wake was asked. I1c allows what the guest
+# could have run after the wake was asked, on top of pi + epsilon_t; a clock that ran on through the 14 s hibernation
+# would have advanced 14 s.
+
+def test_slow_wake_is_running_time_not_clock_advance():
+    h, env = load("2051-F-0.1.22-5453916417506916005-i1c-pi")
+    assert 0.0195 < _clock_period(h) < 0.0205
+    pairs = [x for x in checker.check(h, env, EVERY_PAIR) if x["clause"] == "I1c"]
+    byid = {r["id"]: r for r in h}
+    adv = [byid[x["record_ids"][1]]["mono"] - byid[x["record_ids"][0]]["mono"] for x in pairs]
+    assert len(adv) == 2 and all(PARAMS["pi"] + PARAMS["epsilon_t"] < a / 1e9 < 0.05 for a in adv)
+    assert "I1c" not in clauses(h, env)
+
+
+def test_a_clock_that_ran_through_the_hibernation_is_still_reported():
+    h, env = load("2051-F-0.1.22-5453916417506916005-i1c-pi")
+    pairs = [x for x in checker.check(h, env, EVERY_PAIR) if x["clause"] == "I1c"]
+    byid = {r["id"]: r for r in h}
+    a, b = (byid[i] for i in pairs[0]["record_ids"])
+    held = int((b["rt"] - a["rt"]) * 1e9)  # pre-0.1.25 pause policy: the clock runs on by the time held
+    ran = [dict(r, mono=r["mono"] + held) if r["src"] == "probe" and r.get("kind") == "clock"
+           and r["machine"] == a["machine"] and r["seq"] >= b["seq"] else r for r in h]
+    assert "I1c" in clauses(ran, env)
 
 
 # --- I1b: the recorder leg lagged, not the guest clock ---------------------------------------------------------------

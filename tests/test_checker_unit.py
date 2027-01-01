@@ -87,14 +87,27 @@ def test_i1b():
 
 
 def test_i1c():
-    pi = int(P["pi"] * NS)
+    pi, eps = int(P["pi"] * NS), int(P["epsilon_t"] * NS)
     h = H(); clock(h, 1.0, 0); h.op("pause", "m1", 1.05, 1.06); clock(h, 1.5, pi)
     assert run(c1.i1c, h) == []
     h = H(); clock(h, 1.0, 0); h.op("pause", "m1", 1.05, 1.06); clock(h, 1.5, int(0.5 * NS))
     fails(c1.i1c, "I1c", h)
-    h = H(); clock(h, 1.0, 0); h.add("moving", 1.01, machine="m1", step="SWITCHING_OVER", raw={})
-    clock(h, 1.03, pi + int(0.006 * NS))
+    # the guest may also have run from the resume's request (1.4) to the next sample (1.5): 0.1 s more
+    for extra, bad in ((-10**6, False), (10**6, True)):
+        h = H(); clock(h, 1.0, 0); h.op("pause", "m1", 1.05, 1.06); h.op("resume", "m1", 1.4, 1.41)
+        clock(h, 1.5, pi + eps + int(0.1 * NS) + extra)
+        if bad:
+            fails(c1.i1c, "I1c", h)
+        else:
+            assert run(c1.i1c, h) == []
+    # a switch-over: from the move's request (1.0) the guest may run on the destination
+    h = H(); clock(h, 1.0, 0); h.op("move", "m1", 1.0, 1.2)
+    h.add("moving", 1.01, machine="m1", step="SWITCHING_OVER", raw={})
+    clock(h, 1.03, pi + eps + int(0.03 * NS) + 10**6)
     fails(c1.i1c, "I1c", h)
+    # the request is not a suspension instant: a guest still running after it is not judged there
+    h = H(); clock(h, 1.0, 0); h.op("hibernate", "m1", 1.01, 3.0); clock(h, 1.02, pi + eps + 10**6)
+    assert run(c1.i1c, h) == []
 
 
 def test_i1d():

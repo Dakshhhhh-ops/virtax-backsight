@@ -123,3 +123,20 @@ new first random number", 0.1.27's fix). The probe drew only in its guest-servic
 own reseed, so the hook's sample differs on P and F alike and I5 could not tell them apart: the row was preregistered
 under a clause its probe could not reach. The drawer's first draw in a copy comes within `pi` of the copy running,
 before the hook. No #2980 trial had run.
+
+## 2027-01-01: I1c also allows what a woken guest could run before its next sample
+
+What changed: I1c's bound across a suspension was `pi + epsilon_t`; it is now `pi + epsilon_t + max(0, H(s_{i+1}) -
+w(u))`, `w(u)` the earliest the guest can run again (the `t_req` of the resume or wake; of the move or back for a
+switch-over) and `H` the host service's receive time of the later sample. `pi` and `epsilon_t` unchanged. The model's
+pauses hold 3 to 5 steps (was 1 to 3), as its hibernations do, so mutant M17's clock that runs on through a pause
+exceeds the new bound; real pauses and hibernations in #2447's workload last 5 to 25 s.
+
+Why: after the probe fix above (clock every `pi`), #2051 F (0.1.22, run 53154424659) still reported I1c at 2 of 3
+wakes: the pair across each hibernation advanced 36 to 44 ms, 16 to 24 ms past the woken guest's next deadline. That
+sample reached the host service 0.39 to 0.41 s after the wake was asked, so the guest had been able to run for up to
+that long; the clock had stood still through the 12 to 14 s hibernation. The clause is that the clock stands still
+while suspended, and time the guest runs after the resume is not suspended time; the host measures an upper bound
+of it per pair, which is the narrowest allowance that is never wrong for a guest that did run. Raising `epsilon_t` to
+cover it would have loosened every clause that reads `epsilon_t` instead. Regression tests from that history:
+`tests/test_real_false_alarms.py`.
