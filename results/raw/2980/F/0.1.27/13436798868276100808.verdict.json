@@ -1,0 +1,21 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I5",
+      "detail": "machines mch_5aa25f72d0af5f5003f0 and mch_dcd9b76164a53e81b278 from point pnt_12deb4e8056f8c9b0d74 share their first getrandom draw",
+      "record_ids": [
+        "r6467",
+        "r6858"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_5aa25f72d0af5f5003f0 and mch_e9ccb3920b3d31084ad7 from point pnt_12deb4e8056f8c9b0d74 share their first getrandom draw",
+      "record_ids": [
+        "r6467",
+        "r6710"
+      ]
+    }
+  ]
+}

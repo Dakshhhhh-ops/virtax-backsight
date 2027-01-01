@@ -1,0 +1,20 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050739 s from the host service's receive time",
+      "record_ids": [
+        "r273359"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_1ff131ab41b69a671b7d and mch_5bf0c6b852974dcf2274 from point pnt_160620ffd856679f94d6 share their first getrandom draw",
+      "record_ids": [
+        "r7562",
+        "r7696"
+      ]
+    }
+  ]
+}

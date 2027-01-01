@@ -1,0 +1,49 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r536"
+      ]
+    },
+    {
+      "clause": "I6c",
+      "detail": "pool usage 21474836480 not within 67108864.0 of baseline 0 by B",
+      "record_ids": [
+        "r999",
+        "r1000",
+        "r1001",
+        "r1003",
+        "r1004",
+        "r1005",
+        "r1006",
+        "r1007",
+        "r1008",
+        "r1009",
+        "r1010",
+        "r1011",
+        "r1012",
+        "r1013",
+        "r1014",
+        "r1015",
+        "r1016",
+        "r1017",
+        "r1018",
+        "r1019",
+        "r1020",
+        "r1021",
+        "r1022",
+        "r1023",
+        "r1024",
+        "r1025",
+        "r1026",
+        "r1027",
+        "r1028",
+        "r1029",
+        "r1030"
+      ]
+    }
+  ]
+}

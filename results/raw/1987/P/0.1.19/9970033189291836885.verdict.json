@@ -1,0 +1,26 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6a",
+      "detail": "create not acked within its bound (30 s)",
+      "record_ids": [
+        "r11"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop not acked within its bound (30 s)",
+      "record_ids": [
+        "r144"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop on mch_a6b6f3dfc72ffbc653fe reached no terminal event in its window",
+      "record_ids": [
+        "r147"
+      ]
+    }
+  ]
+}

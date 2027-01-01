@@ -1,0 +1,26 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3a",
+      "detail": "prefix ends at 2319 < flushed 2383",
+      "record_ids": [
+        "r215675"
+      ]
+    },
+    {
+      "clause": "I3b",
+      "detail": "fresh blocks not zero: [2344]",
+      "record_ids": [
+        "r215675"
+      ]
+    },
+    {
+      "clause": "I3c",
+      "detail": "disk prefix 2319 older than memory m_s 2344",
+      "record_ids": [
+        "r209523"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3a",
+      "detail": "prefix ends at 2408 < flushed 2440",
+      "record_ids": [
+        "r224533"
+      ]
+    },
+    {
+      "clause": "I3b",
+      "detail": "fresh blocks not zero: [2424, 2425, 2426, 2427, 2428, 2429, 2430, 2431, 2432, 2433, 2434, 2435, 2436, 2437, 2438, 2439, 2440]",
+      "record_ids": [
+        "r224533"
+      ]
+    },
+    {
+      "clause": "I3c",
+      "detail": "disk prefix 2408 older than memory m_s 2423",
+      "record_ids": [
+        "r220805"
+      ]
+    }
+  ]
+}
