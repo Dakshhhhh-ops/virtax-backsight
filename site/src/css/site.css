@@ -514,3 +514,5 @@ main [id] { scroll-margin-top: 72px; }
 .rt caption { caption-side: top; text-align: left; font: 400 13px/1.45 var(--sans); color: var(--ink-2); padding: 0 0 8px; }
 .tscroll + p { margin-top: 12px; }
 .rel { list-style: none; padding: 0; margin: 0 0 12px; font: 400 13px/1.6 var(--mono); }
+.tree .via { display: inline-block; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.tree .via { margin-left: .6ch; }

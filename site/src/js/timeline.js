@@ -398,6 +398,8 @@ export class Timeline {
     const mid = y + row.h / 2;
     let lastPx = -1, lastColor = '';
     const hh = row.h;
+    // more than one record per 2 px: draw thin translucent ticks so a dense point lane cannot read as a span
+    const dense = (bisect(items, this.v1) - i) > this.plotW / 2;
     const pts = [], boxes = [], cands = [];  // mark extents in x order, then labels placed after every mark is drawn
     this._lane = { pts, boxes, cands };
     for (; i < items.length; i++) {
@@ -442,7 +444,8 @@ export class Timeline {
           pts.push([px, px + 1]);
           if (!this.opts.compact) this.lab(it.label, px + 3, mid, c.ink3, 70, null, pts[pts.length - 1]);
         } else {
-          ctx.fillRect(px - .5, mid - hh * .28, 1.5, hh * .56);
+          if (dense) { ctx.globalAlpha = dim ? .1 : .5; ctx.fillRect(px, mid - hh * .16, 1, hh * .32); }  // a point lane, never a bar
+          else ctx.fillRect(px - .5, mid - hh * .28, 1.5, hh * .56);
           pts.push([px - .5, px + 1]);
         }
       }
@@ -536,7 +539,8 @@ export class Timeline {
       const x = this.x(t);
       if (x < this.plotX - 2) continue;
       ctx.fillRect(Math.round(x), h - 5, 1, 4);
-      ctx.fillText(fmtRel(t - this.model.t0, step), x + 3, h / 2 - 1);
+      const s = fmtRel(t - this.model.t0, step);
+      if (x + 3 + ctx.measureText(s).width < this.W - 2) ctx.fillText(s, x + 3, h / 2 - 1);  // no clipped end label
     }
     ctx.fillStyle = c.ink2; ctx.font = `500 10px ${c.mono}`;
     ctx.fillText(this.opts.compact || this.W < 600 ? 'rt, s' : 'rt, s from first record', 8, h / 2 - 1);
@@ -568,7 +572,7 @@ export class Timeline {
       while (str.length > 1 && ctx.measureText(str + '…').width > maxW) str = str.slice(0, -1);
       str += '…';
     }
-    return str.length > 1 ? str : '';
+    return str.length > 3 || str === String(s) ? str : '';  // never a stub like 'r…'
   }
 
   text(s, x, y, color, maxW, size) {

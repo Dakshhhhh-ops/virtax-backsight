@@ -903,7 +903,8 @@ def results_page(res, build, prov) -> str:
             f'<li><a href="{esc(r["url"])}"><code>{esc(r["tag"])}</code></a> · {r["assets"]} files · {r["bytes"] / 2**20:,.0f} MB · {esc(r["date"])}</li>'
             for r in rels) + '</ul>'
     elif rels is None:
-        hist_html = f'<p class="pending">This build could not read the repository\'s releases; see <a href="{GH}/releases">{GH.split("github.com/")[1]}/releases</a>.</p>'
+        hist_html = (f'<p class="pending">No release assets are listed here: this build ran without GitHub API access, so it did not list releases. '
+                     f'Full histories are published as a stage finishes; check <a href="{GH}/releases">the releases page</a>.</p>')
     else:
         hist_html = ('<p class="pending">No <code>campaign-&lt;stage&gt;</code> release exists yet: no stage has finished. '
                      f'It will appear here, and at <a href="{GH}/releases">the releases page</a>, when one does.</p>')

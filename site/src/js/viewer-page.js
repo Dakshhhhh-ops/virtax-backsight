@@ -149,7 +149,7 @@ function buildTree(model) {
   const machinesOf = L => model.machines.filter(M => M.lineage === L);
   const node = (L) => {
     const v = model.via[L];
-    const li = el('li', {}, el('span', { class: 'lin', text: L }), v ? el('span', { class: 'via', text: ` ${v.op}${v.point ? ' ' + shortId(v.point) : ''}` }) : null);
+    const li = el('li', {}, el('span', { class: 'lin', text: L }), v ? el('span', { class: 'via', title: `${v.op}${v.point ? ' ' + v.point : ''}`, text: `${v.op}${v.point ? ' ' + shortId(v.point) : ''}` }) : null);
     for (const M of machinesOf(L)) li.append(el('button', { type: 'button', title: M.id, 'data-m': M.id, onclick: () => goMachine(M.id) }, shortId(M.id)));
     if (kids[L]) li.append(el('ul', {}, ...kids[L].sort().map(node)));
     return li;
