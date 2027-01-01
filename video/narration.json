@@ -1,0 +1,36 @@
+[
+ {"scene": "S1", "id": "s1a", "caption": "Eight copies of one virtax machine, started from the same captured point.", "spoken": "Eight copies of one virtax machine, started from the same captured point."},
+ {"scene": "S1", "id": "s1b", "caption": "This one's wall clock is three tenths of a second behind, and it stays there.", "spoken": "This one's wall clock is three tenths of a second behind, and it stays there."},
+ {"scene": "S1", "id": "s1c", "caption": "virtax says this bug is fixed.", "spoken": "Virtax says this bug is fixed.", "exaggeration": 0.55},
+
+ {"scene": "S2", "id": "s2a", "caption": "Backsight is a test oracle for virtax.", "spoken": "Backsight is a test oracle for virtax."},
+ {"scene": "S2", "id": "s2b", "caption": "A probe inside the guest reports what the machine itself saw: its clocks, memory, disk writes, heartbeats and random draws.", "spoken": "A probe inside the guest reports what the machine itself saw: its clocks, memory, disk writes, heartbeats, and random draws."},
+ {"scene": "S2", "id": "s2c", "caption": "One recorder lays those beside the driver's operations, virtax's events and every injected fault, on a single clock.", "spoken": "One recorder lays those beside the driver's operations, virtax's events, and every injected fault, on a single clock."},
+ {"scene": "S2", "id": "s2d", "caption": "Then the checker reads that history offline.", "spoken": "Then the checker reads that history offline."},
+ {"scene": "S2", "id": "s2e", "caption": "It never calls virtax. It only asks whether what virtax said matches what the guest saw.", "spoken": "It never calls virtax. It only asks whether what virtax said matches what the guest saw."},
+
+ {"scene": "S3", "id": "s3a", "caption": "Why trust the checker? Because it was tested first.", "spoken": "Why trust the checker? Because it was tested first."},
+ {"scene": "S3", "id": "s3b", "caption": "Twenty kinds of corrupted history, where it must name the right clause.", "spoken": "Twenty kinds of corrupted history, where it must name the right clause."},
+ {"scene": "S3", "id": "s3c", "caption": "Twelve kinds of behaviour that look wrong but are legal, where it must stay quiet.", "spoken": "Twelve kinds of behaviour that look wrong but are legal, where it must stay quiet."},
+ {"scene": "S3", "id": "s3d", "caption": "This is that test, running in a browser tab on the repository's own Python.", "spoken": "This is that test, running in a browser tab, on the repository's own Python."},
+ {"scene": "S3", "id": "s3e", "caption": "Every killing mutant caught: 1200 of 1200. Not one false alarm in 687.", "spoken": "Every killing mutant caught: twelve hundred of twelve hundred. Not one false alarm in six hundred and eighty-seven."},
+ {"scene": "S3", "id": "s3f", "caption": "The same score that is committed in the repository.", "spoken": "The same score that is committed in the repository."},
+
+ {"scene": "S4", "id": "s4a", "caption": "Then the real question, fixed in advance.", "spoken": "Then the real question, fixed in advance."},
+ {"scene": "S4", "id": "s4b", "caption": "Calibration picked four real virtax bugs, each fixed upstream.", "spoken": "Calibration picked four real virtax bugs, each fixed upstream."},
+ {"scene": "S4", "id": "s4c", "caption": "Each runs fifty times on the release that has it and fifty on the release that fixed it, on a fresh runner every ten trials.", "spoken": "Each runs fifty times on the release that has it, and fifty on the release that fixed it, on a fresh runner every ten trials."},
+ {"scene": "S4", "id": "s4d", "caption": "Its own clause has to fire more often before the fix: one-sided Fisher exact, Holm-corrected.", "spoken": "Its own clause has to fire more often before the fix: one-sided Fisher exact, Holm corrected."},
+ {"scene": "S4", "id": "s4e", "caption": "{S1_RESULT}", "spoken": "{S1_RESULT}", "placeholder": "one sentence from results/tables/s1.md at build time, e.g. 'k of four rows separate.'"},
+ {"scene": "S4", "id": "s4f", "caption": "Every verdict points at its records.", "spoken": "Every verdict points at its records."},
+ {"scene": "S4", "id": "s4g", "caption": "Open one, and the viewer lands on the operation that broke the rule, the events around it, and what the guest was doing at that moment.", "spoken": "Open one, and the viewer lands on the operation that broke the rule, the events around it, and what the guest was doing at that moment."},
+ {"scene": "S4", "id": "s4h", "caption": "One row was expected not to separate. Its fix was incomplete.", "spoken": "One row was expected not to separate. Its fix was incomplete."},
+
+ {"scene": "S5", "id": "s5a", "caption": "That row is #2980: copies started from one point drawing the same random numbers.", "spoken": "That row is twenty-nine eighty: copies started from one point, drawing the same random numbers."},
+ {"scene": "S5", "id": "s5b", "caption": "On the fixing release, 30 of 58 copies still did, in 8 of 10 trials.", "spoken": "On the fixing release, thirty of fifty-eight copies still did, in eight of ten trials."},
+ {"scene": "S5", "id": "s5c", "caption": "Two to six draws in a row, each equal to the source machine's.", "spoken": "Two to six draws in a row, each equal to the source machine's."},
+ {"scene": "S5", "id": "s5d", "caption": "108 of the 111 arrived after virtax reported the copy running.", "spoken": "A hundred and eight of the hundred and eleven arrived after virtax reported the copy running."},
+ {"scene": "S5", "id": "s5e", "caption": "The clock from the opening is the second incomplete fix. Both are with the virtax maintainers, privately.", "spoken": "The clock from the opening is the second incomplete fix. Both are with the virtax maintainers, privately."},
+
+ {"scene": "S6", "id": "s6a", "caption": "None of this needs a lab. It runs on free GitHub runners with nested KVM.", "spoken": "None of this needs a lab. It runs on free GitHub runners, with nested K V M."},
+ {"scene": "S6", "id": "s6b", "caption": "Fork the repository, run the campaign, and read the histories yourself.", "spoken": "Fork the repository, run the campaign, and read the histories yourself."}
+]

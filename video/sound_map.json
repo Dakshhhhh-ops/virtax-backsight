@@ -1,0 +1,17 @@
+{"bpm_hint": 72, "length_s": 177,
+ "beats": [
+  {"id": "S1", "start": 0, "end": 15, "energy": 0.25, "note": "single low piano note, sub pulse from 4 s, 0.4 s silence before 'virtax says'"},
+  {"id": "S2", "start": 15, "end": 46, "energy": 0.45, "note": "piano figure enters on the sight line"},
+  {"id": "S3", "start": 46, "end": 80, "energy": 0.35, "note": "thins to piano only during the real-time wait; soft hit on 'Passed.'"},
+  {"id": "S4", "start": 80, "end": 129, "energy": 0.5, "note": "steady; one held note under the S1 result line, no riser"},
+  {"id": "S5", "start": 129, "end": 163, "energy": 0.55, "note": "figure returns at the lane alignment; low held note under 'privately'"},
+  {"id": "S6", "start": 163, "end": 177, "energy": 0.7, "note": "opens once, resolves on the wordmark"}],
+ "hits": [
+  {"t": 15.0, "kind": "detent", "why": "sight line #1"},
+  {"t": 46.0, "kind": "tick", "why": "cut on action"},
+  {"t": 52.0, "kind": "click", "why": "run button (from capture events)"},
+  {"t": 72.0, "kind": "soft_hit", "why": "Passed. appears (from capture events)"},
+  {"t": 80.0, "kind": "detent", "why": "sight line #2"},
+  {"t": 112.0, "kind": "click", "why": "open violation in viewer"},
+  {"t": 136.0, "kind": "soft_hit", "why": "shared draw aligns in nine lanes"},
+  {"t": 163.0, "kind": "detent", "why": "sight line #3"}]}
