@@ -67,3 +67,9 @@ export function canonical(v) {
 }
 
 export { fmtDetail } from './detail.js';
+
+/** A sample's violations as computed at build, fetched once beside its history (site.json keeps only counts). */
+export async function violationsOf(meta) {
+  if (!meta.violations) meta.violations = JSON.parse(await fetchText(meta.violations_file));
+  return meta.violations;
+}

@@ -1,4 +1,4 @@
-import { siteData, fetchText, blobText, el, canonical, fmtDetail, reducedMotion } from './common.js';
+import { siteData, fetchText, violationsOf, blobText, el, canonical, fmtDetail, reducedMotion } from './common.js';
 import { Timeline, buildModel, parseJSONL, shortId, fmtT, fmtSpan, SOURCES } from './timeline.js';
 import { run as runPy, onStatus } from './py-client.js';
 
@@ -49,8 +49,8 @@ async function init() {
   const hp = hashParams();
   let id = hp.get('s');
   const clause = hp.get('clause');
-  if (!id && clause) id = (site.samples.find(s => s.violations.some(v => v.clause === clause)) || {}).id;
-  if (!id || !site.samples.find(s => s.id === id)) id = (site.samples.filter(s => (s.kind === 'campaign' || s.kind === 'smoke') && s.violations.length).sort((a, b) => a.bytes - b.bytes)[0] || site.samples.find(s => s.id === 'contract-lost-write') || site.samples.find(s => s.violations.length) || site.samples[0] || {}).id;
+  if (!id && clause) id = (site.samples.find(s => s.vclauses[clause]) || {}).id;
+  if (!id || !site.samples.find(s => s.id === id)) id = (site.samples.filter(s => (s.kind === 'campaign' || s.kind === 'smoke') && s.nviol).sort((a, b) => a.bytes - b.bytes)[0] || site.samples.find(s => s.id === 'contract-lost-write') || site.samples.find(s => s.nviol) || site.samples[0] || {}).id;
   if (!id) { verdictEl.replaceChildren(el('p', { text: 'No histories were built.' })); return; }
   sel.value = id;
   await loadSample(id, hp, clause);
@@ -60,10 +60,10 @@ async function loadSample(id, hp = new URLSearchParams(), clause = null) {
   const meta = site.samples.find(s => s.id === id);
   setBusy(`Loading ${meta.title} (${meta.records.toLocaleString('en')} records, ${(meta.bytes / 2 ** 20).toFixed(1)} MB)…`);
   try {
-    const [text, envText] = await Promise.all([fetchText(meta.file), meta.env ? fetchText(meta.env) : Promise.resolve(null)]);
+    const [text, envText, violations] = await Promise.all([fetchText(meta.file), meta.env ? fetchText(meta.env) : Promise.resolve(null), violationsOf(meta)]);
     const records = parseJSONL(text);
     const env = envText ? JSON.parse(envText) : {};
-    show({ meta, records, env, violations: meta.violations, verdictSource: 'build', text, envText }, hp, clause);
+    show({ meta, records, env, violations, verdictSource: 'build', text, envText }, hp, clause);
   } catch (e) {
     verdictEl.replaceChildren(el('p', { class: 'errbox', text: `Could not load ${meta.file}: ${e.message}` }));
     say(`Could not load ${meta.title}: ${e.message}`);

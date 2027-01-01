@@ -1,4 +1,4 @@
-import { siteData, fetchText, blobText, el, canonical, fmtDetail } from './common.js';
+import { siteData, fetchText, violationsOf, blobText, el, canonical, fmtDetail } from './common.js';
 import { run as runPy, onStatus } from './py-client.js';
 
 const statusBox = document.querySelector('[data-py-status]');
@@ -68,7 +68,7 @@ checkBtn.addEventListener('click', async () => {
         el('tbody', {}, ...v.map(x => el('tr', {}, el('td', {}, el('code', { text: x.clause })), el('td', {}, el('code', { text: x.record_ids.join(', ') })), el('td', { title: x.detail, text: fmtDetail(x.detail) })))))));
     }
     if (meta) {
-      const same = canonical(meta.violations) === canonical(v);
+      const same = canonical(await violationsOf(meta)) === canonical(v);
       parts.push(el('p', { class: same ? 'dim' : 'errbox', text: same ? 'Identical to the verdict computed at build time from the same file.' : 'Differs from the build-time verdict for this file.' }));
       parts.push(el('p', {}, el('a', { href: `viewer.html#s=${meta.id}` }, 'Open this history in the viewer →')));
     } else parts.push(el('p', {}, 'To see it on a timeline, open the same file in the ', el('a', { href: 'viewer.html' }, 'viewer'), '.'));

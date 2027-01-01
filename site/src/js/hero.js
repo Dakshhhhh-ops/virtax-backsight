@@ -1,6 +1,6 @@
 // Overview figure: a real sample history drawn by the viewer's engine; one scan sweeps it and stops on the
 // record the checker cites. Reduced motion shows the final frame.
-import { siteData, fetchText, reducedMotion } from './common.js';
+import { siteData, fetchText, violationsOf, reducedMotion } from './common.js';
 import { Timeline, buildModel, parseJSONL } from './timeline.js';
 
 const box = document.querySelector('[data-hero]');
@@ -8,10 +8,10 @@ if (box) start().catch((e) => { box.classList.add('hero-fail'); console.warn('he
 
 async function start() {
   const site = await siteData();
-  const meta = site.samples.find(s => s.id === box.dataset.sample) || site.samples.find(s => s.kind === 'synthetic' && s.violations.length);
+  const meta = site.samples.find(s => s.id === box.dataset.sample) || site.samples.find(s => s.kind === 'synthetic' && s.nviol);
   if (!meta) return;
-  const [text, envText] = await Promise.all([fetchText(meta.file), meta.env ? fetchText(meta.env) : null]);
-  const model = buildModel(parseJSONL(text), envText ? JSON.parse(envText) : {}, meta.violations);
+  const [text, envText, vs] = await Promise.all([fetchText(meta.file), meta.env ? fetchText(meta.env) : null, violationsOf(meta)]);
+  const model = buildModel(parseJSONL(text), envText ? JSON.parse(envText) : {}, vs);
   const canvas = box.querySelector('canvas');
   const tl = new Timeline(canvas, { compact: true, labelW: 92, axisH: 22 });
   tl.hidden.add('harness');
@@ -24,7 +24,7 @@ async function start() {
   }, { rootMargin: '200px' });
   near.observe(box);
   tl.setModel(model);
-  const v = meta.violations[0];
+  const v = vs[0];
   const hit = v && model.itemOf.get(v.record_ids[0]);
   const call = box.querySelector('.hero-call');
   tl.layout();

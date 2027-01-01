@@ -1313,8 +1313,19 @@ def main():
 
     data = os.path.join(out, "data")
     os.makedirs(data, exist_ok=True)
+    # each sample's violation list ships beside its history and is fetched with it; site.json keeps the counts
+    light = []
+    for s in smp:
+        vf = f"data/samples/{s['id']}.violations.json"
+        with open(os.path.join(out, vf), "w", encoding="utf-8") as f:
+            json.dump(s["violations"], f, separators=(",", ":"), sort_keys=True)
+        counts = {}
+        for v in s["violations"]:
+            counts[v["clause"]] = counts.get(v["clause"], 0) + 1
+        light.append({**{k: x for k, x in s.items() if k != "violations"}, "violations_file": vf,
+                      "nviol": len(s["violations"]), "vclauses": counts})
     meta = {"build": build, "repo": GH, "branch": BRANCH, "clauses": docs, "why": why,
-            "samples": smp, "params": params, "py": bundle,
+            "samples": light, "params": params, "py": bundle,
             "schema": blob("docs/history-schema.md")}
     with open(os.path.join(data, "site.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, separators=(",", ":"), sort_keys=True)
