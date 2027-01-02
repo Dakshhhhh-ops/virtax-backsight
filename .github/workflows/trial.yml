@@ -77,7 +77,7 @@ jobs:
           SEEDS: ${{ inputs.seeds }}
           FIRST: ${{ inputs.first || '0' }}
         run: |
-          [[ $ROW =~ ^[0-9]+$ && -f driver/workloads/r$ROW.py ]] || { echo "no workload for row '$ROW'"; exit 1; }
+          [[ $ROW =~ ^[0-9a-z]+$ && -f driver/workloads/r$ROW.py ]] || { echo "no workload for row '$ROW'"; exit 1; }
           [[ $ARM =~ ^(P|F|A0|AU|CAL)$ ]] || { echo "arm must be P, F, A0, AU or CAL"; exit 1; }
           [[ ${RELEASE#v} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release must look like 0.1.20"; exit 1; }
           [[ $SEEDS =~ ^[1-9][0-9]*$ ]] || { echo "seeds must be a count"; exit 1; }
