@@ -23,6 +23,8 @@ Open one flagged Stage 1 trial of each detected bug in the viewer, at the violat
 
 Against the API's own word ([results/tables/baseline.md](results/tables/baseline.md)): on the releases that have the bug, 167 of the 244 flagged trials had every virtax answer ok (110 of 187 without #2980, whose fixed release fires too). #2447 was flagged in 50 of 50 Stage 1 trials and the API reported an error in none; #1987 in 31, 30 of them silent. A harness that trusts the API's answers sees neither bug; only the guest's view does.
 
+Smallest schedules that still show the bug, each replayed as real virtax trials by `shrink.yml` and firing in 10 of 10 fresh ones ([results/shrink/](results/shrink)): **#2051**: create with a data disk, unplug it while a file on it is open, hibernate, wake (4 ops, already minimal); **#2447**: create, pause 14.5 s, resume (9 ops cut to 3). #1987's 120-capture schedule did not shrink inside GitHub's job limit ([method.md](docs/method.md)).
+
 Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and a restored guest's wall clock left up to 0.3 s behind for good (I1b). Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
 ## Verify in a few minutes
@@ -88,7 +90,7 @@ None of the three compares a buggy release against its fixing release with a fix
 | `store/` | Recorder and history files. |
 | `checker/` | The pure checker, one module per invariant; each module docstring is the formal statement. |
 | `stats/` | Fisher exact, Holm, Wilson and Clopper-Pearson intervals, power (`python -m stats.power`). |
-| `shrink/` | ddmin over a violating schedule, the replay keep rule, and `shrink/real.py`, which replays each candidate as a real virtax trial (`.github/workflows/shrink.yml`; run 53172452146 cut a #2058 schedule from 6 ops to 5, and the core fired I6a in 10 of 10 fresh trials). |
+| `shrink/` | ddmin over a violating schedule, the replay keep rule, and `shrink/real.py`, which replays each candidate as a real virtax trial (`.github/workflows/shrink.yml`; cores in `results/shrink/`: #2058 6 ops to 5, #2447 9 to 3, #2051 already minimal at 4, each firing in 10 of 10 fresh trials; #1987 did not finish in GitHub's job limit, [method.md](docs/method.md)). |
 | `prereg/` | Ground-truth rows, fix map, selection rule, thresholds, seeds, fixed before the first trial. |
 | `tests/` | Unit, property and mutation tests of the checker; a reference model of documented virtax behaviour. |
 | `matrix/` | Install, smoke, release gate, campaign runner. |

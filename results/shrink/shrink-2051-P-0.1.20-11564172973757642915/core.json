@@ -1,0 +1,56 @@
+{
+  "faults": [],
+  "lineage_parent": {},
+  "ops": [
+    {
+      "args": {
+        "disks": {
+          "data0": "d0"
+        },
+        "lineage": "L0",
+        "mount_at": "/data"
+      },
+      "machine": "m0",
+      "op": "create",
+      "op_id": "o0",
+      "point": null
+    },
+    {
+      "args": {
+        "after_s": 2.1,
+        "disk": "d0",
+        "exec_before": [
+          "setsid nohup sh -c 'exec 3>/data/open; sleep 8' >/dev/null 2>&1 </dev/null & sleep 1"
+        ],
+        "name": "data0"
+      },
+      "machine": "m0",
+      "op": "unplug",
+      "op_id": "o1",
+      "point": null
+    },
+    {
+      "args": {
+        "after_s": 0
+      },
+      "machine": "m0",
+      "op": "hibernate",
+      "op_id": "o2",
+      "point": null
+    },
+    {
+      "args": {
+        "after_s": 1.447
+      },
+      "machine": "m0",
+      "op": "wake",
+      "op_id": "o3",
+      "point": null
+    }
+  ],
+  "row": "2051",
+  "schedule_hash": "caae4047110a074e571fbea03e490284433a1454a5bcac18f99171bad0b3790f",
+  "seed": 11564172973757642915,
+  "shrunk_from": "caae4047110a074e571fbea03e490284433a1454a5bcac18f99171bad0b3790f",
+  "workers": 1
+}

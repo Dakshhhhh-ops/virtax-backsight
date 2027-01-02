@@ -1,0 +1,39 @@
+{
+  "faults": [],
+  "lineage_parent": {},
+  "ops": [
+    {
+      "args": {
+        "disks": {},
+        "lineage": "L0"
+      },
+      "machine": "m0",
+      "op": "create",
+      "op_id": "o0",
+      "point": null
+    },
+    {
+      "args": {
+        "after_s": 2.52
+      },
+      "machine": "m0",
+      "op": "pause",
+      "op_id": "o1",
+      "point": null
+    },
+    {
+      "args": {
+        "after_s": 14.463
+      },
+      "machine": "m0",
+      "op": "resume",
+      "op_id": "o2",
+      "point": null
+    }
+  ],
+  "row": "2447",
+  "schedule_hash": "da90249df7bf2b198a34c94b255148c3d1e361b8e8ee6286e5b42f28698b7219",
+  "seed": 13993297089882725878,
+  "shrunk_from": "a3801813e7f432a51e4cd0390826f8575922c42061dfbb64a491516ece524429",
+  "workers": 1
+}
