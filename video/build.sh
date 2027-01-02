@@ -4,7 +4,7 @@
 # -> mix -> 720p -> thumbnail -> youtube.md -> QA
 set -euo pipefail
 V="$(cd "$(dirname "$0")" && pwd)"; cd "$V"
-SK="$HOME/.claude/skills/hackathon-video/scripts"
+SK="${VIDEO_TOOLS:?set VIDEO_TOOLS to the folder holding the film tool scripts (tts_takes.py, captions.py, mix.py, ...)}"
 PY="$HOME/.venvs/tts/Scripts/python"; [ -x "$PY" ] || PY="$HOME/.venvs/tts/bin/python"
 export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"   # the voice and Whisper models are cached; no network needed
 if [ "${1:-}" = "--recapture" ]; then node capture.mjs shots.json --only "$2"; fi
