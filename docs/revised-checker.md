@@ -213,3 +213,20 @@ histories in release `exploratory`, walk-A0-30-59.tar). Table: [walk_revised.md]
   whose address it reused. That tagging fault is the harness's: the host service asked virtax who owns an address
   once per connection, fixed since for new trials ([limits.md](limits.md)).
 - I5 fired in 5 of 30 trials: copies sharing their first random draw, as on seed lines 0-29.
+
+## Third walk: seed lines 60-89, after the host service fix (plan and prediction, committed before its trials)
+
+The host service now asks virtax who owns an address again before a line that follows a silence of 50 ms or more
+(commit "host service: ask WhoIs again ..."), so a copy that takes a removed machine's address and carries on its
+connection should be tagged as itself. The measure is read from the histories, with no checker in between: a probe
+record tagged with a machine whose `machine_removed` event came more than 0.5 s before the record's `host_rt`. In the
+60 walk trials run before the fix (seed lines 0-59) there are 138 such records, in 5 trials.
+
+Row `walk`, arm A0, 0.1.29, seed lines 60-89 (three blocks of 10), run with the fixed host service. Prediction:
+
+> **Records tagged with a machine removed more than 0.5 s earlier occur in at most 1 valid trial. check_revised's hits
+> of every clause but I5 total at most 20.**
+
+Why at most 1 and not 0: a hand-over faster than the 50 ms silence is still missed ([limits.md](limits.md)). The
+second bound is the one seed lines 30-59 met (18 hits); with the mis-tag gone, fewer I2b tops and I1d hits are
+expected, but the #246 class and the neighbouring I6a case remain. Results go under this heading.
