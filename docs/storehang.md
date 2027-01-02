@@ -132,6 +132,14 @@ The control L differed from E in two ways, its state at the restart and the dela
 missing cases ([storehang2.md](storehang2.md)): paused and asked 40 s after, 30 of 30 time out; running and asked
 about 1 s after, 4 of 30. Being paused across the restart is the main factor.
 
+## Standalone reproduction
+
+`scripts/repro-storehang.py` does the same with nothing but the virtax SDK and `systemctl`, for anyone with a
+one-host install. Each round makes a paused and a running machine, restarts virtax-storage, and asks both to
+hibernate 1 s later. Run on a fresh 0.1.29 install on a GitHub runner (trial.yml with `repro=storehang`, run
+53318728151): the paused machine's hibernate got no answer within 30 s in 10 of 10 rounds, and the running
+machine's was answered in 10 of 10.
+
 ## Across releases (plan, committed before any of its trials)
 
 Which release the hang first appears in. The same schedule (`driver/workloads/rstorehang.py`, unchanged) runs on
