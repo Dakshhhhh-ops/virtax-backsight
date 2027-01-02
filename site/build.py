@@ -862,6 +862,14 @@ def found_html(res, samples_meta=()) -> str:
     if os.path.exists(seq):  # written and checked by report.sh
         rest = rest + [f"Read as a group-sequential test (retrospective): {md_lines(open(seq, encoding='utf-8').read())[-1].split(': ', 1)[-1]} "
                        f"[Looks]({blob('results/tables/sequential.md')})."]
+    xp = os.path.join(ROOT, "results", "tables", "exploratory.md")
+    if os.path.exists(xp):  # written and checked by report.sh; only rows with both releases run
+        for l in open(xp, encoding="utf-8").read().splitlines():
+            c = [x.strip() for x in l.strip("|").split("|")]
+            if l.startswith("| #") and len(c) == 6 and c[4] not in ("-", ""):
+                rest = rest + [f"Exploratory, after Stage 1: clause {c[1]} flags virtax {c[0]} in {c[2].split(': ')[1]} trials on "
+                               f"{c[2].split(':')[0]} and {c[3].split(': ')[1]} on {c[3].split(':')[0]}, its fixed release "
+                               f"(one-sided p {c[4]}). [Exploratory rows]({blob('results/tables/exploratory.md')})."]
     return (f'<p class="lede">{md_inline(intro, "")}</p>{table}'
             + "".join(f'<p class="found-cal">{md_inline(l, "")}</p>' for l in rest)
             + '<p class="found-more"><a href="results.html">Every table, interval and trial →</a></p>')
