@@ -208,7 +208,9 @@ def test_campaign_blocks_call_trial_with_inputs_it_declares():
     declared = on["workflow_call"]["inputs"]
     block = campaign["jobs"]["block"]
     assert block["uses"] == "./.github/workflows/trial.yml"
-    assert set(block["with"]) == set(declared) and set(on["workflow_dispatch"]["inputs"]) <= set(declared)
+    required = {k for k, v in declared.items() if v.get("required")}
+    assert required <= set(block["with"]) <= set(declared) and set(on["workflow_dispatch"]["inputs"]) <= set(declared)
+    assert all("default" in declared[k] for k in set(declared) - set(block["with"]))  # e.g. repro: campaigns never set it
     assert all(f"matrix.{k}" in v for k, v in block["with"].items())
     trials = next(s for s in trial["jobs"]["trial"]["steps"] if s.get("name") == "Trials")
     assert "FIRST" in trials["env"] and "scripts/run-row.sh" in trials["run"]

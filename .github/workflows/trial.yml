@@ -50,6 +50,10 @@ on:
         description: 0-based line of prereg/seeds.txt the seeds start at
         type: string
         default: "0"
+      repro:
+        description: "storehang: run scripts/repro-storehang.py instead of the trials (campaign blocks never do)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
