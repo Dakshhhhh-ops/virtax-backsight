@@ -100,6 +100,16 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - What it means: the prediction written before the trials ("on 0.1.20 the issue's trigger is expected to end") failed. #1996, the 0.1.20 fix, gives the waiting write up when the session ends, but the session does not end. [#2726](https://github.com/boxd-sh/virtax/issues/2726) reports this on 0.1.24 and says it also hangs on 0.1.20 to 0.1.23; the fix came in 0.1.26. This row measures that on 0.1.20 directly: on these runners the 0.1.20 fix does not end a forced stop under the issue's own trigger.
 - Caveats: 9 of 60 trials were harness errors from the same preparation bound as #2099. #2726 says the stop does end when the worker's own disk has less than its 20 GiB reserve free, because the write then waits for that room instead. Here the driver saw the machine waiting for room in the pool before every stop.
 
+### #1935: the 64th capture of a machine that keeps only its newest point hangs
+
+- Issue: [boxd-sh/virtax#1935](https://github.com/boxd-sh/virtax/issues/1935). P 0.1.19, F 0.1.20 (`prereg/exploratory.yaml`; P rests on the tag's source, the reporter ran 0.1.18).
+- Workload: `driver/workloads/r1935.py`. Create 1 CPU and 256 MiB, then 66 waited captures, each removing the point before it, 0.5 to 1.5 s apart.
+- Clause: I6a.
+- Counts: 29/29 valid trials on 0.1.19 and 0/24 on 0.1.20, three blocks of 10 per arm, the number committed before any trial. Trial-level p 1.3e-15; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)).
+- Read this with care: on 0.1.19, 20 of the 29 hits are the create, not a capture. The machine was made but its guest never reported, and the create was not answered within B, so the trial never reached the captures. On 0.1.20 every create was answered. Only the 9 trials that got past the create test #1935, and in all 9 the capture that timed out is exactly the 64th, the issue's number. On 0.1.20 all 66 captures went through in all 24 valid trials. The reachability predicate (`checker/reach.py` `r1935`) separates the two.
+- The create hang is not explained. Stage 1 #1987 on 0.1.19 had 13 create errors too ([README](../README.md)); the #1992 trials on 0.1.19, with 2 CPUs and 512 MiB, had none. It may be the small machine on 0.1.19; that was not tested.
+- Caveats: 7 of 60 trials were harness errors (the preparation bound, since fixed). The clean comparison is 9 of 9 against 0 of 24, smaller than the table's row.
+
 ## Beyond the rows: behaviour left after the fixes
 
 ### Shared first draws on 0.1.27 (I5)

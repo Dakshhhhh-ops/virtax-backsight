@@ -129,3 +129,10 @@ One finding is left out on purpose: copies started from one point shared their f
 - Evidence: the `harness_error` of those verdicts in `results/exploratory/{1992,2099}/`; `PREP_BOUND_S` in `driver/driver.py`.
 - Reading: probably the registry and the runner's network, not virtax; not measured further.
 - Would help: a doc line on whether a worker caches image layers between `disk.from_image` calls.
+
+## 19. On 0.1.19 a small machine's create often never comes up
+
+- Seen: a create of 1 CPU and 256 MiB on 0.1.19 was made (`machine_created`) but its guest never reported and the create was not answered within 30 s, in 20 of 30 trials of row #1935; on 0.1.20 the same create was answered in every trial.
+- Evidence: `results/exploratory/1935/P/0.1.19/`, release `exploratory` (1935-P.tar), [findings.md](findings.md) (#1935).
+- Reading: possibly a bug of 0.1.19 fixed by 0.1.20; not matched to an issue, and the cause (memory size or something else) was not tested.
+- Would help: a note on which 0.1.20 change made small creates reliable, if one did.

@@ -1,0 +1,10 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": "Traceback (most recent call last):\n  File \"/home/runner/work/virtax-backsight/virtax-backsight/matrix/runner.py\", line 237, in run_trial\n    drv.run(sched)\n    ~~~~~~~^^^^^^^\n  File \"/home/runner/work/virtax-backsight/virtax-backsight/driver/driver.py\", line 166, in run\n    self.op(ops[i], self.client)\n    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/virtax-backsight/virtax-backsight/driver/driver.py\", line 204, in op\n    raise RuntimeError(f\"{o['op_id']}: preparing {o['op']} took longer than B ({self.bound_s:g} s)\") from None\nRuntimeError: o0: preparing create took longer than B (30 s)\n",
+  "violations": []
+}

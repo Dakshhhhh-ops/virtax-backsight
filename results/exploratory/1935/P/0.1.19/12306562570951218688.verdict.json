@@ -1,0 +1,32 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6a",
+      "detail": "create not acked within its bound (30 s)",
+      "record_ids": [
+        "r8"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop not acked within its bound (30 s)",
+      "record_ids": [
+        "r143"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop on mch_ea8f6ecd9a464c481254 reached no terminal event in its window",
+      "record_ids": [
+        "r146"
+      ]
+    }
+  ]
+}

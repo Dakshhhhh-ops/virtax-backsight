@@ -1,0 +1,55 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r300006"
+      ]
+    },
+    {
+      "clause": "I6c",
+      "detail": "pool usage 14294188032 not within 67108864.0 of baseline 0 by B",
+      "record_ids": [
+        "r325889",
+        "r325890",
+        "r325891",
+        "r325893",
+        "r325894",
+        "r325895",
+        "r325896",
+        "r325897",
+        "r325898",
+        "r325899",
+        "r325900",
+        "r325901",
+        "r325902",
+        "r325903",
+        "r325904",
+        "r325905",
+        "r325906",
+        "r325907",
+        "r325908",
+        "r325909",
+        "r325910",
+        "r325911",
+        "r325912",
+        "r325913",
+        "r325914",
+        "r325915",
+        "r325916",
+        "r325917",
+        "r325918",
+        "r325919",
+        "r325920"
+      ]
+    }
+  ]
+}
