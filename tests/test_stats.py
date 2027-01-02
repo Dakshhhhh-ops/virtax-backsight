@@ -102,3 +102,25 @@ def test_intervals_vs_scipy(k, n):
 @pytest.mark.parametrize("k,n,q", [(7, 50, 0.176), (5, 200, 0.02), (0, 10, 0.5), (11, 10, 0.5)])
 def test_binom_sf_vs_scipy(k, n, q):
     assert binom_sf(k, n, q) == pytest.approx(scipy_stats.binom.sf(k - 1, n, q), abs=1e-12)
+
+
+def test_obf_spending_sums_to_alpha_and_is_tiny_early():
+    from stats.sequential import increments, obf_spent
+    inc = increments([10, 20, 30, 40, 50], 50, 0.0125)
+    assert abs(sum(inc) - 0.0125) < 1e-12 and all(a >= 0 for a in inc)
+    assert inc[0] < 1e-6 < inc[-1]  # O'Brien-Fleming: almost nothing spent at the first look
+    assert obf_spent(1.0, 0.05) == 0.05 and obf_spent(0, 0.05) == 0.0
+
+
+def test_first_stop_is_the_first_look_below_its_increment():
+    from stats.sequential import first_stop
+    res = first_stop([True] * 50, [False] * 50, 10, 50, 0.0125)
+    assert res["stopped_at"] == 20 and [lk["stop"] for lk in res["looks"]] == [False, True]
+    none = first_stop([True] * 47 + [False] * 3, [True] * 45 + [False] * 5, 10, 50, 0.0125)
+    assert none["stopped_at"] is None and len(none["looks"]) == 5
+
+
+def test_committed_sequential_table_is_current():
+    from report import sequential
+    with open(sequential.OUT, encoding="utf-8") as f:
+        assert f.read() == sequential.build(), "run python -m report.sequential"

@@ -8,11 +8,13 @@ cd "$(dirname "$0")/.."
 PY=${PYTHON:-python3}
 if [ "${1:-}" = "--write" ]; then
   "$PY" -m report.tables
+  "$PY" -m report.sequential >/dev/null
   exit 0
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 "$PY" -m report.tables --out "$tmp" --readme-out "$tmp/README.full"
+"$PY" -m report.sequential --out "$tmp/sequential.md" >/dev/null
 status=0
 if ! diff -u README.md "$tmp/README.full"; then
   echo "README.md Results section differs from what results/ regenerates" >&2
