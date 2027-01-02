@@ -2,12 +2,13 @@
 
 Things about virtax that Backsight ran into while it was built and run on GitHub runners (nested KVM, one-server installs of 0.1.14 to 0.1.30). Each note says what was seen, on which release, where the evidence is in this repository, whether it reads as documented behaviour, a documentation gap or a possible bug, and one thing that would help. Most were first read by the checker as violations and then found to be legal; those are documentation gaps, not complaints. Everything was seen from outside, through the Python SDK, `vx`, the events stream and a probe in the guest.
 
-One finding is left out on purpose: copies started from one point shared their first random draws on 0.1.27, after the fix for #2980. See the README and [findings.md](findings.md) ("Shared first draws on 0.1.27").
+One finding is left out on purpose: copies started from one point shared their first random draws on 0.1.27, after the fix for #2980, and still on 0.1.29. See the README and [findings.md](findings.md) ("Shared first draws on 0.1.27 and 0.1.29").
 
 ## 1. A machine started from a point keeps a wall clock that is behind
 
-- Seen: after a start from a point, the guest's `CLOCK_REALTIME` stays behind the host by one constant offset for the whole settled window: 17 to 300 ms on 0.1.27 (#3073 calibration), up to 74 ms on 0.1.26 (#2980), 56 to 83 ms on 0.1.19 (#1987). The first and last quarters of each window agree within 0.1 ms, while the round trip to the host service is 1.2 to 1.6 ms. A copy's lag tracks how long its start took (correlation 0.63 over 83 copies). Created machines lag 7 to 45 ms. On 0.1.23 and 0.1.29, copies lagged 46 to 63 ms after a later stop and start.
+- Seen: after a start from a point, the guest's `CLOCK_REALTIME` stays behind the host by one constant offset for the whole settled window: 17 to 300 ms on 0.1.27 (#3073 calibration), up to 74 ms on 0.1.26 (#2980), 56 to 83 ms on 0.1.19 (#1987). The first and last quarters of each window agree within 0.1 ms, while the round trip to the host service is 1.2 to 1.6 ms. A copy's lag tracks how long its start took (correlation 0.63 over 83 copies). Created machines lag 7 to 45 ms. On 0.1.29 (blind walk) copies never restarted stayed within 39 ms, so this lag was seen on 0.1.19, 0.1.26 and 0.1.27 only.
 - Evidence: [prereg/CHANGELOG.md](../prereg/CHANGELOG.md) (calibration review, 2027-01-01), [findings.md](findings.md) ("Restored wall clock left behind"), [heldout.md](heldout.md) ("Other clauses that fired"); verdicts under `results/raw/3073/CAL/0.1.27/`.
+- Legal, not promised ([walk.md](walk.md)): on 0.1.23 and 0.1.29, copies lagged 46 to 63 ms after a later stop and start. A restart is a cold boot, and virtax does not promise to set the clock there.
 - Reading: looks like a bug. points.md says an `oci` machine started from a point "sets the clock" ([method.md](method.md), I1b); the offset is left after that.
 - Would help: step the guest clock after the start is acked, or document the accuracy the clock is set to.
 
@@ -132,7 +133,7 @@ One finding is left out on purpose: copies started from one point shared their f
 
 ## 19. On 0.1.19 a small machine's create often never comes up
 
-- Seen: a create of 1 CPU and 256 MiB on 0.1.19 was made (`machine_created`) but its guest never reported and the create was not answered within 30 s, in 20 of 30 trials of row #1935; on 0.1.20 the same create was answered in every trial.
+- Seen: a create of 1 CPU and 256 MiB on 0.1.19 was made (`machine_created`) but its guest never reported and the create was not answered within 30 s, in 20 of 29 valid trials of row #1935; on 0.1.20 the same create was answered in every trial.
 - Evidence: `results/exploratory/1935/P/0.1.19/`, release `exploratory` (1935-P.tar), [findings.md](findings.md) (#1935).
 - Reading: possibly a bug of 0.1.19 fixed by 0.1.20; not matched to an issue, and the cause (memory size or something else) was not tested.
 - Would help: a note on which 0.1.20 change made small creates reliable, if one did.

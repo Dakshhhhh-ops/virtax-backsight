@@ -51,6 +51,11 @@ def test_fill_readme_replaces_only_between_markers():
     assert tables.fill_readme(text, "new\n") == f"a\n{tables.BEGIN}\nnew\n{tables.END}\nb\n"
 
 
+def test_rebase_moves_only_relative_links():
+    md = "[a](baseline.md) [b](https://x.org/y) [c](#k)"
+    assert tables.rebase(md) == "[a](results/tables/baseline.md) [b](https://x.org/y) [c](#k)"
+
+
 def _s1(root, rows=("#2058",)):
     with open(os.path.join(root, "prereg", "s1.yaml"), "w") as f:
         f.write(f"rows: {list(rows)}\nn: 50\n")

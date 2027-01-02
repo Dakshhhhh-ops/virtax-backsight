@@ -52,3 +52,11 @@ def test_a_row_whose_clause_is_a_stage_1_clause_counts_it_from_the_stage_1_viola
     _write(root, "#1992", "F", "0.1.20", [_v(s1=["I1b"])] * 2)
     rows = {l.split("|")[1].strip(): l for l in X.build(root).splitlines() if l.startswith("| #")}
     assert "| 0.1.19: 3/4 (3/4) | 0.1.20: 0/2 (0/2) |" in rows["#1992"]
+
+
+def test_walk_row_counts_false_alarm_trials_apart_from_the_virtax_and_harness_hits(tmp_path):
+    root = _root(tmp_path)
+    _write(root, "walk", "A0", "0.1.29", [_v(s1=["I5"]), _v(s1=["I6c"]), _v(s1=["I1b", "I5"]), _v(), _v(harness="pull")])
+    row = next(l for l in X.build(root).splitlines() if l.startswith("| walk"))
+    assert "4 valid trials; clauses that fired: `I1b` 1/4, `I5` 2/4, `I6c` 1/4" in row
+    assert "checker false alarms in 1 of 4 trials; `I5` a virtax finding, `I6c` a harness fault |" in row

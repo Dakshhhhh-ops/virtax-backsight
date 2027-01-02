@@ -838,6 +838,7 @@ def cal_review() -> dict:
     end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
     text = " ".join(l.strip() for l in lines[at + 1:end] if l.strip())
     sents = re.split(r"(?<=[.)])\s+(?=[A-Z(])", text)
+    sents = [x for x in sents if "privately" not in x]  # the disclosure is private; the site does not quote it
 
     def pick(*keys):
         out = [next((x for x in sents if k in x), None) for k in keys]
@@ -907,8 +908,8 @@ def found_html(res, samples_meta=()) -> str:
                 rest = rest + [f"Exploratory, after Stage 1: clause {c[1]} flags virtax {c[0]} in {c[2].split(': ')[1]} trials on "
                                f"{c[2].split(':')[0]} and {c[3].split(': ')[1]} on {c[3].split(':')[0]}, its fixed release "
                                f"(one-sided p {c[4]}). [Exploratory rows]({blob('results/tables/exploratory.md')})."]
-    return (f'<p class="lede">{md_inline(intro, "")}</p>{table}'
-            + "".join(f'<p class="found-cal">{md_inline(l, "")}</p>' for l in rest)
+    return (f'<p class="lede">{md_inline(intro, "results/tables/")}</p>{table}'
+            + "".join(f'<p class="found-cal">{md_inline(l, "results/tables/")}</p>' for l in rest)
             + '<p class="found-more"><a href="results.html">Every table, interval and trial →</a></p>')
 
 
@@ -935,8 +936,9 @@ def fixes_html(res, samples_meta) -> str:
         cards.append(f'<div class="fix"><h3><span class="chip chip-crit">{cid}</span> {esc(head)}</h3><p class="sub">{sub}</p>'
                      + "".join(f"<p>{md_inline(x, '')}</p>" for x in cr[cid]) + link + "</div>")
     return (f'<section class="sec fixes" aria-labelledby="h-fixes"><div class="sec-head"><h2 id="h-fixes">Two promises still broken on 0.1.27</h2>'
-            f'<p>Found by calibration, judged before any Stage 1 trial. Quoted from <a href="{blob("prereg/CHANGELOG.md", cr["line"])}">'
-            f'prereg/CHANGELOG.md</a> ({md_inline(cr["heading"], "")}). The causes are being reported to the virtax maintainers privately.</p></div>'
+            f'<p>Found by calibration before any Stage 1 trial; Stage 1 saw both again on 0.1.27. The blind walk on 0.1.29 saw the '
+            f'shared draws again but not the slow clock. Quoted from <a href="{blob("prereg/CHANGELOG.md", cr["line"])}">'
+            f'prereg/CHANGELOG.md</a> ({md_inline(cr["heading"], "")}).</p></div>'
             f'<div class="fix-grid">{"".join(cards)}</div></section>')
 
 

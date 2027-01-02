@@ -11,4 +11,4 @@ Rows of [prereg/exploratory.yaml](../../prereg/exploratory.yaml), judged by thei
 | #2099 | `I6a` | 0.1.21: 20/20 (7/7, 7/7, 6/6) | 0.1.22: 0/21 (0/7, 0/8, 0/6) | 3.7e-12 | 0.05 (0.05) | I6a |
 | #1935 | `I6a` | 0.1.19: 29/29 (9/9, 10/10, 10/10) | 0.1.20: 0/24 (0/8, 0/9, 0/7) | 1.3e-15 | 0.05 (0.05) | I6a, I6c |
 | #2398 | `I6a` | 0.1.22: not run | 0.1.23: not run | - | - | - |
-| walk | any | blind walk on 0.1.29: 26 valid trials; clauses that fired: `I1b` 14/26, `I1d` 4/26, `I2b` 14/26, `I2c` 1/26, `I3d` 14/26, `I5` 8/26, `I6a` 6/26, `I6c` 1/26 | - | - | - | - |
+| walk | any | blind walk on 0.1.29: 26 valid trials; clauses that fired: `I1b` 14/26, `I1d` 4/26, `I2b` 14/26, `I2c` 1/26, `I3d` 14/26, `I5` 8/26, `I6a` 6/26, `I6c` 1/26. Sorted by cause in [walk.md](../../docs/walk.md): checker false alarms in 24 of 26 trials; `I5` a virtax finding, `I6c` a harness fault | - | - | - | - |

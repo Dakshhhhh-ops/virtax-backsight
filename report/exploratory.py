@@ -58,9 +58,14 @@ def arm(root, row, arm_, release, clause, n=None, blocks=None):
     return valid, hits, s1
 
 
+# How docs/walk.md sorted the walk's hits, read from each history: I5 is a virtax behaviour against its promise, I6c a
+# harness fault; every other clause that fired there is a checker false alarm.
+WALK_NOT_FALSE_ALARM = {"I5": "a virtax finding", "I6c": "a harness fault"}
+
+
 def walk_row(root, r):
     """The blind random walk (docs/walk.md): no clause of its own, so every clause that fired, per trial."""
-    n, tot, fired = r.get("n_per_arm"), 0, {}
+    n, tot, fired, false_alarm = r.get("n_per_arm"), 0, {}, 0
     line = {sd: i for i, sd in enumerate(read_seeds(os.path.join(root, "prereg", "seeds.txt")))}
     d = trial_dir(os.path.join(root, "results", "exploratory"), r["row"], r["arm"], r["release"])
     for f in sorted(glob.glob(os.path.join(d, "*.verdict.json"))):
@@ -72,12 +77,18 @@ def walk_row(root, r):
             continue
         tot += 1
         x = v.get("exploratory")
-        for c in {a["clause"] for a in (v.get("violations") or []) + ((x.get("violations") if isinstance(x, dict) else x) or [])}:
+        cs = {a["clause"] for a in (v.get("violations") or []) + ((x.get("violations") if isinstance(x, dict) else x) or [])}
+        for c in cs:
             fired[c] = fired.get(c, 0) + 1
+        false_alarm += bool(cs - set(WALK_NOT_FALSE_ALARM))
     if not tot:
         return f"| {r['row']} | any | blind walk on {r['release']}: not run | - | - | - | - |"
     per = ", ".join(f"`{c}` {k}/{tot}" for c, k in sorted(fired.items())) or "none"
-    return f"| {r['row']} | any | blind walk on {r['release']}: {tot} valid trials; clauses that fired: {per} | - | - | - | - |"
+    why = ", ".join(f"`{c}` {k}" for c, k in WALK_NOT_FALSE_ALARM.items() if c in fired)
+    note = (f". Sorted by cause in [walk.md](../../docs/walk.md): checker false alarms in {false_alarm} of {tot} trials"
+            + (f"; {why}" if why else "")) if fired else ""
+    return (f"| {r['row']} | any | blind walk on {r['release']}: {tot} valid trials; clauses that fired: {per}{note} "
+            "| - | - | - | - |")
 
 
 def build(root: str = ROOT) -> str:

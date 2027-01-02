@@ -9,6 +9,6 @@ Stage 1: each row is a real virtax bug, run 50 times on the release that has it 
 | [#2447](https://github.com/boxd-sh/virtax/issues/2447) The guest's monotonic clock goes on during a pause, but not during a hibernation | I1c 0.1.24 vs 0.1.25 | 50/50 | 0/50 | 4e-29 | **detected** | 0/50 |
 | [#1987](https://github.com/boxd-sh/virtax/issues/1987) A capture can become ready with memory newer than its disk, and committed writes are lost | I3c 0.1.19 vs 0.1.20 | 31/50 | 0/50 | 9.2e-13 | **detected** | 17/50 |
 
-Last column: P trials in which some virtax answer was already an error or a timeout, so a client checking only the API would have seen trouble; in the others only Backsight saw the bug ([API baseline](/results/tables/baseline.md)).
+Last column: P trials in which some virtax answer was already an error or a timeout, so a client checking only the API would have seen trouble; in the others only Backsight saw the bug ([API baseline](baseline.md)).
 
-Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](/results/tables/calibration.md)).
+Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](calibration.md)).

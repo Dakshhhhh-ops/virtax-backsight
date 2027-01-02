@@ -7,7 +7,7 @@ were driven by smoke runs on the F releases of #2058, #2051, #2447 and #1987, th
 rows use ([limits.md](limits.md) section 1). So the Stage 1 F arms' 0 of 50 is partly by construction.
 
 Here the same workloads run on fixed releases no trial had ever touched when the checker was frozen (no history of
-0.1.23 or 0.1.29 exists under `results/`; both pass the release gate, `results/gate/gate.json`), with the checker,
+0.1.23 or 0.1.29 existed under `results/` when this was written; both pass the release gate, `results/gate/gate.json`), with the checker,
 thresholds and schedules exactly as in Stage 1.
 
 | row | bug's clause | fixed in | held-out releases | seeds |
@@ -48,12 +48,17 @@ its first runs reached the job's time limit after 12 trials; the seeds and their
   preparation timed out became ready during the next trial, which saw a disk it had not made. The driver now labels
   every disk it makes and its cleanup removes any labelled disk still there
   ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)); the verdict is kept as it was judged.
-- *I1b, on copies restarted after a stop (#1987: 1 of 18 on 0.1.23, 8 of 19 on 0.1.29; #2447: 1 of 20 on 0.1.29,
-  on a woken machine).* On #1987 the copies' wall clocks lag by 12 to 36 ms right after their start, as the created
+- *I1b (9 on #1987's restarted copies: 1 of 18 on 0.1.23, 8 of 19 on 0.1.29; 1 of 20 on a woken #2447 machine on
+  0.1.29, stricter than virtax promises).* On #1987 the copies' wall clocks lag by 12 to 36 ms right after their start, as the created
   machines' do, and by 46 to 63 ms after a later stop and start. The created machines are never stopped and started
   in this workload, so these runs cannot say whether the lag after a restart is particular to copies (a virtax clock
   issue) or happens to any restarted machine (a bound I1b sets too tight for restarts). Either way the row's own
   clause is not involved, and it is not new: in Stage 1, I1b fired on #1987 in 13 of 50 F trials (0.1.20), 11 of 50
-  P trials and 10 of 10 calibration trials.
+  P trials and 10 of 10 calibration trials. The blind walk later answered this: created machines lag 8 to 67 ms
+  too after a cold boot, and a restart is a cold boot that virtax does not promise to set ([walk.md](walk.md)). So
+  the restart hits are a checker false alarm.
 
-Histories: release `heldout`, verified by `recheck.yml` like the Stage 1 and exploratory releases.
+Histories: release `heldout`. `recheck.yml` downloads and rechecks it with the Stage 1 and exploratory releases, but
+no completed recheck run has covered it yet (the last one, 53205620762, predates it). The local copies were
+checked instead: `python -m store.history verify results/heldout results/exploratory` reproduces all 435 committed
+verdicts (100 held-out, 335 exploratory).

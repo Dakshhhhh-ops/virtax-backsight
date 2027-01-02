@@ -6,10 +6,15 @@ review (2027-01-01, no change). The 2027-01-02 entries were made after Stage 1 a
 
 ## 2027-01-02: after Stage 1, exploratory clauses I6d to I6g and rows #3052, #246, #2869, #1992, #2099, #1935 and the blind walk (`prereg/exploratory.yaml`, new)
 
-- `n_per_arm: 30` for #3052 was set after its first block per arm had run; for #2869, #1992, #2099, #1935 and the walk it was set before any trial of them.
-
 What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory and never counted in Stage 1.
 `prereg.yaml`, `ground_truth.yaml`, `s1.yaml`, `s1_selection.yaml` and `seeds.txt` are unchanged.
+- `n_per_arm: 30` for #3052 was set after its first block per arm had run; for #2869, #1992, #2099, #1935 and the walk it was set before any trial of them.
+- Rows #1992, #2099 and #1935 (clause I6a, no new threshold): each row's P, F, evidence, trigger and expected
+  signature are in `exploratory.yaml`, committed with its `n_per_arm` before any trial of it; the workloads are
+  `driver/workloads/r1992.py`, `r2099.py` and `r1935.py`. #1992's entry also records the expectation that its
+  trigger ends on 0.1.20.
+- The blind walk (row `walk`, arm A0, 0.1.29, `driver/workloads/rwalk.py`): its plan and prediction are in
+  `docs/walk.md`, committed before any trial of it.
 - `checker/i6d_frozen.py` (new): I6d, "the API says running but the guest is frozen", with `tau_frozen` (5 s) from
   `exploratory.yaml`, chosen after measuring the committed samples (docs/limits.md). It runs only through
   `checker.check_exploratory`; `checker.check`, and so every Stage 1 verdict, is unchanged.

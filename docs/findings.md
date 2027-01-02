@@ -34,7 +34,7 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Counts: 31/50 on P and 0/50 on F, Holm p 9.169e-13 ([s1.md](../results/tables/s1.md)). The five P blocks flagged 0/10, 10/10, 10/10, 1/10 and 10/10, and the block-level Holm p is 0.048 ([blocks.md](../results/tables/blocks.md)).
 - Detail (`results/raw/1987/P/0.1.19/10038783008301595578.verdict.json`): `disk prefix 1925 older than memory m_s 1935`.
 - API alone: the API reported errors in 17 P trials and 0 F trials, and 30 of the 31 detections had no API error ([baseline.md](../results/tables/baseline.md)). The 17 errors are 13 failed creates and 4 capture timeouts, all in the two blocks where a trial left the pool full (seed lines 3 and 30; `results/raw/1987/P/0.1.19/*.verdict.json`, I6a and I6c details); whether the capture timeouts are part of the bug is not settled.
-- Shrunk core: none. The schedule has about 120 captures, and ddmin did not finish inside GitHub's step limit ([method.md](method.md), section 9).
+- Shrunk core: none. The schedule has about 120 captures, and ddmin did not finish inside the shrink job's 330-minute step limit ([method.md](method.md), section 9).
 - Other clauses: every one of the 31 flagged P trials also fires I3a (flushed records missing from the restored disk) and I3b (blocks past the log read non-zero), and none does on F; both follow from a disk older than its memory, and neither is this row's clause.
 - Caveats: trials within a block are not independent. Leaving out the 15 P trials that started with the pool above `delta_pool` gives 31/35 on P against 0/50 on F ([blocks.md](../results/tables/blocks.md)). Because the workload captures back to back, I1d judges almost none of its timers ([limits.md](limits.md)). On held-out releases, I3c fired 0 of 18 times on 0.1.23 and 0 of 19 on 0.1.29, while I1b fired on restarted copies ([heldout.md](../results/tables/heldout.md)).
 
@@ -47,7 +47,7 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Detail, from the fixed release (`results/raw/2980/F/0.1.27/10038783008301595578.verdict.json`): `machines mch_41f5c1b7698506af9259 and mch_5bb849c5cee5ad6028ce from point pnt_0632bbe1dcb5f77e1204 share their first getrandom draw`.
 - API alone: no API errors on either arm, so every detection on both arms came from the guest alone ([baseline.md](../results/tables/baseline.md)).
 - Shrunk core: none.
-- Caveats: calibration had already shown I5 firing on 0.1.27, and the preregistered rule picked the row anyway ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)). I5 sees only kernel randomness, and only each copy's first draw ([limits.md](limits.md)). The hits on the F arm are the finding under "Shared first draws on 0.1.27" below.
+- Caveats: calibration had already shown I5 firing on 0.1.27, and the preregistered rule picked the row anyway ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)). I5 sees only kernel randomness, and only each copy's first draw ([limits.md](limits.md)). The hits on the F arm are the finding under "Shared first draws on 0.1.27 and 0.1.29" below.
 
 ## Exploratory rows (after Stage 1, never counted)
 
@@ -107,24 +107,26 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Clause: I6a.
 - Counts: 29/29 valid trials on 0.1.19 and 0/24 on 0.1.20, three blocks of 10 per arm, the number committed before any trial. Trial-level p 1.3e-15; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)).
 - Read this with care: on 0.1.19, 20 of the 29 hits are the create, not a capture. The machine was made but its guest never reported, and the create was not answered within B, so the trial never reached the captures. On 0.1.20 every create was answered. Only the 9 trials that got past the create test #1935, and in all 9 the capture that timed out is exactly the 64th, the issue's number. On 0.1.20 all 66 captures went through in all 24 valid trials. The reachability predicate (`checker/reach.py` `r1935`) separates the two.
-- The create hang is not explained. Stage 1 #1987 on 0.1.19 had 13 create errors too ([README](../README.md)); the #1992 trials on 0.1.19, with 2 CPUs and 512 MiB, had none. It may be the small machine on 0.1.19; that was not tested.
+- The create hang is not explained. Stage 1 #1987 on 0.1.19 also had 13 failed creates, but all of them followed a trial that left the pool full, so they do not bear on this. The #1992 trials on 0.1.19, with 2 CPUs and 512 MiB, had none. It may be the small machine on 0.1.19; that was not tested.
+- I6c, 6 of the 29 P trials: a harness fault. In each, the driver gave up the hung 64th capture at B, its point became ready later, and cleanup had no id for it, so the point's 2 disks stayed in the pool (read from the pool records and `disk_removed` events in the histories). These trials ran before the driver fix that removes such points ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)). The creates that never came up left nothing behind: every disk and machine of those trials was removed.
 - Caveats: 7 of 60 trials were harness errors (the preparation bound, since fixed). The clean comparison is 9 of 9 against 0 of 24, smaller than the table's row.
 
 ## Beyond the rows: behaviour left after the fixes
 
-### Shared first draws on 0.1.27 (I5)
+### Shared first draws on 0.1.27 and 0.1.29 (I5)
 
 - Context: #2980's fix shipped in 0.1.27. The evidence comes from #3073 calibration on 0.1.27 (`driver/workloads/r3073.py`) and from the #2980 Stage 1 F arm.
 - Counts: I5 fired in 10 of 10 #3073 calibration trials ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md); verdicts under `results/raw/3073/CAL/0.1.27/`) and in 45 of 50 #2980 F trials ([s1.md](../results/tables/s1.md)). 115 of 126 copies shared draws on 0.1.27, against 114 of 126 on 0.1.26. Dated from the copy's own clock, every shared draw was taken 88 to 331 ms before the start was acked ([CHANGELOG.md](../prereg/CHANGELOG.md)).
+- Counts on 0.1.29: in the blind walk, I5 fired in 8 of 26 valid trials, and 46 of the 69 copies shared a first draw with another machine ([walk.md](walk.md); verdicts under `results/exploratory/walk/A0/0.1.29/`).
 - Detail (`results/raw/3073/CAL/0.1.27/11812570524597564807.verdict.json`): `machines mch_7ff83f468bd41519c755 and mch_bcad3d9b619ef71a140f from point pnt_acf3b091dde9b9e7bf0f share their first getrandom draw`.
 - API alone: no API errors in any of those 10 calibration trials or in the 50 F trials ([baseline.md](../results/tables/baseline.md)).
-- Caveats: the copies' hook samples all differ, so the guest does reseed, only after the shared draws. I5 drops only draws with the source's exact (boot, seq, mono), which are resends. The CHANGELOG corrects three details of its first write-up. This was seen only on GitHub runners; other hardware was not measured.
+- Caveats: the copies' hook samples all differ, so the guest does reseed, only after the shared draws. A new copy re-sends some lines its parent had queued. I5 ignores a draw only when it is such a re-send (same boot, sequence number and monotonic time as the parent's), so every shared draw it reports was taken by the copy itself. The CHANGELOG corrects three details of its first write-up. This was seen only on GitHub runners; other hardware was not measured.
 
 ### Restored wall clock left behind (I1b)
 
 - Context: virtax documents that an `oci` machine started from a point "sets the clock" (docs.virtax.dev points.md, quoted in [method.md](method.md), I1b).
 - Clause: I1b. After things settle, the guest's `CLOCK_REALTIME` must be within `epsilon_rt` (0.05 s) of the host service's receive time, plus half the round trip.
-- Counts: I1b fired in 10 of 10 #3073 calibration trials on 0.1.27 (counted from the verdicts under `results/raw/3073/CAL/0.1.27/`). In calibration, machines started from a point lagged by 17 to 300 ms, up to 74 ms on 0.1.26 and 56 to 83 ms on 0.1.19. Created machines lagged by 7 to 45 ms. Each machine kept one constant offset for the whole settled window, while `rtt` was 1.2 to 1.6 ms ([CHANGELOG.md](../prereg/CHANGELOG.md)). I1b also fired on held-out 0.1.23 and 0.1.29 ([heldout.md](../results/tables/heldout.md)).
+- Counts: I1b fired in 10 of 10 #3073 calibration trials on 0.1.27 (counted from the verdicts under `results/raw/3073/CAL/0.1.27/`). In calibration, machines started from a point lagged by 17 to 300 ms, up to 74 ms on 0.1.26 and 56 to 83 ms on 0.1.19. Created machines lagged by 7 to 45 ms. Each machine kept one constant offset for the whole settled window, while `rtt` was 1.2 to 1.6 ms ([CHANGELOG.md](../prereg/CHANGELOG.md)). Nine of the ten held-out I1b hits are on #1987's restarted copies, the cold-boot class the walk found to be a checker false alarm ([walk.md](walk.md)); the tenth is on a woken #2447 machine, where I1b is stricter than virtax promises ([heldout.md](heldout.md)). On 0.1.29, copies never restarted stayed within the bound.
 - Detail (`results/raw/3073/CAL/0.1.27/17599992050975176093.verdict.json`): `realtime off by 0.302748 s from the host service's receive time`.
 - API alone: no API errors in those 10 trials ([baseline.md](../results/tables/baseline.md)).
 - Caveats: I1b assumes a single clock domain and judges only a few ms of each trial after the settle ([limits.md](limits.md)). On a woken machine, I1b holds virtax to more than its docs promise ([method.md](method.md)). No virtax issue for this behaviour is recorded in the repo.

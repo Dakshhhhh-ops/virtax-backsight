@@ -253,7 +253,7 @@ def build(root):
         elif row == "#2017/#2057":
             st = "release-level (see s1.md)"
         elif s1 is not None:
-            st = f"not selected for S1 (calibration {cal[row][0]}/{cal[row][1]}); S2 not run yet"
+            st = f"not selected for S1 (calibration {cal[row][0]}/{cal[row][1]}); S2 not run"
         else:
             st = gate_reason(gate, r) or "not run yet (calibration pending)"
         lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {r['where']} | {st} |")
@@ -306,10 +306,10 @@ def headline(gt, s1, s1_rows, n1, res, h, cal, api=None):
     if api:
         lines += ["", "Last column: P trials in which some virtax answer was already an error or a timeout, so a client "
                   "checking only the API would have seen trouble; in the others only Backsight saw the bug "
-                  "([API baseline](/results/tables/baseline.md))."]
+                  "([API baseline](baseline.md))."]
     caught = [c for c in CANDIDATES if cal.get(c, (0, 0))[0] > 0]
     lines += ["", f"Calibration (10 trials per bug on its P release): {len(caught)} of {len(CANDIDATES)} candidate bugs "
-              f"flagged at least once ([table](/results/tables/calibration.md))."]  # root-relative: this text is in README and in results/tables/
+              f"flagged at least once ([table](calibration.md))."]  # relative to results/tables/; rebase() for the README
     return "\n".join(lines) + "\n"
 
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
@@ -351,6 +351,11 @@ def results_block(root, tables, trials, gate):
     return "\n".join(out) + "\n"
 
 
+def rebase(md, prefix="results/tables/"):
+    """A results/tables/ file's relative links, made relative to the repository root (for the README)."""
+    return re.sub(r"\]\((?![a-z]+:|[/#])([^)]+)\)", lambda m: f"]({prefix}{m.group(1)})", md)
+
+
 def fill_readme(text, block, head=None):
     for b, e, body in ((BEGIN, END, block), (HEAD_BEGIN, HEAD_END, head)):
         if body is None:
@@ -376,7 +381,7 @@ def main():
         with open(os.path.join(dest, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     with open(os.path.join(a.root, README), encoding="utf-8") as f:
-        readme = fill_readme(f.read(), block, "\n".join(tables["headline.md"].split("\n")[2:]))  # without its title
+        readme = fill_readme(f.read(), block, rebase("\n".join(tables["headline.md"].split("\n")[2:])))  # without its title
     with open(a.readme_out or os.path.join(a.root, README), "w", encoding="utf-8", newline="\n") as f:
         f.write(readme)
 
