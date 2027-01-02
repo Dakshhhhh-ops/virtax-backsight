@@ -63,7 +63,7 @@ jobs:
   trial:
     name: trial ${{ inputs.row }} ${{ inputs.arm }} ${{ inputs.release }} x${{ inputs.seeds }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 180  # #2398 runs 65 generations a trial; 10 trials of it outlast 90 min
     steps:
       - uses: actions/checkout@v7
         with:
