@@ -109,3 +109,15 @@ rows:
     trigger: "create, pause, plug a 1 GiB block device, hibernate, wake"
     signature: "the hibernate not acked within B (I6a); no fault"
     where: single_node
+  - row: "walk"
+    kind: walk  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rwalk.py, docs/walk.md)
+    title: "Blind random walk: 40 ops a seed, uniform over the phase model's legal ops, no faults"
+    clause: null
+    P: null
+    F: null
+    arm: A0
+    release: 0.1.29
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 (seed lines 0-29), in seed order
+    n_per_arm: 30
+    prediction: docs/walk.md
+    where: single_node

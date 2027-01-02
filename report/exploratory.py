@@ -58,6 +58,28 @@ def arm(root, row, arm_, release, clause, n=None, blocks=None):
     return valid, hits, s1
 
 
+def walk_row(root, r):
+    """The blind random walk (docs/walk.md): no clause of its own, so every clause that fired, per trial."""
+    n, tot, fired = r.get("n_per_arm"), 0, {}
+    line = {sd: i for i, sd in enumerate(read_seeds(os.path.join(root, "prereg", "seeds.txt")))}
+    d = trial_dir(os.path.join(root, "results", "exploratory"), r["row"], r["arm"], r["release"])
+    for f in sorted(glob.glob(os.path.join(d, "*.verdict.json"))):
+        if n and line.get(int(os.path.basename(f).split(".")[0]), n) >= n:
+            continue
+        with open(f, encoding="utf-8") as fh:
+            v = json.load(fh)
+        if v.get("harness_error"):
+            continue
+        tot += 1
+        x = v.get("exploratory")
+        for c in {a["clause"] for a in (v.get("violations") or []) + ((x.get("violations") if isinstance(x, dict) else x) or [])}:
+            fired[c] = fired.get(c, 0) + 1
+    if not tot:
+        return f"| {r['row']} | any | blind walk on {r['release']}: not run | - | - | - | - |"
+    per = ", ".join(f"`{c}` {k}/{tot}" for c, k in sorted(fired.items())) or "none"
+    return f"| {r['row']} | any | blind walk on {r['release']}: {tot} valid trials; clauses that fired: {per} | - | - | - | - |"
+
+
 def build(root: str = ROOT) -> str:
     rows = (T._yaml(os.path.join(root, "prereg", "exploratory.yaml")) or {}).get("rows", [])
     lines = ["# Exploratory rows", "",
@@ -73,6 +95,9 @@ def build(root: str = ROOT) -> str:
              "|---|---|---|---|---|---|---|"]
     for r in rows:
         row, cl = r["row"], r["clause"]
+        if r.get("kind") == "walk":
+            lines.append(walk_row(root, r))
+            continue
         if r.get("P") and r.get("F"):
             n = r.get("n_per_arm")
             vp = hp = 0

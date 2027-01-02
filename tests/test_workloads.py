@@ -265,7 +265,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869", "1992", "2099"])
+                                 "246", "2869", "1992", "2099", "walk"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -281,4 +281,14 @@ def test_every_row_with_a_workload_has_a_reach_predicate():
     from driver.workloads import ROWS
     wl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "driver", "workloads")
     files = {f[1:-3] for f in os.listdir(wl) if f.startswith("r") and f.endswith(".py")}
-    assert files == set(ROWS) and {f"#{r}" for r in ROWS} <= set(reach.ROWS)
+    from driver.workloads import workload
+    with_clause = {r for r in ROWS if workload(r).CLAUSE}  # the blind walk (rwalk.py) has no clause, so no precondition
+    assert files == set(ROWS) and with_clause == set(ROWS) - {"walk"} and {f"#{r}" for r in with_clause} <= set(reach.ROWS)
+
+
+def test_the_blind_walk_is_40_legal_ops_with_no_faults_and_a_stable_hash():
+    from driver.workloads import rwalk
+    for seed in SEEDS:
+        s = generate(seed, "walk")
+        assert len(s["ops"]) == rwalk.N_OPS and s["faults"] == [] and generate(seed, "walk")["schedule_hash"] == s["schedule_hash"]
+    assert generate(SEEDS[0], "walk")["schedule_hash"] != generate(SEEDS[0])["schedule_hash"]  # its own stream, not "generic"
