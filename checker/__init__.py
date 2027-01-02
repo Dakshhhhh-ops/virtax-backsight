@@ -29,7 +29,7 @@ Reading of the schema (docs/history-schema.md), where it leaves a choice open:
 - Optional fields, judged only when present: probe `clock.rtt` (ns, I1b) and
   `host_rt` (I1b reads it in place of `rt` when present),
   probe `echo` / `echo_req` (I6b; only rows that give the probe an echo peer)
-  and driver `args.disk_bytes` (I6b; no producer yet, see i6_settle),
+  and driver `args.disk_bytes` (I6b; an ok create and a grow of the probe disk),
   harness `pool_used` with env `pool_baseline` (I6c).
   `clock.tsc` is raw cycles and is not read.
 """

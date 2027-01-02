@@ -1,6 +1,7 @@
 """#2980 (P 0.1.26 / F 0.1.27, I5): the first getrandom after two machines carry on from one point can be the same
-in both (2 of 48 copies in the report). Trigger: one point, two or three starts from it at once; the probe reads 32
-bytes in its after-start-from-point hook (src=probe kind=entropy)."""
+in both (2 of 48 copies in the report). Trigger: one point, two or three starts from it at once. The hook's sample
+(src=probe kind=entropy) comes after the guest's reseed and cannot show it; the first of each copy's own drawer samples
+(kind=entropy_draw) can (docs/method.md, I5)."""
 
 ROW, CLAUSE, P, F = "2980", "I5", "0.1.26", "0.1.27"
 

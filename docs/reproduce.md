@@ -129,7 +129,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 tar -xf 2051-P.tar -C results/raw && python -m store.history verify results/raw/2051/P
 ```
 
-To recheck everything at once with no download on your machine, run the `recheck` workflow (`.github/workflows/recheck.yml`; from a fork it needs no secrets and no KVM): it downloads releases `campaign-cal`, `campaign-s1` and `exploratory`, checks them against SHA256SUMS, verifies every history against its committed verdict (for an exploratory row, its `exploratory` field too), computes the API baseline (`results/tables/baseline.md`) over calibration and Stage 1, runs the linearizability analysis (`results/tables/linearizability.md`) and the mutators on real Stage 1 recordings (`results/tables/mutation_real.md`):
+To recheck everything at once with no download on your machine, run the `recheck` workflow (`.github/workflows/recheck.yml`; from a fork it needs no secrets and no KVM): it downloads releases `campaign-cal`, `campaign-s1`, `exploratory` and `heldout`, checks them against SHA256SUMS, verifies every history against its committed verdict (for an exploratory row, its `exploratory` field too), computes the API baseline (`results/tables/baseline.md`) over calibration and Stage 1, runs the linearizability analysis (`results/tables/linearizability.md`) and the mutators on real Stage 1 recordings (`results/tables/mutation_real.md`):
 
 ```sh
 gh workflow run recheck.yml -R <your fork>    # then: gh run watch, and the run summary lists the counts

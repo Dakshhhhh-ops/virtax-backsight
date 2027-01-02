@@ -4,6 +4,8 @@ __pycache__/
 .venv/
 results/raw/**/*.jsonl
 results/raw/**/*.jsonl.gz
+results/exploratory/**/*.jsonl.gz
+results/heldout/**/*.jsonl.gz
 dist/
 !results/raw/.keep
 .env

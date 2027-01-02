@@ -1,6 +1,6 @@
 # Recheck every published result from the public releases, with nothing but this repository:
-#   1. download the full histories of releases campaign-cal, campaign-s1 and exploratory and check them against SHA256SUMS;
-#   2. every history must give the verdict committed in results/raw again (python3 -m store.history verify);
+#   1. download the full histories of releases campaign-cal, campaign-s1, exploratory and heldout and check them against SHA256SUMS;
+#   2. every history must give the verdict committed in results/ again (python3 -m store.history verify);
 #   3. the API baseline (report/baseline.py): per row, how many flagged trials had every virtax answer ok;
 #   4. linearizability of the control plane per trial (report/lin_report.py; a separate analysis, no verdict changes);
 #   5. the mutators of tests/mutants.py on clean real Stage 1 F-arm histories (report/mutation_real.py).
@@ -51,11 +51,16 @@ jobs:
           gh release download exploratory -R "$SRC" -D "$d"
           (cd "$d" && sha256sum -c SHA256SUMS)
           for t in "$d"/*.tar; do tar -xf "$t"; done
-          git status --porcelain -- results/raw results/exploratory | grep -v '\.jsonl\.gz$' && {
+          # held-out fixed releases (docs/heldout.md, never counted in Stage 1): tars hold results/heldout/<row>/F/<release>/
+          d=dl/heldout
+          gh release download heldout -R "$SRC" -D "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          for t in "$d"/*.tar; do tar -xf "$t"; done
+          git status --porcelain -- results/raw results/exploratory results/heldout | grep -v '\.jsonl\.gz$' && {
             echo "::error::a release file differs from the verdict or env stamp committed in results/"; exit 1; } || true
       - name: Every history gives its committed verdict again
         run: |
-          python3 -m store.history verify results/raw results/exploratory | tee verify.log | grep -v ': verdict reproduced$' && {
+          python3 -m store.history verify results/raw results/exploratory results/heldout | tee verify.log | grep -v ': verdict reproduced$' && {
             echo "::error::a history does not give its committed verdict"; exit 1; } || true
           echo "$(grep -c ': verdict reproduced$' verify.log) histories give their committed verdicts again" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: API baseline
