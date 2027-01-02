@@ -109,7 +109,8 @@ class FakeCluster:
                                           list=self._disk_list)
         self.network = types.SimpleNamespace(create=self._network_create, remove=lambda n: None)
         self.cluster = types.SimpleNamespace(totals=lambda: types.SimpleNamespace(pool_used=self.pool))
-        self.point = types.SimpleNamespace(remove=self._point_remove, ready=self._point_ready)
+        self.points_removed = set()
+        self.point = types.SimpleNamespace(remove=self._point_remove, ready=self._point_ready, list=self._point_list)
         self.machine = types.SimpleNamespace(create=self._create, capture=self._capture, stop=self._stop,
                                              start=self._start, remove=self._remove, add_service=self._add_service,
                                              list=self._list)
@@ -210,7 +211,12 @@ class FakeCluster:
     def _list(self, *, on=None, phase=None, kind=None, network=None, disk=None, name=None, labels=None, tags=None):
         return [types.SimpleNamespace(id=m, labels=lab) for m, lab in self.labels.items()]
 
+    def _point_list(self, *, of=None, name=None, labels=None, tags=None):
+        return [types.SimpleNamespace(id=p, labels=dict(self.labels.get(m) or {})) for p, m in self.point_of.items()
+                if p not in self.points_removed]
+
     def _point_remove(self, p):
+        self.points_removed.add(p)
         self._tick()
         self._ev(PointRemoved, point=p, of=self.point_of[p])
 

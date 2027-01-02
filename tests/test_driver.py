@@ -143,6 +143,19 @@ def test_cleanup_also_removes_a_machine_that_never_got_a_symbol():
     assert acted == {("stop", "mch_leak"), ("remove", "mch_leak")}
 
 
+def test_cleanup_also_removes_a_point_whose_capture_was_given_up():
+    """walk seed 18077818665282452066 (0.1.29): a capture given up at B became ready after a resume, and its 6 frozen
+    disks stayed in the pool (I6c)."""
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    fake.labels["mch_a"] = {"backsight-lineage": "L1"}
+    fake.labels["mch_b"] = {}
+    fake.point_of.update({"pnt_leak": "mch_a", "pnt_other": "mch_b"})
+    d.cleanup()
+    acted = {(r["op"], r["point"]) for r in rec.records if r["src"] == "driver" and r["machine"] is None}
+    assert acted == {("remove", "pnt_leak")}
+
+
 def test_an_op_on_a_point_a_timed_out_capture_never_made_is_not_sent_and_the_trial_goes_on():
     """#1987 P (run 53160537408): a capture timed out, and the start from its point raised KeyError, voiding the trial."""
     fake = FakeCluster([0.0])

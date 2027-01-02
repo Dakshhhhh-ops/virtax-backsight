@@ -56,6 +56,9 @@ preregistered values, kept by the calibration review below; no run confirmed the
   the held-out runs (#1987 on 0.1.23, [docs/heldout.md](../docs/heldout.md)). No counted result changes: I6c is no
   Stage 1 row's clause, so its two Stage 1 hits (#1987 P on 0.1.19) count for nothing; whether the same cause
   explains them is not checked.
+- `driver/driver.py`: cleanup also removes a point carrying the lineage label that the driver never got an id for: a
+  capture given up at B whose point became ready later (blind walk, seed 18077818665282452066 on 0.1.29, the walk's
+  one I6c hit). No counted result changes: I6c is no Stage 1 row's clause.
 - `driver/driver.py`: making a trial's disks and pulling its boot image is bounded by `PREP_BOUND_S` (300 s), no
   longer by B. It is no op under test, and the boot image's pull outlasted 30 s in 28 of 120 trials of exploratory
   rows #1992 and #2099, each stopped as a harness error before its first op. No verdict changes: a trial that timed

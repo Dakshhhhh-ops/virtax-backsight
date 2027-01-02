@@ -556,6 +556,15 @@ class Driver:
                     n += 1
         except TimeoutError:
             self._renew(self.client)
+        # points whose capture was given up at the deadline: made later ("a point keeps its machine's labels",
+        # docs.virtax.dev concepts/points), their frozen disks would stay in the pool into the next trial (I6c)
+        try:
+            for pt in self._bounded(self.client, self.bound_s, lambda c: c.point.list()):
+                if LINEAGE_LABEL in (getattr(pt, "labels", None) or {}) and pt.id not in known:
+                    self.ids[f"pleak{n}"] = pt.id
+                    n += 1
+        except TimeoutError:
+            self._renew(self.client)
         n = 0
         for sym, real in sorted(self.ids.items()):
             if sym[0] != "m":
