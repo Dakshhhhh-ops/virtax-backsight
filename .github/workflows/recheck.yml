@@ -2,8 +2,9 @@
 #   1. download the full histories of releases campaign-cal and campaign-s1 and check them against SHA256SUMS;
 #   2. every history must give the verdict committed in results/raw again (python3 -m store.history verify);
 #   3. the API baseline (report/baseline.py): per row, how many flagged trials had every virtax answer ok;
-#   4. the mutators of tests/mutants.py on clean real Stage 1 F-arm histories (report/mutation_real.py).
-# Uploads `recheck-<run id>` with results/tables/baseline.md and the verify log. Runs from a fork with no secrets:
+#   4. linearizability of the control plane per trial (report/lin_report.py; a separate analysis, no verdict changes);
+#   5. the mutators of tests/mutants.py on clean real Stage 1 F-arm histories (report/mutation_real.py).
+# Uploads `recheck-<run id>` with the tables these write and the verify log. Runs from a fork with no secrets:
 # the releases are public. It needs no KVM: it only reads the histories.
 name: recheck
 
@@ -56,6 +57,10 @@ jobs:
         run: |
           python3 -m report.baseline
           cat results/tables/baseline.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Linearizability of the control plane
+        run: |
+          python3 -m report.lin_report
+          cat results/tables/linearizability.md >> "$GITHUB_STEP_SUMMARY"
       - name: Mutants on real recordings
         run: |
           python3 -m report.mutation_real --per-arm 10 --draws 3
@@ -65,6 +70,7 @@ jobs:
           name: recheck-${{ github.run_id }}
           path: |
             results/tables/baseline.md
+            results/tables/linearizability.md
             results/tables/mutation_real.md
             results/tables/mutation_real.json
             verify.log
