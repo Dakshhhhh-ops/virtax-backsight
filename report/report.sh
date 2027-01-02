@@ -11,6 +11,7 @@ if [ "${1:-}" = "--write" ]; then
   "$PY" -m report.sequential >/dev/null
   "$PY" -m report.heldout >/dev/null
   "$PY" -m report.exploratory >/dev/null
+  "$PY" -m report.blocks >/dev/null
   exit 0
 fi
 tmp=$(mktemp -d)
@@ -19,6 +20,7 @@ trap 'rm -rf "$tmp"' EXIT
 "$PY" -m report.sequential --out "$tmp/sequential.md" >/dev/null
 "$PY" -m report.heldout --out "$tmp/heldout.md" >/dev/null
 "$PY" -m report.exploratory --out "$tmp/exploratory.md" >/dev/null
+"$PY" -m report.blocks --out "$tmp/blocks.md" >/dev/null
 status=0
 if ! diff -u README.md "$tmp/README.full"; then
   echo "README.md Results section differs from what results/ regenerates" >&2

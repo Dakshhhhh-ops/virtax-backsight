@@ -118,3 +118,12 @@ def test_first_stop_is_the_first_look_below_its_increment():
     assert res["stopped_at"] == 20 and [lk["stop"] for lk in res["looks"]] == [False, True]
     none = first_stop([True] * 47 + [False] * 3, [True] * 45 + [False] * 5, 10, 50, 0.0125)
     assert none["stopped_at"] is None and len(none["looks"]) == 5
+
+
+def test_block_permutation_p_exact_values():
+    from stats.permutation import block_perm_p, min_p
+    assert block_perm_p([1.0] * 5, [0.0] * 5) == min_p(5, 5) == 1 / 252
+    # 1987's P blocks (0, 1, 1, 0.1, 1) against five 0s: 6 of 252 relabellings reach the observed sum of 3.1
+    assert block_perm_p([0.0, 1.0, 1.0, 0.1, 1.0], [0.0] * 5) == 6 / 252
+    assert block_perm_p([0.5, 0.5], [0.5, 0.5]) == 1.0  # every relabelling ties
+    assert block_perm_p([0.0], [1.0]) == 1.0 and block_perm_p([1.0], [0.0]) == 0.5
