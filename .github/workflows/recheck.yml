@@ -25,7 +25,7 @@ defaults:
 jobs:
   recheck:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 330  # the mutators on real recordings take about an hour on one runner
     env:
       GH_TOKEN: ${{ github.token }}
       SRC: ${{ inputs.repo }}
@@ -71,6 +71,7 @@ jobs:
           python3 -m report.mutation_real --per-arm 10 --draws 3
           cat results/tables/mutation_real.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
+        if: always()  # keep the tables the steps before a failure or a timeout wrote
         with:
           name: recheck-${{ github.run_id }}
           path: |
