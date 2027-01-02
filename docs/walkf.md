@@ -113,8 +113,8 @@ the point does not name (the neighbour case in [revised-checker.md](revised-chec
 
 virtax's storage page says each vmm "does exactly those [requests] again when the server is back", and it says nothing
 about machine ops blocking. Reading: a virtax fault on 0.1.29, not the cost of a 2 s outage. The server was back and
-serving other machines while these ops stayed stuck, most often on machines that were paused across the fault. No open
-or closed issue describes it; the nearest, [#2448](https://github.com/boxd-sh/virtax/issues/2448) and
+serving other machines while these ops stayed stuck, most often on machines that were paused across the fault. Reported since as [boxd-sh/virtax#3383](https://github.com/boxd-sh/virtax/issues/3383). Before that, no open
+or closed issue described it; the nearest, [#2448](https://github.com/boxd-sh/virtax/issues/2448) and
 [#2164](https://github.com/boxd-sh/virtax/issues/2164), were fixed in 0.1.24 and 0.1.22. Its cause inside virtax cannot
 be seen from the probe; a worker or storage log from a runner would settle it. See
 [virtax-notes.md](virtax-notes.md) note 20.

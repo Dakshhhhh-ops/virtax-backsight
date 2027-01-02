@@ -134,6 +134,8 @@ about 1 s after, 4 of 30. Being paused across the restart is the main factor.
 
 ## Standalone reproduction
 
+Reported upstream as [boxd-sh/virtax#3383](https://github.com/boxd-sh/virtax/issues/3383), with this script.
+
 `scripts/repro-storehang.py` does the same with nothing but the virtax SDK and `systemctl`, for anyone with a
 one-host install. Each round makes a paused and a running machine, restarts virtax-storage, and asks both to
 hibernate 1 s later. Run on a fresh 0.1.29 install on a GitHub runner (trial.yml with `repro=storehang`, run

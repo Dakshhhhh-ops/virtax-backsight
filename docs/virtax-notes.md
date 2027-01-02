@@ -152,4 +152,5 @@ One finding is left out on purpose: copies started from one point shared their f
   - a hibernate of a machine running at a restart, asked 40 s after it, in 0 of 30.
   None of the 60 stuck ops ever completed. Row storehang2 ([storehang2.md](storehang2.md)) added the other two cases: paused and asked 40 s after, 30 of 30; running and asked about 1 s after, 4 of 30.
 - Reading: found after the fact in walkf, then confirmed by row storehang. It looks like a bug: the storage page says a vmm's requests are done again "when the server is back", and the server was back. The nearest closed issues (#2448, #2164) were fixed in 0.1.24 and 0.1.22. The cause is not visible from the probe.
+- Reported as [boxd-sh/virtax#3383](https://github.com/boxd-sh/virtax/issues/3383) (2 January 2027), with `scripts/repro-storehang.py`.
 - Would help: a fail-fast error, or a documented wait, for ops asked while a worker's storage server restarts, and a vmm that reconnects while paused.
