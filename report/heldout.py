@@ -67,16 +67,21 @@ def build(root: str = ROOT) -> str:
         res = run(root, row, rel, cl, seeds)
         if not res["ran"]:
             pending += 1
-            lines.append(f"| {row} | `{r['clause']}` | {r['F']} | {rel} | - | - | - | - | not run yet |")
+            lines.append(f"| {row} | `{r['clause']}` | {r['F']} | {rel} | - | - | - | - | not run |")
             continue
         n, k = res["valid"], res["hits"]
         bound = f"{clopper_pearson(k, n, 0.90)[1]:.3f}" if n else "-"
         oth = "; ".join(f"{s}: {', '.join(c)}" for s, c in res["other"]) or "none"
-        ok = k == 0 and n > 0
-        held += ok
-        broken += k > 0
-        lines.append(f"| {row} | `{r['clause']}` | {r['F']} | {rel} | {n}/{SEEDS} | {k}/{n} | {bound} | {oth} | "
-                     f"{'held' if ok else '**failed**' if k else 'no valid trial'} |")
+        if k:
+            broken += 1
+            call = "**failed**"
+        elif res["missing"]:  # seeds still to run: no call yet, whatever the trials so far say
+            pending += 1
+            call = "incomplete, 0 so far" if n else "incomplete"
+        else:
+            held += n > 0
+            call = "held" if n else "no valid trial"
+        lines.append(f"| {row} | `{r['clause']}` | {r['F']} | {rel} | {n}/{SEEDS} | {k}/{n} | {bound} | {oth} | {call} |")
         if res["missing"]:
             notes.append(f"{row} on {rel}: {len(res['missing'])} of the first {SEEDS} seeds have no verdict "
                          f"({', '.join(map(str, res['missing']))}).")
@@ -84,7 +89,7 @@ def build(root: str = ROOT) -> str:
     done = len(PLAN) - pending
     lines.append(f"None of the {len(PLAN)} runs has finished." if not done else
                  f"{held} of {done} finished runs held the prediction, {broken} did not"
-                 + (f"; {pending} not run yet." if pending else "."))
+                 + (f"; {pending} not finished." if pending else "."))
     return "\n".join(lines) + "\n"
 
 

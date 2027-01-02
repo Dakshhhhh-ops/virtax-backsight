@@ -34,9 +34,10 @@ def test_heldout_table_scores_each_run_against_the_prediction(tmp_path):
     assert "| 1/20 |" in row["0.1.29#2051"] and "**failed**" in row["0.1.29#2051"]
     assert f"{seeds[3]}: I1b" in row["0.1.29#2051"]
     assert "| 18/20 | 0/18 |" in row["0.1.23#1987"] and f"{seeds[0]}: I1b" in row["0.1.23#1987"]
-    assert "not run yet" in row["0.1.29#1987"] and "not run yet" in row["0.1.29#2447"]
+    assert "incomplete, 0 so far" in row["0.1.23#1987"]
+    assert "not run |" in row["0.1.29#1987"] and "not run |" in row["0.1.29#2447"]
     assert f"2 of the first {H.SEEDS} seeds have no verdict" in text
-    assert text.rstrip().endswith("2 of 3 finished runs held the prediction, 1 did not; 2 not run yet.")
+    assert text.rstrip().endswith("1 of 2 finished runs held the prediction, 1 did not; 3 not finished.")
 
 
 def test_a_void_trial_is_not_valid(tmp_path):
