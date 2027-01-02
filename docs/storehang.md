@@ -130,4 +130,13 @@ cannot be seen from the probe.
 
 The control L differed from E in two ways, its state at the restart and the delay. Row storehang2 measured the two
 missing cases ([storehang2.md](storehang2.md)): paused and asked 40 s after, 30 of 30 time out; running and asked
-about 1 s after, 4 of 30. Being paused across the restart is the cause.
+about 1 s after, 4 of 30. Being paused across the restart is the main factor.
+
+## Across releases (plan, committed before any of its trials)
+
+Which release the hang first appears in. The same schedule (`driver/workloads/rstorehang.py`, unchanged) runs on
+0.1.25, 0.1.26, 0.1.27 and 0.1.28, arm CAL, two blocks of 10 (seed lines 0-19) each. This is descriptive: no bound is
+predicted. Its readout per release is E's and Pz's timeouts against L's, in the same table as on 0.1.29. A release where
+E and Pz time out in most trials has the hang; one where they do not has not. Older releases had other storage bugs
+fixed (#2448 and #2421 in 0.1.24), so a trial that ends for another reason is read from its history, not counted as
+either. Results go under this heading; `results/tables/storehang.md` keeps the 0.1.29 row as the tested claim.

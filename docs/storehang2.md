@@ -126,6 +126,6 @@ With [storehang.md](storehang.md) the four cases are now all measured, each in 3
 | paused | 30/30 time out (storehang E) | 30/30 (P40) |
 | running | 4/30 (R1) | 0/30 (storehang L) |
 
-So being paused across the restart is what leaves the machine stuck, whether the op comes 1 s or 40 s later. A running
+So being paused across the restart is the main factor in the machine being left stuck, whether the op comes 1 s or 40 s later (on one release, one node, with the ops in a fixed order in each trial). A running
 machine asked within about 1.5 s of the restart also sometimes hangs (4 of 30), a smaller effect of its own.
 
