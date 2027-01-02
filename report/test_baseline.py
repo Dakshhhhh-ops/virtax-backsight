@@ -70,3 +70,23 @@ def test_a_bug_is_silent_only_if_every_flagged_trial_on_all_its_bug_arms_was_sil
     assert "for 0 of the 1 bugs flagged, every flagged trial was silent." in baseline.build(root)
     os.remove(os.path.join(root, "results", "raw", "2980", "CAL", "0.1.26", "3.verdict.json"))
     assert "for 1 of the 1 bugs flagged, every flagged trial was silent." in baseline.build(root)
+
+
+def test_exploratory_rows_count_their_own_clause_within_the_committed_window(root):
+    from matrix.seeds import read_seeds
+    seeds = read_seeds(os.path.join(root, "prereg", "seeds.txt"))
+    d = os.path.join(root, "results", "exploratory", "2869", "P", "0.1.25")
+    os.makedirs(d)
+
+    def trial(seed, statuses, clause):
+        with gzip.open(os.path.join(d, f"{seed}.jsonl.gz"), "wt") as f:
+            for i, s in enumerate(statuses):
+                f.write(json.dumps({"src": "driver", "op": "resize", "op_id": f"o{i}", "status": s, "rt": i, "id": f"r{i}"}) + "\n")
+        with open(os.path.join(d, f"{seed}.verdict.json"), "w") as f:
+            json.dump({"harness_error": None, "violations": [],
+                       "exploratory": {"violations": [{"clause": clause}] if clause else []}}, f)
+    trial(seeds[0], ["ok"], "I6g")             # silent
+    trial(seeds[1], ["error:timeout"], "I6g")  # flagged, API saw it
+    trial(seeds[2], ["ok"], None)
+    trial(seeds[30], ["ok"], "I6g")            # past n_per_arm (30): not counted
+    assert baseline.exploratory_rows(root) == ["| #2869 | I6g | P | 0.1.25 | 3 | 1 | 2 | 1 |"]

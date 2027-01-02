@@ -24,3 +24,22 @@ Per valid trial: did any op get an answer other than ok from the virtax API (err
 | #1987 | I3c | F | 0.1.20 | 50 | 0 | 0 | 0 |
 
 On the releases that have the bug: 244 trials flagged, 167 of them while every API answer was ok; for 3 of the 7 bugs flagged, every flagged trial was silent. Without #2980, whose fixed release fires too: 110 of 187 flagged trials silent.
+
+## Exploratory rows
+
+The same count for the rows of prereg/exploratory.yaml (never counted in Stage 1), over each arm's committed seed lines.
+
+| row | row's clause | arm | release | valid trials | API reported an error | Backsight flagged the bug | silent (API all ok) |
+|---|---|---|---|---|---|---|---|
+| #3052 | I6d | CAL | 0.1.26 | 29 | 0 | 29 | 29 |
+| #3052 | I6d | F | 0.1.27 | 28 | 0 | 0 | 0 |
+| #2869 | I6g | P | 0.1.25 | 28 | 0 | 28 | 28 |
+| #2869 | I6g | F | 0.1.26 | 29 | 0 | 0 | 0 |
+| #1992 | I6a | P | 0.1.19 | 25 | 25 | 25 | 0 |
+| #1992 | I6a | F | 0.1.20 | 26 | 26 | 26 | 0 |
+| #2099 | I6a | P | 0.1.21 | 20 | 20 | 20 | 0 |
+| #2099 | I6a | F | 0.1.22 | 21 | 0 | 0 | 0 |
+| #1935 | I6a | P | 0.1.19 | 29 | 29 | 29 | 0 |
+| #1935 | I6a | F | 0.1.20 | 24 | 0 | 0 | 0 |
+| #2398 | I6a | P | 0.1.22 | 29 | 29 | 29 | 0 |
+| #2398 | I6a | F | 0.1.23 | 28 | 0 | 0 | 0 |

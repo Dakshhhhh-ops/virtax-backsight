@@ -58,7 +58,7 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Clause: I6d. A machine in phase `running` that is not held by design must not go more than `tau_frozen` (5 s) without a heartbeat.
 - Counts: 29/29 valid trials on 0.1.26 and 0/28 on 0.1.27, three blocks of 10 per arm (9/9, 10/10, 10/10 against 0/9, 0/10, 0/9). Trial-level p 6.7e-17; block-level p 0.05, the smallest three blocks per arm allow. No Stage 1 clause fired ([exploratory.md](../results/tables/exploratory.md)). The number of blocks was committed after the first block had run.
 - Detail (`results/exploratory/3052/CAL/0.1.26/11812570524597564807.verdict.json`): `mch_f6f9dccba17cc1b958ab silent 30.033 s of running, unheld time between two heartbeats 30.033 s apart`.
-- API alone: not measured, because `baseline.md` covers only ground-truth rows.
+- API alone: every op was answered ok in all 29 flagged trials on 0.1.26 and in all 28 on 0.1.27, so only the guest's view shows it ([baseline.md](../results/tables/baseline.md), exploratory rows).
 - Caveats: three blocks of 10 per arm, so the block-level p (0.05) is the smallest this design allows and the trial-level p assumes independent trials; the number of blocks was committed after the first block had run. The 0.1.26 trials are stored under arm `CAL`, the arm they first ran as; they are this row's bug-release arm. `tau_frozen` was chosen after seeing data. I6d reads arrival times, so a lost heartbeat or a dead probe looks like a frozen guest ([limits.md](limits.md)).
 
 ### #246: capturing a hibernated machine doesn't wake it (a documented promise)
@@ -78,7 +78,7 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Clause: I6g. After a settled resize, the guest's `MemTotal` must be at most the memory the API records.
 - Counts: 28/28 valid trials on 0.1.25 and 0/29 on 0.1.26, three blocks of 10 per arm, the number committed before any trial. Trial-level p 6.7e-17; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)). I1b also fired in one block on each arm (9 of 9 on P, 9 of 9 on F), which points at the runner's clock, not the row.
 - Detail (`results/exploratory/2869/P/0.1.25/10038783008301595578.verdict.json`): `mch_b3b1146505cb7b0257e6 recorded at 256 MiB 35.0 s after a resize asked 256 MiB, while its guest has MemTotal 1213 MiB (8 size records over the record)`.
-- API alone: every op on both arms was answered ok (counted from the histories on release `exploratory`), so only the guest's view shows it.
+- API alone: every op on both arms was answered ok, so only the guest's view shows it ([baseline.md](../results/tables/baseline.md), exploratory rows).
 - Caveats: the clause and the 35 s read were written with the issue's figures in view, and I6g can only see a record that is too small ([limits.md](limits.md)).
 
 ### #2099: pause, plug, hibernate leaves the hibernation hanging

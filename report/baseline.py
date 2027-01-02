@@ -60,6 +60,50 @@ def count(root: str, row: str, arm: str, release: str, clauses: set) -> dict:
     return c
 
 
+def exploratory_rows(root: str) -> list[str]:
+    """The same two questions for the exploratory bug rows (prereg/exploratory.yaml), over each arm's committed window
+    (its first n_per_arm seed lines); hits as report.exploratory counts them (the row's clause, exploratory or Stage 1)."""
+    import glob
+    x = T._yaml(os.path.join(root, "prereg", "exploratory.yaml"))
+    from matrix.seeds import read_seeds
+    line = {sd: i for i, sd in enumerate(read_seeds(os.path.join(root, "prereg", "seeds.txt")))}
+    out, missing = [], []
+    for r in x["rows"]:
+        if not r.get("P") or not r.get("clause"):
+            continue
+        row, n = r["row"].lstrip("#"), r.get("n_per_arm")
+        for arm, rel in (("P", r["P"]), ("CAL", r["P"]), ("F", r["F"])):
+            d = history.trial_dir(os.path.join(root, "results", "exploratory"), row, arm, rel)
+            c = {"n": 0, "api": 0, "ours": 0, "silent": 0}
+            for vp in sorted(glob.glob(os.path.join(d, "*.verdict.json"))):
+                seed = int(os.path.basename(vp).split(".")[0])
+                if n and line.get(seed, n) >= n:
+                    continue
+                with open(vp, encoding="utf-8") as f:
+                    v = json.load(f)
+                if v.get("harness_error"):
+                    continue
+                h = os.path.join(d, f"{seed}.jsonl")
+                if history.stored(h) is None:
+                    missing.append(h)
+                    continue
+                xv = v.get("exploratory")
+                xs = (xv.get("violations") if isinstance(xv, dict) else xv) or []
+                hit = any(a.get("clause") == r["clause"] for a in xs + (v.get("violations") or []))
+                api = api_error(h)
+                c["n"] += 1
+                c["api"] += api
+                c["ours"] += hit
+                c["silent"] += hit and not api
+            if c["n"]:
+                out.append(f"| {r['row']} | {r['clause']} | {arm} | {rel} | {c['n']} | {c['api']} | {c['ours']} | "
+                           f"{c['silent']} |")
+    if missing:
+        raise SystemExit(f"{len(missing)} valid exploratory trials have no history here (first: {missing[0]}); "
+                         "download release `exploratory` first")
+    return out
+
+
 def build(root: str = ROOT) -> str:
     arms, gt = arm_rows(root)
     lines = ["# API baseline: virtax's own answers vs Backsight", "",
@@ -95,6 +139,12 @@ def build(root: str = ROOT) -> str:
         ks = sum(per_row[r][1] for r in per_row if r not in fires_on_fix)
         lines[-1] += (f" Without {', '.join(sorted(fires_on_fix))}, whose fixed release fires too: {ks} of {kf} flagged "
                       "trials silent.")
+    ex = exploratory_rows(root)
+    if ex:
+        lines += ["", "## Exploratory rows", "", "The same count for the rows of prereg/exploratory.yaml (never counted in "
+                  "Stage 1), over each arm's committed seed lines.", "",
+                  "| row | row's clause | arm | release | valid trials | API reported an error | Backsight flagged the "
+                  "bug | silent (API all ok) |", "|---|---|---|---|---|---|---|---|"] + ex
     return "\n".join(lines) + "\n"
 
 
