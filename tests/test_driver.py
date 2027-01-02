@@ -240,6 +240,76 @@ def test_a_create_without_probe_grow_early_makes_no_image_disk_and_records_no_pr
     assert not fake.made and "probe_grow" not in o0["args"] and o0["args"]["disk_bytes"] == PROBE_DISK_BYTES
 
 
+def _two_points_then_start(fake, **start_args):
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create", data_disks=1)
+    pm.apply("capture", "m0")
+    pm.apply("capture", "m0", after_s=10.0)
+    pm.apply("start_from_point", point="p1", **start_args)
+    d.run({"ops": pm.ops})
+    return d, ops_of(rec)
+
+
+def _sources(fake, m):
+    """{block name: the disk its copy was made from} of machine m, the boot included."""
+    return {x.name: fake.copied_from[x.disk] for x in fake.devices_of[m] if hasattr(x, "disk")}
+
+
+def test_probe_disk_from_gives_the_probe_a_copy_of_the_earlier_points_disk_and_every_other_block_the_points_own():
+    """#2088: on 0.1.21 the start is answered ok over the earlier point's `backsight` disk; on 0.1.22 it is refused
+    (point_disks = "own"), an outcome recorded as the op's status."""
+    fake = FakeCluster([0.0])
+    _, o = _two_points_then_start(fake, probe_disk_from="p0")
+    p0, p1 = (fake.points[o[k]["point"]] for k in ("o1", "o2"))
+    own = {x.name: x.disk for x in p1.disks}
+    child = o["o3"]["machine"]
+    assert o["o3"]["status"] == "ok" and o["o3"]["args"]["probe_disk_from"] == "p0"
+    assert _sources(fake, child) == {**{n: own[n] for n in ("data0",)},
+                                     "backsight": next(x.disk for x in p0.disks if x.name == "backsight")}
+    assert _sources(fake, child)["backsight"] != own["backsight"]
+    fake = FakeCluster([0.0])
+    fake.point_disks = "own"
+    _, o = _two_points_then_start(fake, probe_disk_from="p0")
+    assert o["o3"]["status"] == "error:VirtaxError" and o["o3"]["machine"] is None
+
+
+def test_probe_disk_from_names_the_earlier_point_as_a_need():
+    from driver.driver import needs
+    pm = PhaseModel(1)
+    pm.apply("create")
+    pm.apply("capture", "m0")
+    pm.apply("capture", "m0")
+    plain = pm.apply("start_from_point", point="p1")
+    wrong = pm.apply("start_from_point", point="p1", probe_disk_from="p0")
+    assert needs(plain) == ["p1"] and needs(wrong) == ["p1", "p0"]
+
+
+def test_a_start_from_point_without_probe_disk_from_is_made_over_the_points_own_disks_only():
+    fake = FakeCluster([0.0])
+    fake.point_disks = "own"  # 0.1.22 takes it: every block, the boot included, is a copy of the point's own disk
+    _, o = _two_points_then_start(fake)
+    p1 = fake.points[o["o2"]["point"]]
+    assert o["o3"]["status"] == "ok" and "probe_disk_from" not in o["o3"]["args"]
+    assert _sources(fake, o["o3"]["machine"]) == {x.name: x.disk for x in p1.disks if x.name != "boot"}
+    assert fake.copied_from[fake.start_of[o["o3"]["machine"]]] == next(x.disk for x in p1.disks if x.name == "boot")
+
+
+def test_most_memory_creates_the_machine_with_most_and_a_create_without_it_gives_none():
+    """#2027: `most` is given only by a create with args.most_memory; no other create gives it, as before."""
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create", cpus=1, memory=256 << 20, most_memory=2 << 30)
+    pm.apply("create", cpus=1, memory=256 << 20)
+    d.run({"ops": pm.ops})
+    o = ops_of(rec)
+    most = fake.most_of[o["o0"]["machine"]]
+    assert type(most).__name__ == "MostGiven" and (most.memory, most.cpus) == (2 << 30, None)
+    assert fake.most_of[o["o1"]["machine"]] is None and "most_memory" not in o["o1"]["args"]
+    assert o["o0"]["status"] == o["o1"]["status"] == "ok"
+
+
 def test_an_op_naming_a_symbol_no_op_tried_to_make_is_a_schedule_error():
     fake = FakeCluster([0.0])
     d, rec = driver(fake)

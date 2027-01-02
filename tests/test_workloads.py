@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r1992, r2099, r2398, r246, r2847, r2051, r2726, r2869, r3052
+from driver.workloads import r1992, r2027, r2088, r2099, r2398, r246, r2847, r2051, r2726, r2869, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -238,7 +238,7 @@ def test_2099_pauses_plugs_then_hibernates_and_wakes(seed):
     assert ops[2]["args"]["disk_size"] == 1 << 30
 
 
-@pytest.mark.parametrize("mod", [r1992, r2099, r2398, r2847])
+@pytest.mark.parametrize("mod", [r1992, r2099, r2398, r2847, r2088, r2027])
 def test_1992_and_2099_are_exploratory_rows_with_a_fixed_n(mod):
     import yaml
     from matrix import runner
@@ -277,7 +277,8 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869", "1992", "2099", "1935", "2398", "2847", "walk", "walkf"])
+                                 "246", "2869", "1992", "2099", "1935", "2398", "2847", "2088", "2027", "walk",
+                                 "walkf"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -336,12 +337,12 @@ def test_the_faulted_walk_draws_both_kinds_and_every_count():
 
 def test_adding_the_faulted_walk_changes_no_other_rows_schedule():
     """tests/fixtures/schedule_hashes.json: every row's hash at seeds 0, 1 and 7, taken before rwalkf.py existed; rows
-    added since (walkf, 2847) are not in it, so adding them changed no earlier row's schedule."""
+    added since (walkf, 2847, 2088, 2027) are not in it, so adding them changed no earlier row's schedule."""
     import json
     from driver.workloads import ROWS
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "schedule_hashes.json"), encoding="utf-8") as f:
         before = json.load(f)
-    assert set(before) == set(ROWS) - {"walkf", "2847"}
+    assert set(before) == set(ROWS) - {"walkf", "2847", "2088", "2027"}
     assert {r: [generate(s, r)["schedule_hash"] for s in (0, 1, 7)] for r in before} == before
 
 
@@ -373,3 +374,31 @@ def test_2847_is_one_create_whose_probe_disk_is_grown_while_it_is_made(seed):
     assert o["op"] == "create" and s["faults"] == [] and "disk_bytes" not in o["args"]
     assert grow in {(2 << 30) + k * r2847.MiB for k in (0, 256, 512)} and grow > PROBE_DISK_BYTES
     assert generate(seed, "2847")["schedule_hash"] == s["schedule_hash"]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2088_starts_from_the_later_of_two_points_over_the_earlier_points_probe_disk_then_over_its_own(seed):
+    s = generate(seed, "2088")
+    ops = s["ops"]
+    assert [o["op"] for o in ops] == ["create", "capture", "capture", "start_from_point", "start_from_point"]
+    early, late = ops[1]["point"], ops[2]["point"]
+    assert early != late and ops[1]["machine"] == ops[2]["machine"] == "m0" and s["faults"] == []
+    assert r2088.GAP_S[0] <= ops[2]["args"]["after_s"] <= r2088.GAP_S[1]
+    wrong, control = ops[3], ops[4]
+    assert wrong["point"] == control["point"] == late and wrong["args"]["probe_disk_from"] == early
+    assert "probe_disk_from" not in control["args"] and wrong["machine"] != control["machine"]
+    assert generate(seed, "2088")["schedule_hash"] == s["schedule_hash"]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2027_a_machine_with_most_is_grown_filled_and_shrunk_once_with_its_record_read_after_B(seed):
+    import yaml
+    create, grow, shrink = generate(seed, "2027")["ops"]
+    assert create["op"] == "create" and create["args"]["most_memory"] == r2027.MOST == 2 << 30
+    assert (create["args"]["cpus"], create["args"]["memory"]) == (1, r2027.MEMORY)
+    assert grow["op"] == "resize" and grow["args"]["memory"] == r2027.MOST and "read_after_s" not in grow["args"]
+    assert shrink["op"] == "resize" and shrink["args"]["memory"] == r2027.MEMORY
+    assert shrink["args"]["exec_before"] == r2027.HELD and "remount" in r2027.HELD[0]
+    assert sum(int(c.split("count=")[1].split()[0]) for c in r2027.HELD[1:]) == r2027.HELD_MIB
+    B = yaml.safe_load(open(os.path.join(PREREG, "prereg.yaml"), encoding="utf-8"))["B"]
+    assert shrink["args"]["read_after_s"] > B  # I6g judges only a read at least B after the answer

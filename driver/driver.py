@@ -31,7 +31,8 @@ disk made from the trial image and grown before it is ready (Driver._probe_grow_
 given a device for every device of the point, by name ("A fork matches its devices to the point's by name, and refuses anything else",
 docs.virtax.dev/build/fork.md): the driver copies each frozen disk of the point and gives it under its name (so the
 child's `backsight` block is a copy of the parent's log as of the point), and a net device of the same name on the
-same network.
+same network; a start_from_point with args.probe_disk_from (#2088) copies instead the `backsight` disk of that earlier
+point, so the point's memory runs over an older log.
 
 Lineage. BACKSIGHT_LINEAGE goes in the env at create, and the same lineage in the config of the guest service
 `backsight` ({"lineage": L}), which the probe's guest service writes for the probe to tag with (probe/src/guest.rs).
@@ -85,6 +86,8 @@ def needs(o: dict) -> list:
         syms = [] if op == "create" else [o["machine"]]
     if op in ("grow", "plug"):
         syms.append(a["disk"])
+    if a.get("probe_disk_from"):  # row #2088: the earlier point the probe's block is copied from
+        syms.append(a["probe_disk_from"])
     if isinstance(a.get("on"), str) and a["on"].startswith("same_as:"):
         syms.append(a["on"].split(":", 1)[1])
     return [s for s in syms if s is not None]
@@ -421,11 +424,12 @@ class Driver:
             devices.append(vx.BlockDevice(disk=disk.id, name=name, mount_at=args.get("mount_at")))
         return devices
 
-    def _from_point(self, client, p, sym: str, lineage: str, on=None):
+    def _from_point(self, client, p, sym: str, lineage: str, on=None, frozen_from=None):
         """A machine from point p (ready): a copy of each of its frozen disks under the same name, the boot copy as
-        the start, and a net device for each of its net devices, on the same network (docs.virtax.dev/build/fork.md)."""
+        the start, and a net device for each of its net devices, on the same network (docs.virtax.dev/build/fork.md).
+        frozen_from (row #2088): {block name: frozen disk id} copied in place of p's own disk of that name."""
         vx = _virtax()
-        frozen = {d.name: d.disk for d in p.disks}
+        frozen = {d.name: d.disk for d in p.disks} | (frozen_from or {})
         copies, devices = {}, []
         for name, disk in sorted(frozen.items()):
             copies[name] = client.disk.copy(disk, name=f"backsight-{sym}-{name}", labels=DISK_LABEL, wait=True)
@@ -483,6 +487,8 @@ class Driver:
         if a.get("echo"):
             env[ECHO_ENV] = self._echo()
         kw = {k: a[k] for k in ("cpus", "stop_signal") if k in a}
+        if "most_memory" in a:  # row #2027: room to grow its memory while it runs; no other create gives `most`
+            kw["most"] = vx.MostGiven(memory=a["most_memory"])
         if "memory" in a:
             kw["memory"] = self._memory(client, a["memory"])
         if "on" in a:
@@ -498,7 +504,12 @@ class Driver:
         p = client.point.ready(self.ids[o["point"]])
         if p.failed:
             return p, None, p.id
-        r = self._from_point(client, p, o["machine"], a["lineage"], self._on(client, a["on"]) if "on" in a else None)
+        frozen_from = None
+        if "probe_disk_from" in a:  # row #2088: the probe's block from an earlier point of the same machine
+            q = client.point.ready(self.ids[a["probe_disk_from"]])
+            frozen_from = {PROBE_DISK: next(d.disk for d in q.disks if d.name == PROBE_DISK)}
+        r = self._from_point(client, p, o["machine"], a["lineage"], self._on(client, a["on"]) if "on" in a else None,
+                             frozen_from)
         return r, self._arrived_id(o["machine"], r), p.id
 
     def _capture(self, client, o):

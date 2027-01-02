@@ -283,16 +283,48 @@ def r2869(ix):
     give back, read settled. Counts ok resizes r with a record read at least B after the answer (the read I6g judges)
     followed, before the next op on m, by a size record of m whose mem_bytes exceeds the memory asked (the guest kept
     more than the shrink asked, on either release)."""
-    n = 0
-    for r in ix.ops:
-        a = r.get("args") or {}
-        if r["op"] != "resize" or not ok(r) or a.get("t_read") is None or a.get("read_memory") is None \
-                or a.get("memory") is None or a["t_read"] - r["t_ack"] < ix.B:
-            continue
-        hi = ix.next_op_t(r)
-        n += any(s.get("machine") == r["machine"] and a["t_read"] <= s.get("host_rt", s["rt"]) < hi
-                 and (s.get("mem_bytes") or 0) > a["memory"] for s in ix.probe["size"])
-    return n
+    return sum(_kept_shrink(ix, r) for r in ix.ops)
+
+
+def _kept_shrink(ix, r):
+    """r is an ok resize read at least B after its answer, and a size record of its machine after that read and
+    before the next op shows the guest kept more memory than r asked."""
+    a = r.get("args") or {}
+    if r["op"] != "resize" or not ok(r) or a.get("t_read") is None or a.get("read_memory") is None \
+            or a.get("memory") is None or a["t_read"] - r["t_ack"] < ix.B:
+        return False
+    hi = ix.next_op_t(r)
+    return any(s.get("machine") == r["machine"] and a["t_read"] <= s.get("host_rt", s["rt"]) < hi
+               and (s.get("mem_bytes") or 0) > a["memory"] for s in ix.probe["size"])
+
+
+def r2027(ix):
+    """#2027 (I6g, exploratory) "grow a machine made with `most`, fill /dev/shm, shrink it; read the record 35 s after
+    the answer": r2869's count (a settled shrink the guest could not give back, on either release) restricted to
+    machines whose ok create gave `most` (args.most_memory, driver/driver.py _create), the machines #2027 is about;
+    a machine made without `most` is #2869's situation, not this one."""
+    most = {o["machine"] for o in ix.ops if o["op"] == "create" and ok(o) and "most_memory" in (o.get("args") or {})}
+    return sum(r.get("machine") in most and _kept_shrink(ix, r) for r in ix.ops)
+
+
+def r2088(ix):
+    """#2088 (I3c, exploratory) "start from the later of two points with the probe's block copied from the earlier":
+    counts disk_read records carrying m_s > 0 (the readback I3c judges, after the copy ran from memory) of the lineage
+    of an ok start_from_point whose args.probe_disk_from names a point an ok capture made before the capture of the
+    start's own point was asked, so the disk given holds an older log than the memory. Only the order of the two
+    captures is checked, not that the probe flushed between them, so a gap with no flush would be counted too."""
+    cap = {}
+    for o in ix.ops:
+        if o["op"] in ("capture", "fork") and ok(o) and o.get("point") is not None:
+            cap.setdefault(o["point"], o)
+    older = set()
+    for o in ix.ops:
+        a = o.get("args") or {}
+        early, late = cap.get(a.get("probe_disk_from")), cap.get(o.get("point"))
+        if o["op"] == "start_from_point" and ok(o) and a.get("lineage") is not None and early is not None \
+                and late is not None and early["t_ack"] < late["t_req"]:
+            older.add(a["lineage"])
+    return sum(1 for r in ix.probe["disk_read"] if (r.get("m_s") or 0) > 0 and r.get("lineage") in older)
 
 
 def settled_clock(ix):
@@ -321,7 +353,7 @@ ROWS = {
     "#3073": ("I6a'", r3073), "#3140": ("I4c", r3140), "#2017/#2057": ("I3a", r2017),
     "#3052": ("I6d", r3052), "#246": ("I6e", r246), "#2869": ("I6g", r2869),
     "#1992": ("I6a", r1992), "#2099": ("I6a", r2099), "#1935": ("I6a", r1935), "#2398": ("I6a", r2398),
-    "#2847": ("I6b", r2847),
+    "#2847": ("I6b", r2847), "#2088": ("I3c", r2088), "#2027": ("I6g", r2027),
 }
 STAGES = {"#2979": (("a machine's own echo flow got a reply", "address re-used after a remove",
                       "re-used and the new machine heartbeat", "all three"), r2979_stages)}

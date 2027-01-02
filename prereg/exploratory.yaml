@@ -157,6 +157,40 @@ rows:
     trigger: "the probe's disk made from the trial image, not waited for, grown at once to 2 to 2.5 GiB (driver arg probe_grow_early), then waited for and given to a new machine"
     signature: "a settled `size` record below the size the grow was answered with (P: the image's size); no fault"
     where: single_node
+  - row: "#2088"
+    issues: [2088]
+    url: https://github.com/boxd-sh/virtax/issues/2088
+    title: "`vx machine create --point` accepts unrelated or smaller disks and causes silent data corruption"
+    closed_at: 2026-12-26T18:13:01Z
+    clause: I3c
+    P: 0.1.21
+    F: 0.1.22
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.22]
+    P_evidence: "issue opened 2026-12-25T11:05Z, before 0.1.21 (2026-12-25T11:51Z), on 0.1.20; maintainer 2026-12-25: 'confirmed, in every release ... Tests of our own are accepted today with an unrelated disk as the boot, a copy of an earlier point's disk, a copy grown since, and a copy written since', and the refusal at the control node 'follows in the release after 0.1.21'; v0.1.21 has no `own_disks` or `point_disks_refused` in control/ or cluster/ (cluster/src/apply.rs `lines_up` compares names and kinds only); closed 'Fixed in 0.1.22'; 0.1.22 notes: 'A machine is made from a point only over that point's own disks: a copy of the point's disk, or the very disk the point was taken of. Any other disk is refused, naming the block. (#2088)'"
+    P_caveat: "the reporter ran 0.1.20; P 0.1.21 rests on the tag's source and the maintainer's 'in every release'. The bug is a wrong input accepted: the driver gives the probe's block a copy of the earlier point's disk on purpose"
+    F_caveat: "F refuses the start at the control node (v0.1.22 control/bin/src/machine.rs `own_disks`, no rules change); the refused start is an outcome, so the trial is valid and nothing is judged against a copy that never ran"
+    trigger: "create; capture (waited) after 3 to 5 s; capture again 8 to 12 s later; start from the later point with the probe's `backsight` block copied from the earlier point's disk (driver arg probe_disk_from); control: start from the later point over its own disks"
+    signature: "the copy's readback prefix_end below the m_s its memory carries (I3c; I3a sees the same gap against the parent's flushes); every op answered ok on P; no fault"
+    where: single_node
+  - row: "#2027"
+    issues: [2027]
+    url: https://github.com/boxd-sh/virtax/issues/2027
+    title: "vx machine resize --memory shrink drops shape.memory and worker memoryGiven before virtio_mem unplugs"
+    closed_at: 2026-12-26T18:12:05Z
+    clause: I6g
+    P: 0.1.21
+    F: 0.1.22
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.22]
+    P_evidence: "issue opened 2026-12-24T19:58Z on 0.1.20; maintainer on 0.1.21's release: 'The first part is released in 0.1.21: a shrink the guest cannot follow is given up when its wait ends ... What the cluster records as the machine's size still being what was asked follows in a later release; this stays open for it'; v0.1.21 worker/bin/src/work/alter.rs `resize` sets only `running.altered.asked`, no `Reached` change; closed 'Fixed in 0.1.22'; 0.1.22 notes: 'A machine's memory in the record is what it reached when its guest kept some back. (#2027)'"
+    P_caveat: "the reporter ran 0.1.20; P 0.1.21 rests on the maintainer's words on 0.1.21's release and the tag's source"
+    F_caveat: "a rules 11 line (v0.1.22 alter.rs `tell_reached`, gated on `rules::eleventh_number`): it holds on a new cluster, which is raised to its build's newest rules at once, not on one upgraded from 0.1.21 within its raise hour. Same clause as #2869 (no `most`, P 0.1.25), another code path and release"
+    trigger: "create 1 CPU, 256 MiB, most 2 GiB (driver arg most_memory); resize to 2 GiB; remount /dev/shm and write 1,300 MiB of /dev/urandom into it; resize to 256 MiB; read the record 35 s after the answer"
+    signature: "record read >= B after the shrink below the guest's MemTotal (P: 256 MiB against more than 1.3 GiB); both resizes answered ok; no fault"
+    where: single_node
   - row: "walk"
     kind: walk  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rwalk.py, docs/walk.md)
     title: "Blind random walk: 40 ops a seed, uniform over the phase model's legal ops, no faults"

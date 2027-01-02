@@ -84,6 +84,14 @@ preregistered values, kept by the calibration review below; no run confirmed the
   size) and `args.disk_bytes` is the size the grow was answered with, or the made size when it was refused. No op
   without the arg changes: such a create still gets a fresh `PROBE_DISK_BYTES` disk and records no `probe_grow`, and
   no other row sets the arg, so every other schedule and its hash is as before (`tests/fixtures/schedule_hashes.json`).
+- `driver/driver.py`: two args for exploratory rows #2088 and #2027 (`driver/workloads/r2088.py`, `r2027.py`,
+  `exploratory.yaml`). A start_from_point arg `probe_disk_from: <point>`: the probe's `backsight` block is a copy of that
+  earlier point's frozen disk in place of the started point's own, every other block as before; the earlier point is
+  one of the op's needs, so an op whose earlier capture never made it is recorded `not_sent`. A create arg
+  `most_memory: <bytes>`: the machine is made with `most` (MostGiven(memory=...)), room to grow its memory while it
+  runs. No op without the args changes: a start_from_point still copies the point's own disks, a create still gives no
+  `most`, and no other row sets either arg, so every other schedule and its hash is as before
+  (`tests/fixtures/schedule_hashes.json`).
 - `matrix/plan.py` merge skips unfinished attempts (a history with no verdict) and refuses a plain history beside a
   gzipped one; `scripts/publish-histories.sh` packs only the stage's own arms. Both change how results are
   collected, not what they are: the recheck workflow (run 53200103093) verified all 500 published histories against

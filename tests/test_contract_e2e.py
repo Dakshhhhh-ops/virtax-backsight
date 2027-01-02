@@ -111,6 +111,10 @@ class FakeCluster:
         # #2847: a disk from an image is made (ready) at its first disk.ready; 0.1.25 then sets the image's size over
         # an earlier grow, 0.1.26 refuses a grow of a disk not ready yet (grow_unready = "refuse")
         self.image_size, self.grow_unready, self.made = 1 << 30, "lost", {}
+        # #2088: each copy's source disk; 0.1.21 takes any disk for a point's block, 0.1.22 refuses one that is not a
+        # copy of the point's own disk of that name (point_disks = "own")
+        self.copied_from, self.point_disks = {}, "any"
+        self.most_of, self.start_of = {}, {}  # #2027: the `most` each machine was created with; #2088: its boot disk
         self.network = types.SimpleNamespace(create=self._network_create, remove=lambda n: None)
         self.cluster = types.SimpleNamespace(totals=lambda: types.SimpleNamespace(pool_used=self.pool))
         self.points_removed = set()
@@ -154,7 +158,9 @@ class FakeCluster:
         return self._new_disk(labels)
 
     def _disk_copy(self, disk, *, name=None, labels=None, tags=None, wait=False):
-        return self._new_disk(labels)
+        d = self._new_disk(labels)
+        self.copied_from[d.id] = disk
+        return d
 
     def _disk_from_image(self, image, *, credentials=None, architecture=None, name=None, labels=None, tags=None,
                          wait=False):
@@ -190,9 +196,16 @@ class FakeCluster:
             want = {d.name for d in self.devices_of[self.point_of[start[1]]]}
             if {d.name for d in devices} != want:
                 raise VirtaxError(f"the point has devices {sorted(want)}, not {sorted(d.name for d in devices)}")
+            if self.point_disks == "own":
+                own = {d.name: d.disk for d in self.points[start[1]].disks}
+                given = [("boot", start[2])] + [(d.name, d.disk) for d in devices if hasattr(d, "disk")]
+                bad = sorted(n for n, disk in given if self.copied_from.get(disk) != own.get(n))
+                if bad:
+                    raise VirtaxError(f"not a copy of the point's own disk: {bad}")
         m = f"mch_{self.n['m']}"
         self.n["m"] += 1
         self.devices_of[m] = devices
+        self.most_of[m], self.start_of[m] = most, start[-1]
         self.services_of[m] = services if start[0] == "oci" else self.services_of[self.point_of[start[1]]]
         self.labels[m] = dict(labels or {})
         self._ev(MachineCreated, machine=m)
@@ -307,7 +320,8 @@ def _sdk_type(name, *fields):
 FAKE_SDK = types.SimpleNamespace(VirtaxError=VirtaxError,
                                  NetDevice=_sdk_type("NetDevice", "network", "name", "address", "egress", "names"),
                                  BlockDevice=_sdk_type("BlockDevice", "disk", "name", "mount_at"),
-                                 UsesService=_sdk_type("UsesService", "service", "config"))
+                                 UsesService=_sdk_type("UsesService", "service", "config"),
+                                 MostGiven=_sdk_type("MostGiven", "cpus", "memory"))
 
 
 def build_trial(tmp_path, lost_flushed_write):

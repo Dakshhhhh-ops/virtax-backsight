@@ -296,3 +296,34 @@ def test_2847_a_grow_answered_ok_while_the_probe_disk_was_still_made():
     assert count(reach.r2847, h(answer_ready=True)) == 0  # the grow came after the disk was made: kept on both arms
     assert count(reach.r2847, h(status="error:VirtaxError.NotReady")) == 0  # F: refused
     assert count(reach.r2847, h(grown=False)) == 0
+
+
+def test_2088_a_readback_of_a_copy_started_over_an_earlier_points_probe_disk():
+    def h(status="ok", early="p0", late_t=10.0, m_s=5):
+        g = H()
+        g.op("capture", "m1", 1.0, 1.01, point="p0")
+        g.op("capture", "m1", late_t, late_t + 0.01, point="p1")
+        g.op("start_from_point", "m2", 12.0, 12.5, point="p1", status=status,
+             args={"lineage": "L2", **({"probe_disk_from": early} if early else {})})
+        g.pr("disk_read", 13.0, m="m2", L="L2", prefix_end=3, m_s=m_s, valid=True)
+        return g
+    assert reach.ROWS["#2088"] == ("I3c", reach.r2088)
+    assert count(reach.r2088, h()) == 1
+    assert count(reach.r2088, h(status="error:VirtaxError")) == 0  # F: refused, no copy ran
+    assert count(reach.r2088, h(early=None)) == 0  # the control start, over the point's own disks
+    assert count(reach.r2088, h(late_t=0.5)) == 0  # the disk's point is not the earlier one
+    assert count(reach.r2088, h(m_s=0)) == 0  # a readback that carried no memory is not the one I3c judges
+
+
+def test_2027_a_settled_shrink_of_a_machine_made_with_most():
+    def h(most=True, guest_mem=1000):
+        g = H()
+        g.op("create", "m1", 0.0, 0.5, args={"lineage": "L", **({"most_memory": 2048} if most else {})})
+        g.op("resize", "m1", 1.0, 2.0, args={"memory": 256, "read_memory": 256, "t_read": 37.0})
+        g.pr("size", 38.0, mem_bytes=guest_mem, disk_bytes=0)
+        return g
+    assert reach.ROWS["#2027"] == ("I6g", reach.r2027)
+    assert count(reach.r2027, h()) == 1
+    assert count(reach.r2027, h(guest_mem=200)) == 0  # the guest gave it back
+    assert count(reach.r2027, h(most=False)) == 0  # no `most`: #2869's situation
+    assert count(reach.r2869, h()) == count(reach.r2869, h(most=False)) == 1  # r2869 counts either, as before
