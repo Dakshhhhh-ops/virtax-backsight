@@ -1,0 +1,33 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 13815116 ns from its deadline",
+      "record_ids": [
+        "r64"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (25856, 25856) outside window [14080, 512]",
+      "record_ids": [
+        "r2833",
+        "r2771"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r2928"
+      ]
+    }
+  ]
+}

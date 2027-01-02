@@ -1,0 +1,35 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (493056, 493056) outside window [482816, 512]",
+      "record_ids": [
+        "r7798",
+        "r7777"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (494080, 494080) outside window [482816, 512]",
+      "record_ids": [
+        "r11131",
+        "r7777"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_69282f422f135b10f141 and mch_e48af83db7269fe88ecd from point pnt_2deeb3c35dd2814f61c4 share their first getrandom draw",
+      "record_ids": [
+        "r11065",
+        "r7733"
+      ]
+    }
+  ]
+}

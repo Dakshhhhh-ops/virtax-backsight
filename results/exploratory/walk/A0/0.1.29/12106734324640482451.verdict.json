@@ -1,0 +1,27 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I5",
+      "detail": "machines mch_2db08f28929f24366cfa and mch_301cc29f9bc695c5cefc from point pnt_05105f704eeb43e41e41 share their first getrandom draw",
+      "record_ids": [
+        "r19989",
+        "r13144"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_2db08f28929f24366cfa and mch_7391b0a139d204807618 from point pnt_05105f704eeb43e41e41 share their first getrandom draw",
+      "record_ids": [
+        "r19989",
+        "r7863"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2c",
+      "detail": "region after wake is older (188160) than reported g 246272",
+      "record_ids": [
+        "r25654",
+        "r26175"
+      ]
+    }
+  ]
+}

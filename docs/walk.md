@@ -19,4 +19,40 @@ and put in one of three kinds: a virtax behaviour against its documented promise
 false alarm (a clause too tight for legal behaviour). A clause that fires is not a bug until its history says which.
 The table is [results/tables/exploratory.md](../results/tables/exploratory.md) (row `walk`).
 
-Results: below, once the runs finish.
+## Results
+
+30 trials on 0.1.29 (runs 53279255199, 53279262991, 53279271025); 4 stopped as harness errors before their first op
+(the boot image's pull outlasted the 30 s the driver then allowed, since fixed: `PREP_BOUND_S` in `driver/driver.py`).
+Histories: release [exploratory](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/exploratory)
+(walk-A0.tar); verdicts in `results/exploratory/walk/A0/0.1.29/`.
+
+**The prediction failed.** Eight clauses fired, and 24 of the 26 valid trials carry at least one checker false
+alarm. Every hit was read in its history and sorted. One cause is a virtax behaviour against its promise; one is a
+harness fault; the rest are the checker judging legal behaviour that the known-bug triggers never produced.
+
+| clause | trials | cause | kind |
+|---|---|---|---|
+| I5 | 8 | copies started from one point share their first random draw (46 of 69 copies; 10 of the 11 pairs from a fork's point): the behaviour seen on 0.1.27 after #2980's fix, still on 0.1.29 | virtax, against its promise |
+| I6c | 1 | a point whose capture the driver gave up at B became ready later; cleanup did not know its id and left its 6 frozen disks in the pool | harness (fixed: cleanup now removes labelled points it has no id for) |
+| I1b | 14 | after a cold boot (a create, or a start after a stop) the guest's wall clock is a fixed 8 to 67 ms behind; virtax promises a set clock only after a start from a point or a resume. Copies never restarted stayed inside the bound (at most 39 ms) | checker false alarm |
+| I3d | 14 | a copy whose point was cut before its parent's probe finished its first disk open reports `fresh` then `existing` on the same disk, read as a blank disk; a capture marks memory and disks at one moment, so this is legal | checker false alarm |
+| I2b | 14 | the window mixes canary reports across boots of one lineage (a stop and start restarts the counter), judges reads after a wake as the copy's cut, or counts a resent line of another machine; plus 7 hits from paused or hibernated parents, the #246 class | checker false alarm |
+| I6a | 6 | a capture or fork of a paused machine after a plug made while it was paused waits until the machine leaves pause, as the points docs say; the walk never resumed it within B | checker false alarm |
+| I1d | 4 | a capture or grow of a hibernated machine ends the hold before the wake (2); a copy reusing a removed machine's address tagged as the old machine by the host service (1, harness); a timer 10 ms late during a graceful stop (1, unresolved) | mostly checker false alarm |
+| I2c | 1 | `g_before` reads the canary counter of an earlier boot of the same lineage | checker false alarm |
+
+**What this says about Backsight.** The preregistered checker is exact on the situations its rows were written for
+(0 of 97 held-out trials flagged on fixed releases, [heldout.md](heldout.md)) and too tight outside them: under
+random legal schedules it is not usable as a bug finder without the changes below. It stays unchanged, because the
+Stage 1 verdicts are read with it. The changes, each measured on a patched copy against these 26 histories, the 26
+samples and the 275 exploratory histories, with the unit and mutation tests passing:
+
+- I1b: judge only machines whose guest last started from a point or resumed (`checker/i1_clocks.py`).
+- I2b, I2c: key the canary reports by (lineage, boot), and judge only a copy's first read (`checker/_history.py`).
+- I3d: excuse a `fresh` first record whose boot is an ancestor's when the next record is `existing` on the same disk.
+- I1d: keep a suspension's hold across a capture or grow until the next op that lets the guest run.
+- I6a: excuse a capture or fork of a paused machine with a device change made while paused.
+
+With them, the walk's hits fall to I5 in 8 trials and I1d in 2. Their cost: reads after a wake go unjudged, and a
+cut of a suspended parent loses its upper bound. They were written after seeing these histories, so any use of them
+needs a fresh walk, not this one.

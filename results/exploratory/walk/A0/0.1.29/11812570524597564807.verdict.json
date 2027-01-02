@@ -1,0 +1,73 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (19200, 19200) outside window [13824, 14336]",
+      "record_ids": [
+        "r11322",
+        "r11400"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (25600, 25600) outside window [13824, 14336]",
+      "record_ids": [
+        "r11366",
+        "r11400"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (3267584, 3267584) outside window [3249408, 512]",
+      "record_ids": [
+        "r26473",
+        "r26364"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (19200, 19200) outside window [1792, 512]",
+      "record_ids": [
+        "r57195",
+        "r3138"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (2266112, 2266112) outside window [3249408, 512]",
+      "record_ids": [
+        "r92148",
+        "r26364"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (15872, 15872) outside window [4905984, 512]",
+      "record_ids": [
+        "r104020",
+        "r88576"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L1 started from a point on a blank disk",
+      "record_ids": [
+        "r11735"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r57982"
+      ]
+    }
+  ]
+}

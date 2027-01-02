@@ -1,0 +1,83 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (10496, 10496) outside window [102400, 4096]",
+      "record_ids": [
+        "r596",
+        "r603"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (14336, 14336) outside window [102400, 4096]",
+      "record_ids": [
+        "r3454",
+        "r3382"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (2191872, 2191872) outside window [2179072, 512]",
+      "record_ids": [
+        "r39706",
+        "r39721"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (2192128, 2192128) outside window [2179072, 512]",
+      "record_ids": [
+        "r96874",
+        "r39721"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (2949120, 2949120) outside window [2179072, 512]",
+      "record_ids": [
+        "r103971",
+        "r39721"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (14080, 14080) outside window [102400, 4096]",
+      "record_ids": [
+        "r106939",
+        "r603"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (4653312, 4653312) outside window [2179072, 512]",
+      "record_ids": [
+        "r112163",
+        "r39721"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_0464d23e78d656dca024 and mch_24ddff0e016fe53f3026 from point pnt_f5b75d9e894faa69f0cf share their first getrandom draw",
+      "record_ids": [
+        "r546",
+        "r106874"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_2a73c8ecfc97854bbf0d and mch_f347760781f26182c6b0 from point pnt_8da121f25ce328a00d8e share their first getrandom draw",
+      "record_ids": [
+        "r96819",
+        "r39643"
+      ]
+    }
+  ]
+}
