@@ -121,6 +121,19 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Other clauses: I3d fired on almost every trial of both arms. That is the walk's false-alarm class, a point cut before the parent's probe first opened its disk ([walk.md](walk.md)); the revised checker ([revised-checker.md](revised-checker.md)) drops it and keeps I6a at 29/29 against 0/28. I1d fired in 4 trials on each arm, and I1b in 2 on 0.1.23.
 - Caveats: 3 trials are missing, cut by the 45-minute limit on the trial step (raised since). One P trial finished but its history was left uncompressed by the timeout; it was compressed afterwards and gives its verdict again.
 
+### #2847: a disk grown while it is still made from its image (the trigger was wrong)
+
+- Issue: [boxd-sh/virtax#2847](https://github.com/boxd-sh/virtax/issues/2847). P 0.1.25, F 0.1.26 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r2847.py`. The probe's disk is made from the trial image and, before it is ready, grown to 2 to 2.5 GiB (driver arg probe_grow_early); then it is waited for and given to a new machine.
+- Clause: I6b (size).
+- Counts: 0/30 valid trials on 0.1.25 and 0/30 on 0.1.26, three blocks of 10 per arm, the number committed before any trial. It does not separate.
+- Why: the workload was wrong, not the fix. The grow size came from the issue's test, where the image makes a 1 GiB disk. The trial image makes a 10 GiB disk (the made size on 0.1.26 in all 30 trials), so every "grow" asked for less than the image.
+  - On 0.1.25 all 30 were asked of a disk not yet ready (the answer's `ready` false). virtax answered ok, and the disk then had the size asked for, smaller than the image.
+  - The issue's bug, the image's size put back over the disk once it is made, did not appear.
+  - On 0.1.26 all 30 were refused with `NotReady`, as the notes say.
+- So the row reached its trigger but tested a shrink, which the issue does not cover. A row with the size fixed, #2847b, grows to more than the image, with its count committed before it ran.
+- Side note, not tested further: on 0.1.25 a grow to less than the image's size, asked of a disk still being made, is answered ok and the disk is made at that smaller size.
+
 ## Beyond the rows: behaviour left after the fixes
 
 ### Shared first draws on 0.1.27 and 0.1.29 (I5)

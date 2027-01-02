@@ -1,0 +1,81 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050240 s from the host service's receive time",
+      "record_ids": [
+        "r96888"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050284 s from the host service's receive time",
+      "record_ids": [
+        "r102121"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050283 s from the host service's receive time",
+      "record_ids": [
+        "r102227"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050234 s from the host service's receive time",
+      "record_ids": [
+        "r102440"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050295 s from the host service's receive time",
+      "record_ids": [
+        "r103455"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050296 s from the host service's receive time",
+      "record_ids": [
+        "r103562"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050307 s from the host service's receive time",
+      "record_ids": [
+        "r104895"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050308 s from the host service's receive time",
+      "record_ids": [
+        "r105001"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050322 s from the host service's receive time",
+      "record_ids": [
+        "r105107"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050334 s from the host service's receive time",
+      "record_ids": [
+        "r106334"
+      ]
+    }
+  ]
+}
