@@ -1,0 +1,19 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": [
+      {
+        "clause": "I6d",
+        "detail": "mch_e723379919b5c87632d2 silent 30.215 s of running, unheld time between two heartbeats 60.070 s apart",
+        "record_ids": [
+          "r46947",
+          "r46994"
+        ]
+      }
+    ]
+  },
+  "harness_error": null,
+  "violations": []
+}

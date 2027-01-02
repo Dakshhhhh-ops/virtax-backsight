@@ -27,6 +27,8 @@ Smallest schedules that still show the bug, each replayed as real virtax trials 
 
 Read as a group-sequential design after the fact ([results/tables/sequential.md](results/tables/sequential.md); O'Brien-Fleming-type alpha spending at each block of 10, union-bound valid), the same three rows are detected and none is added, with 160 of the 400 Stage 1 trials not needed: #2051 and #2447 would stop at 20 per arm, #1987 at 30. A Stage 2 would be preregistered this way.
 
+Exploratory, after Stage 1 and never counted in it ([results/tables/exploratory.md](results/tables/exploratory.md)): a clause written on 2 Jan, I6d "the API says running but the guest is frozen", with its 5 s threshold committed before any trial of it ran, flags virtax #3052 (a capture during a wait for pool room holds the machine still for 30 s) in 9 of 9 trials on 0.1.26 and 0 of 9 on 0.1.27, which fixed it (one-sided p 2.1e-05). No preregistered clause sees that bug.
+
 Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and the wall clock of a guest started from a point left up to 0.3 s behind for good (I1b), though virtax documents that it sets the clock there. Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
 ## Verify in a few minutes
