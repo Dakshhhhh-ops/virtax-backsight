@@ -65,7 +65,8 @@ WALK_NOT_FALSE_ALARM = {"I5": "a virtax finding", "I6c": "a harness fault"}
 
 # rows with no clause of their own (kind walk or probe), named in the table's line
 WHAT = {"walk": "blind walk", "walkf": "blind walk with storage faults",  # docs/walk.md, docs/walkf.md
-        "storehang": "ops asked around storage restarts"}  # docs/storehang.md
+        "storehang": "ops asked around storage restarts",  # docs/storehang.md
+        "storehang2": "ops asked around storage restarts, the other two cells"}  # docs/storehang2.md
 
 
 def walk_row(root, r):

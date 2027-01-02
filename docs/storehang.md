@@ -110,6 +110,11 @@ Histories: release `exploratory`, storehang-CAL.tar. Table: [storehang.md](../re
 - E's hibernate timed out in 30 of 30, against at least 13 predicted. It was asked 0.72 to 1.64 s after its restart, on a machine paused since before it.
 - L's timed out in 0 of 30, against at most 1. It was asked about 40 s after its restart, on a machine running at it.
 - The one-sided Fisher test of E against L gives p = 8.5e-18, against below 0.05.
+  That p treats E and L of one trial, and the trials of one block, as independent draws. E and L ran in the same
+  trials on the same worker, and a block's trials ran one after another on one runner install, so it is not a fair
+  measure of how sure the result is. Not predicted, the block-level p (an exact permutation with the three blocks of
+  10 a probe as units, as [exploratory.md](../results/tables/exploratory.md) gives for the bug rows) is 0.05: E 10/10
+  in every block, L 0/10 in every block. That is the smallest value the test can give with three blocks a probe.
 - Pz's capture timed out in 30 of 30, against at least 13. It was asked 15 s after the restart, on a machine paused since before it.
 
 None of the 60 stuck ops finished late. No hibernated event for E came, and no point_ready for Pz, in any trial before
@@ -119,5 +124,6 @@ So the reading of walkf's hits ([walkf.md](walkf.md), [virtax-notes.md](virtax-n
 claim on 0.1.29: a machine that is paused when virtax-storage restarts cannot be hibernated or captured afterwards. The
 op gets no answer and never completes, even though the server is back and serves other machines. A machine running at
 the restart is unaffected. In walkf the rate was lower for running machines asked within about 5 s of a fault; that
-case is not tested here. The cause inside virtax (most likely a paused vmm not reconnecting to the restarted server)
+case is not tested here. E and L differ both in the machine's state at the restart and in the delay, so the pause
+is not isolated from the delay by this row; row storehang2 ([storehang2.md](storehang2.md)) runs the two other cells. The cause inside virtax (most likely a paused vmm not reconnecting to the restarted server)
 cannot be seen from the probe.

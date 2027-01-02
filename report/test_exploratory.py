@@ -117,4 +117,35 @@ def test_storehang_counts_each_probes_timeouts_from_the_histories_and_judges_the
     assert "| Pz | capture Pz, paused since before a restart, ~15 s after it | 15.20 to 15.20 s | 12/14 |" in t
     assert ("E timed out in 13 (predicted: at least 13): held; L in 1 (predicted: at most 1): held; one-sided Fisher E "
             "against L p = 4.9e-06 (predicted: below 0.05): held; Pz in 12 (predicted: at least 13): failed.") in t
-    assert t.endswith("The prediction failed.\n")
+    assert "The prediction failed." in t
+    assert ("Not predicted: the block-level p of E against L, exact permutation with the blocks of 10 as units: 0.17 "
+            "(smallest possible with 2 and 2 blocks: 0.17).") in t  # blocks 0 (E 7/8, L 1/8) and 1 (E 6/6, L 0/6)
+    assert "treats the E and L of one trial, and the trials of one block, as independent draws" in t
+
+
+def test_storehang2_counts_r1_and_p40_and_judges_its_own_prediction(tmp_path):
+    from matrix.seeds import read_seeds
+    from report import storehang
+    from store.history import history_path, write_history
+    root = _root(tmp_path)
+    assert "| storehang2 | any | ops asked around storage restarts, the other two cells on 0.1.29: not run |" in X.build(root)
+    assert storehang.build(root, "storehang2").endswith("Not run.\n")
+    seeds = read_seeds(os.path.join(root, "prereg", "seeds.txt"))
+    st = lambda t: "error:timeout" if t else "ok"  # noqa: E731
+    for block in range(3):
+        _write(root, "storehang2", "CAL", "0.1.29", [_v(s1=["I6a"])] * 10, first=10 * block)
+        for i in range(10 * block, 10 * block + 10):  # P40 times out in 9 of each block, R1 in 2 of each
+            recs = [{"src": "nemesis", "fault": "restart", "t_send": t, "trigger": {"on": "op_start", "op_id": k}}
+                    for k, t in (("o2", 20.0), ("o3", 60.0), ("c0", 150.0))]
+            recs += [{"src": "driver", "op_id": "o2", "op": "hibernate", "t_req": 21.2, "status": st(i % 10 < 2)},
+                     {"src": "driver", "op_id": "o4", "op": "hibernate", "t_req": 100.1, "status": st(i % 10 < 9)}]
+            write_history(history_path(os.path.join(root, "results", "exploratory"), "storehang2", "CAL", "0.1.29",
+                                       seeds[i]) + ".gz", recs)
+    t = storehang.build(root, "storehang2")
+    assert "30 valid trials judged from their histories." in t
+    assert "| R1 | hibernate R1, running at a restart, ~1 s after it | 1.20 to 1.20 s | 6/30 |" in t
+    assert "| P40 | hibernate P40, paused since before a restart, ~40 s after it | 40.10 to 40.10 s | 27/30 |" in t
+    assert ("P40 timed out in 27 (predicted: at least 13): held; R1 in 6 (predicted: at most 5): failed; one-sided "
+            "Fisher P40 against R1 p = 2.8e-08 (predicted: below 0.05): held.") in t
+    assert "The prediction failed." in t
+    assert "block-level p of P40 against R1, exact permutation with the blocks of 10 as units: 0.05 (smallest possible with 3 and 3 blocks: 0.05)" in t

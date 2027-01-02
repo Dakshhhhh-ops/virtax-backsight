@@ -13,3 +13,5 @@ Row `storehang` ([docs/storehang.md](../../docs/storehang.md)): three machines a
 E timed out in 30 (predicted: at least 13): held; L in 0 (predicted: at most 1): held; one-sided Fisher E against L p = 8.5e-18 (predicted: below 0.05): held; Pz in 30 (predicted: at least 13): held.
 
 The prediction held.
+
+Not predicted: the block-level p of E against L, exact permutation with the blocks of 10 as units: 0.05 (smallest possible with 3 and 3 blocks: 0.05). The trial-level Fisher p treats the E and L of one trial, and the trials of one block, as independent draws; the block-level p assumes neither, and with three blocks a probe it cannot go below 0.05.

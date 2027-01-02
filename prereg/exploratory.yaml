@@ -252,3 +252,21 @@ rows:
       fisher_E_over_L_p_below: 0.05
       Pz_timeouts_at_least: 13
     where: single_node
+  - row: "storehang2"
+    kind: probe  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rstorehang2.py, docs/storehang2.md)
+    title: "The other two cells of storehang's 2x2: hibernate of a machine running at a restart of virtax-storage ~1 s after it (R1), and of a machine paused across one ~40 s after it (P40)"
+    clause: null
+    P: null
+    F: null
+    arm: CAL  # not A0: generator.nemesis_plan gives arm A0 no faults; CAL runs the row's fault plan on the given release
+    release: 0.1.29
+    # committed 2027-01-02 after storehang's trials and before any trial of this row: 3 blocks of 10 (seed lines 0-29), in seed order
+    n_per_arm: 30
+    # docs/storehang2.md "Prediction"; an op times out = driver status error:timeout (no answer within B); over the
+    # valid trials (no harness_error) of seed lines 0-29; an op never asked counts as not timed out
+    prediction: docs/storehang2.md
+    predicted:
+      P40_timeouts_at_least: 13
+      R1_timeouts_at_most: 5
+      fisher_P40_over_R1_p_below: 0.05
+    where: single_node

@@ -22,6 +22,11 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
   restart of virtax-storage by a machine paused across it, against one ~40 s after a restart by a machine running at
   it, and a capture of a machine paused across one. Its plan and prediction
   (timeout counts, in `docs/storehang.md` and the row's `predicted` entry) were committed before any trial of it.
+- The other two cells of storehang's 2x2 (row `storehang2`, arm CAL, 0.1.29, `driver/workloads/rstorehang2.py`),
+  added after storehang's trials, whose E and L differed both in the machine's state at the restart and in the delay:
+  a hibernate ~1 s after a restart by a machine running at it (R1), and one ~40 s after a restart by a machine paused
+  across it (P40). Its plan and prediction (in `docs/storehang2.md` and the row's `predicted` entry) were committed
+  before any trial of it.
 - Row #2847b (`driver/workloads/r2847b.py`): #2847 with the grow's size fixed. #2847 grew the probe's disk to 2 to 2.5
   GiB, less than the 10 GiB the trial image makes, so it tested a shrink (0/30 and 0/30, docs/findings.md); #2847b grows
   to 12 to 12.5 GiB, more than the image, as the issue does. Its n_per_arm (30) was committed after #2847's trials and
