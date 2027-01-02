@@ -210,6 +210,6 @@ histories in release `exploratory`, walk-A0-30-59.tar). Table: [walk_revised.md]
   removed parent; under the copy's own name each falls inside its start hold.
 - So of the 18: none is a virtax fault; 11 are the #246 class, 4 the neighbouring I6a case, 1 I3d most likely legal,
   and 2 (plus the tops of 4 I2b windows) come from the host service tagging a copy's lines as the removed machine
-  whose address it reused. That tagging fault is the harness's: the host service asks virtax who owns an address
-  once per connection ([limits.md](limits.md)).
+  whose address it reused. That tagging fault is the harness's: the host service asked virtax who owns an address
+  once per connection, fixed since for new trials ([limits.md](limits.md)).
 - I5 fired in 5 of 30 trials: copies sharing their first random draw, as on seed lines 0-29.

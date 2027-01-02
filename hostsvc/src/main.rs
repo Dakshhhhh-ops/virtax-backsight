@@ -3,15 +3,22 @@
 //! The worker runs it once per worker and adds `--listen=<at>`, `--config=<json file>` and
 //! `--worker=<socket>`; the environment holds VIRTAX_NODE (the worker's name) and VIRTAX_DATA
 //! (https://docs.virtax.dev/setup/services.md#what-a-worker-gives-a-host-service).
-//! Probes connect over TCP to <at>:<port> and send JSON lines. For each connection we ask the
-//! worker `virtax.cluster.Hosted/WhoIs` with the peer's IPv4 address ("A machine's packets reach
-//! the service with the machine's own address as their source"), then tag every record with
+//! Probes connect over TCP to <at>:<port> and send JSON lines. We ask the worker
+//! `virtax.cluster.Hosted/WhoIs` with the peer's IPv4 address ("A machine's packets reach the
+//! service with the machine's own address as their source") before a connection's first line and
+//! again before any line that follows a silence of `whois_after_idle_ms` on it, then tag every record with
 //! `machine`, `worker`, `host_rt` (this host's receive time; the recorder stamps `rt` on its own
 //! clock) and `id`, answer "<seq>\n", and stream the line to the recorder. A probe's
 //! `worker_claim` replaces `worker` only under `trust_worker_claim` (liar self-test clusters).
 //! While the recorder is unreachable, lines wait in memory.
 //!
-//! Config (JSON): {"recorder": "host:port", "port": 7070, "trust_worker_claim": false, "buffer_max": 1000000}
+//! Asking again after a silence is what keeps the tag right when an address changes hands: a copy
+//! started from a point of a removed machine can get its address and carry on the removed
+//! machine's TCP connection, and the hand-over always leaves the connection silent (the old holder
+//! is removed before the copy is given the address and starts).
+//!
+//! Config (JSON): {"recorder": "host:port", "port": 7070, "trust_worker_claim": false, "buffer_max": 1000000,
+//! "whois_after_idle_ms": 50}
 
 #[allow(dead_code)]
 #[path = "../../probe/src/h2.rs"]
@@ -33,6 +40,7 @@ struct Cfg {
     port: u16,
     trust_worker_claim: bool,
     buffer_max: usize,
+    whois_after_idle: Duration,
 }
 
 fn parse(args: &[String]) -> Result<Cfg, String> {
@@ -50,6 +58,7 @@ fn parse(args: &[String]) -> Result<Cfg, String> {
         port: cfg["port"].as_u64().unwrap_or(7070) as u16,
         trust_worker_claim: cfg["trust_worker_claim"].as_bool().unwrap_or(false),
         buffer_max: cfg["buffer_max"].as_u64().unwrap_or(1_000_000) as usize,
+        whois_after_idle: Duration::from_millis(cfg["whois_after_idle_ms"].as_u64().unwrap_or(50)),
     })
 }
 
@@ -78,11 +87,11 @@ fn main() {
     let ids: &'static Ids = Box::leak(Box::new(ids));
     for c in l.incoming() {
         let Ok(c) = c else { continue };
-        let (tx, worker, sock, trust) = (tx.clone(), worker.clone(), cfg.worker_sock.clone(), cfg.trust_worker_claim);
+        let (tx, worker, sock, trust, idle) = (tx.clone(), worker.clone(), cfg.worker_sock.clone(), cfg.trust_worker_claim, cfg.whois_after_idle);
         thread::spawn(move || {
-            let peer = c.peer_addr().map(|a| a.ip());
-            let machine = peer.ok().and_then(|ip| who_is(&sock, ip));
-            if let Err(e) = serve_probe(c, machine.as_deref(), &worker, trust, ids, &tx) {
+            let peer = c.peer_addr().map(|a| a.ip()).ok();
+            let who = move || peer.and_then(|ip| who_is(&sock, ip));
+            if let Err(e) = serve_probe(c, who, idle, &worker, trust, ids, &tx) {
                 eprintln!("backsight-hostsvc: probe conn: {e}");
             }
         });
@@ -131,11 +140,34 @@ fn tag(line: &str, machine: Option<&str>, worker: &str, trust_claim: bool, rt: f
     Some((v.to_string(), seq))
 }
 
-fn serve_probe(c: TcpStream, machine: Option<&str>, worker: &str, trust: bool, ids: &Ids, tx: &Sender<String>) -> std::io::Result<()> {
+/// Tags each line with `who()`'s answer, asked before the first line and again before a line the
+/// connection was silent for `idle` or longer before sending.
+fn serve_probe(
+    c: TcpStream,
+    mut who: impl FnMut() -> Option<String>,
+    idle: Duration,
+    worker: &str,
+    trust: bool,
+    ids: &Ids,
+    tx: &Sender<String>,
+) -> std::io::Result<()> {
     let mut w = c.try_clone()?;
-    for line in BufReader::new(c).lines() {
-        let line = line?;
-        match tag(&line, machine, worker, trust, now_s(), ids.next(worker)) {
+    let mut r = BufReader::new(c);
+    let mut machine: Option<Option<String>> = None; // None until first asked
+    let mut buf = String::new();
+    loop {
+        buf.clear();
+        let waited = Instant::now();
+        if r.read_line(&mut buf)? == 0 {
+            return Ok(());
+        }
+        let rt = now_s(); // the line's arrival, not the end of a WhoIs asked for it
+        if machine.is_none() || waited.elapsed() >= idle {
+            machine = Some(who());
+        }
+        let line = buf.strip_suffix('\n').unwrap_or(&buf);
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        match tag(line, machine.as_ref().and_then(|m| m.as_deref()), worker, trust, rt, ids.next(worker)) {
             Some((t, seq)) => {
                 let _ = tx.send(t);
                 writeln!(w, "{seq}")?;
@@ -143,7 +175,6 @@ fn serve_probe(c: TcpStream, machine: Option<&str>, worker: &str, trust: bool, i
             None => eprintln!("backsight-hostsvc: dropped a line that is not a probe record"),
         }
     }
-    Ok(())
 }
 
 /// WhoIsRequest { string address = 1; } -> Placed { string id = 1; ... }
@@ -290,7 +321,7 @@ mod tests {
         let ids: &'static Ids = Box::leak(Box::new(Ids::new()));
         let t = thread::spawn(move || {
             let (c, _) = l.accept().unwrap();
-            serve_probe(c, Some("mch_9"), "w9", false, ids, &tx).unwrap();
+            serve_probe(c, || Some("mch_9".into()), Duration::from_secs(60), "w9", false, ids, &tx).unwrap();
         });
         let mut c = TcpStream::connect(a).unwrap();
         c.write_all(b"{\"src\":\"probe\",\"lineage\":\"L\",\"seq\":5,\"kind\":\"heartbeat\"}\n").unwrap();
@@ -301,6 +332,50 @@ mod tests {
         t.join().unwrap();
         let v: Value = serde_json::from_str(&rx.recv().unwrap()).unwrap();
         assert_eq!((v["machine"].as_str(), v["worker"].as_str()), (Some("mch_9"), Some("w9")));
+    }
+
+    /// A copy that gets a removed machine's address and carries on its connection: the silence
+    /// of the hand-over makes the host service ask WhoIs again, and lines sent without a pause do not.
+    #[test]
+    fn whois_asked_again_after_a_silence() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let a = l.local_addr().unwrap();
+        let (tx, rx) = channel();
+        let ids: &'static Ids = Box::leak(Box::new(Ids::new()));
+        let asked = std::sync::Arc::new(AtomicU64::new(0));
+        let n = asked.clone();
+        let idle = Duration::from_millis(200);
+        let t = thread::spawn(move || {
+            let (c, _) = l.accept().unwrap();
+            let holders = ["mch_parent", "mch_copy"];
+            let who = move || Some(holders[(n.fetch_add(1, Ordering::SeqCst) as usize).min(1)].to_string());
+            serve_probe(c, who, idle, "w", false, ids, &tx).unwrap();
+        });
+        let mut c = TcpStream::connect(a).unwrap();
+        let mut acks = BufReader::new(c.try_clone().unwrap());
+        let mut send = |c: &mut TcpStream, seqs: &[u64]| {
+            let lines: String = seqs.iter().map(|s| format!("{{\"src\":\"probe\",\"seq\":{s}}}\r\n")).collect();
+            c.write_all(lines.as_bytes()).unwrap();
+            for _ in seqs {
+                let mut ack = String::new();
+                acks.read_line(&mut ack).unwrap();
+            }
+        };
+        send(&mut c, &[1]);
+        thread::sleep(idle * 3); // the parent is removed, the copy starts on its address
+        send(&mut c, &[2]);
+        send(&mut c, &[3, 4]);
+        c.shutdown(std::net::Shutdown::Write).unwrap(); // `acks` still holds a clone of the stream
+        t.join().unwrap();
+        let tags: Vec<(u64, String)> = rx
+            .try_iter()
+            .map(|l| serde_json::from_str::<Value>(&l).unwrap())
+            .map(|v| (v["seq"].as_u64().unwrap(), v["machine"].as_str().unwrap().to_string()))
+            .collect();
+        let want: Vec<(u64, String)> =
+            [(1, "mch_parent"), (2, "mch_copy"), (3, "mch_copy"), (4, "mch_copy")].iter().map(|(s, m)| (*s, m.to_string())).collect();
+        assert_eq!(tags, want);
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
     }
 
     #[test]
@@ -344,6 +419,7 @@ mod tests {
         let c = parse(&a).unwrap();
         assert_eq!((c.listen.as_str(), c.port, c.trust_worker_claim, c.recorder.as_str()), ("10.64.255.201", 7070, true, "10.0.0.9:9000"));
         assert_eq!(c.worker_sock, "/run/w.sock");
+        assert_eq!(c.whois_after_idle, Duration::from_millis(50));
         let _ = std::fs::remove_file(p);
     }
 }
