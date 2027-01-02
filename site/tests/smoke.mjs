@@ -163,6 +163,7 @@ if (python) {
   const tc = await page.locator('[data-tcount]').innerText();
   console.log('  tests:', tc);
   if (!/ 0 failed .*pytest exit 0/.test(tc)) fail('run', 'tests: ' + tc);
+  for (const t of await page.locator('[data-tlist] li.failed').allInnerTexts()) console.log('  ' + t.replace(/\s+/g, ' '));
   if (shots) await page.screenshot({ path: path.join(shots, 'desktop-run-done.png'), fullPage: true });
   if (args.includes('--mutation')) {
     await page.click('[data-run-mutation]');

@@ -233,12 +233,6 @@ def test_settled_heartbeat_after_a_leave_state():
     assert count(reach.settled_beat, g) == 0
 
 
-def test_every_row_with_a_workload_has_a_predicate():
-    wl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "driver", "workloads")
-    rows = {f"#{f[1:-3]}" for f in os.listdir(wl) if f.startswith("r") and f.endswith(".py")}
-    assert rows <= set(reach.ROWS)
-
-
 def test_2099_a_hibernate_right_after_a_plug_made_while_paused():
     h = H()
     for op, t in (("pause", 1), ("plug", 2), ("hibernate", 3), ("wake", 4)):

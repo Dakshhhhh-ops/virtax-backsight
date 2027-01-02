@@ -273,3 +273,12 @@ def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
         for o in generate(seed, row)["ops"]:
             sig = o["args"].get("stop_signal")
             assert sig is None or sig in VIRTAX_SIGNALS or re.fullmatch(r"RTM(IN\+|AX-)([1-9]|[12][0-9]|30)|RTMIN|RTMAX", sig), (row, sig)
+
+
+def test_every_row_with_a_workload_has_a_reach_predicate():
+    """Here, not in tests/test_reach.py: it reads driver/workloads, which the in-browser test run does not bundle."""
+    from checker import reach
+    from driver.workloads import ROWS
+    wl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "driver", "workloads")
+    files = {f[1:-3] for f in os.listdir(wl) if f.startswith("r") and f.endswith(".py")}
+    assert files == set(ROWS) and {f"#{r}" for r in ROWS} <= set(reach.ROWS)
