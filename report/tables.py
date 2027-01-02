@@ -347,6 +347,16 @@ def results_block(root, tables, trials, gate):
                    f"{e['flagged']}/{e['applied']} equivalent-mutant histories flagged ({len(e['per_mutant'])} classes). "
                    f"Source: {m['source']}. See `results/tables/mutation_score.json`.")
         out.append("")
+    mr = os.path.join(root, "results", "tables", "mutation_real.json")
+    if os.path.exists(mr):  # written by the recheck workflow from the full histories (report/mutation_real.py)
+        with open(mr, encoding="utf-8") as f:
+            m = json.load(f)
+        kill, eq = m["killing"].values(), m["equivalent"].values()
+        out.append(f"The same mutators on {m['source']}: "
+                   f"{sum(x['caught'] for x in kill)}/{sum(x['applied'] for x in kill)} killing-mutant histories caught "
+                   f"under their own clause, {sum(x['flagged'] for x in eq)}/{sum(x['applied'] for x in eq)} equivalent "
+                   "ones flagged. See [`results/tables/mutation_real.md`](results/tables/mutation_real.md).")
+        out.append("")
     out.append("Every ground-truth row and why it has or has not run: [`results/tables/rows.md`](results/tables/rows.md).")
     return "\n".join(out) + "\n"
 

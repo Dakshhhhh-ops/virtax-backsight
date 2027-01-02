@@ -165,6 +165,8 @@ Rule applied to these counts: #2051, #2980, #2447, #1987 (top 4 by hits; 6 tied 
 
 Checker self-test, not a campaign result: 1440/1440 killing-mutant histories flagged under the mutant's own clause (24 classes), 0/927 equivalent-mutant histories flagged (16 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
 
+The same mutators on real virtax recordings: clean Stage 1 F-arm histories (release campaign-s1): 1245/1347 killing-mutant histories caught under their own clause, 0/921 equivalent ones flagged. See [`results/tables/mutation_real.md`](results/tables/mutation_real.md).
+
 Every ground-truth row and why it has or has not run: [`results/tables/rows.md`](results/tables/rows.md).
 <!-- results:end -->
 What was seen, bug by bug, with a violation quoted from each verdict: [`docs/findings.md`](docs/findings.md). Which of virtax's documented promises a clause checks, and which it cannot: [`docs/promises.md`](docs/promises.md). What we saw of virtax while building this, for its maintainers: [`docs/virtax-notes.md`](docs/virtax-notes.md).

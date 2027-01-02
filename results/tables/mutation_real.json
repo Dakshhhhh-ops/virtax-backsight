@@ -1,0 +1,1268 @@
+{
+ "bases": [
+  {
+   "records": 16279,
+   "row": "#2051",
+   "seed": 94156591782983750
+  },
+  {
+   "records": 28090,
+   "row": "#2051",
+   "seed": 255280308909807441
+  },
+  {
+   "records": 28800,
+   "row": "#2051",
+   "seed": 579162557739984805
+  },
+  {
+   "records": 27153,
+   "row": "#2051",
+   "seed": 1228872065020003088
+  },
+  {
+   "records": 28765,
+   "row": "#2051",
+   "seed": 1425185351163603970
+  },
+  {
+   "records": 28668,
+   "row": "#2051",
+   "seed": 1777058263770017631
+  },
+  {
+   "records": 16574,
+   "row": "#2051",
+   "seed": 2740317312951393537
+  },
+  {
+   "records": 16265,
+   "row": "#2051",
+   "seed": 3014876829568703386
+  },
+  {
+   "records": 27555,
+   "row": "#2051",
+   "seed": 3226080453349587188
+  },
+  {
+   "records": 16331,
+   "row": "#2051",
+   "seed": 4063001451984376309
+  },
+  {
+   "records": 49527,
+   "row": "#2980",
+   "seed": 5453916417506916005
+  },
+  {
+   "records": 50068,
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "records": 66027,
+   "row": "#2980",
+   "seed": 16147966391942989249
+  },
+  {
+   "records": 8019,
+   "row": "#2447",
+   "seed": 94156591782983750
+  },
+  {
+   "records": 7754,
+   "row": "#2447",
+   "seed": 255280308909807441
+  },
+  {
+   "records": 6001,
+   "row": "#2447",
+   "seed": 579162557739984805
+  },
+  {
+   "records": 6276,
+   "row": "#2447",
+   "seed": 1228872065020003088
+  },
+  {
+   "records": 4649,
+   "row": "#2447",
+   "seed": 1425185351163603970
+  },
+  {
+   "records": 6829,
+   "row": "#2447",
+   "seed": 1777058263770017631
+  },
+  {
+   "records": 9503,
+   "row": "#2447",
+   "seed": 2740317312951393537
+  },
+  {
+   "records": 6835,
+   "row": "#2447",
+   "seed": 3014876829568703386
+  },
+  {
+   "records": 11592,
+   "row": "#2447",
+   "seed": 3226080453349587188
+  },
+  {
+   "records": 7680,
+   "row": "#2447",
+   "seed": 4063001451984376309
+  },
+  {
+   "records": 39459,
+   "row": "#1987",
+   "seed": 94156591782983750
+  },
+  {
+   "records": 42538,
+   "row": "#1987",
+   "seed": 255280308909807441
+  },
+  {
+   "records": 34564,
+   "row": "#1987",
+   "seed": 579162557739984805
+  },
+  {
+   "records": 39659,
+   "row": "#1987",
+   "seed": 2740317312951393537
+  },
+  {
+   "records": 34896,
+   "row": "#1987",
+   "seed": 3226080453349587188
+  },
+  {
+   "records": 34825,
+   "row": "#1987",
+   "seed": 4063001451984376309
+  },
+  {
+   "records": 40221,
+   "row": "#1987",
+   "seed": 4358175234334727763
+  },
+  {
+   "records": 34431,
+   "row": "#1987",
+   "seed": 4964482603928186180
+  },
+  {
+   "records": 34488,
+   "row": "#1987",
+   "seed": 5006432955133262059
+  },
+  {
+   "records": 43298,
+   "row": "#1987",
+   "seed": 5453916417506916005
+  }
+ ],
+ "draws": 3,
+ "equivalent": {
+  "add_k_inflight_heartbeats": {
+   "applied": 60,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "address_after_remove": {
+   "applied": 99,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "capture_hibernated": {
+   "applied": 60,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "delay_within_epsilon": {
+   "applied": 99,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "drop_unflushed": {
+   "applied": 0,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "duplicate_events": {
+   "applied": 99,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "echo_replies_later": {
+   "applied": 0,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "failed_move_stays": {
+   "applied": 0,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "frozen_in_hold": {
+   "applied": 39,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "realtime_within_rtt": {
+   "applied": 99,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "reorder_same_at": {
+   "applied": 39,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "resent_parent_draws": {
+   "applied": 9,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "shrink_recorded_kept": {
+   "applied": 99,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "suspend_slack": {
+   "applied": 60,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "timer_edges": {
+   "applied": 99,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  },
+  "timer_through_hold": {
+   "applied": 60,
+   "clauses": {},
+   "flagged": 0,
+   "raised": 0
+  }
+ },
+ "exploratory_hits_on_bases": [],
+ "killing": {
+  "M1": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I1a",
+   "other": {},
+   "raised": 0
+  },
+  "M10": {
+   "applied": 9,
+   "caught": 9,
+   "clause": "I5",
+   "other": {},
+   "raised": 0
+  },
+  "M11": {
+   "applied": 72,
+   "caught": 72,
+   "clause": "I6a",
+   "other": {
+    "I6b": 7
+   },
+   "raised": 0
+  },
+  "M12": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I6a'",
+   "other": {},
+   "raised": 0
+  },
+  "M13": {
+   "applied": 99,
+   "caught": 0,
+   "clause": "I6b",
+   "other": {},
+   "raised": 0
+  },
+  "M14": {
+   "applied": 0,
+   "caught": 0,
+   "clause": "I6b",
+   "other": {},
+   "raised": 0
+  },
+  "M15": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I6c",
+   "other": {},
+   "raised": 0
+  },
+  "M16": {
+   "applied": 60,
+   "caught": 60,
+   "clause": "I1b",
+   "other": {},
+   "raised": 0
+  },
+  "M17": {
+   "applied": 60,
+   "caught": 60,
+   "clause": "I1c",
+   "other": {},
+   "raised": 0
+  },
+  "M18": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I1d",
+   "other": {},
+   "raised": 0
+  },
+  "M19": {
+   "applied": 0,
+   "caught": 0,
+   "clause": "I4b",
+   "other": {},
+   "raised": 0
+  },
+  "M2": {
+   "applied": 9,
+   "caught": 9,
+   "clause": "I2a",
+   "other": {},
+   "raised": 0
+  },
+  "M20": {
+   "applied": 9,
+   "caught": 6,
+   "clause": "I5",
+   "other": {},
+   "raised": 0
+  },
+  "M21": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I6d",
+   "other": {
+    "I1b": 21
+   },
+   "raised": 0
+  },
+  "M22": {
+   "applied": 60,
+   "caught": 60,
+   "clause": "I6e",
+   "other": {},
+   "raised": 0
+  },
+  "M23": {
+   "applied": 39,
+   "caught": 39,
+   "clause": "I6f",
+   "other": {},
+   "raised": 0
+  },
+  "M24": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I6g",
+   "other": {},
+   "raised": 0
+  },
+  "M3": {
+   "applied": 39,
+   "caught": 39,
+   "clause": "I2b",
+   "other": {},
+   "raised": 0
+  },
+  "M4": {
+   "applied": 0,
+   "caught": 0,
+   "clause": "I2c",
+   "other": {},
+   "raised": 0
+  },
+  "M5": {
+   "applied": 0,
+   "caught": 0,
+   "clause": "I3a",
+   "other": {},
+   "raised": 0
+  },
+  "M6": {
+   "applied": 39,
+   "caught": 39,
+   "clause": "I3c",
+   "other": {},
+   "raised": 0
+  },
+  "M7": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I3b",
+   "other": {},
+   "raised": 0
+  },
+  "M8": {
+   "applied": 99,
+   "caught": 99,
+   "clause": "I4a",
+   "other": {
+    "I4b": 99
+   },
+   "raised": 0
+  },
+  "M9": {
+   "applied": 60,
+   "caught": 60,
+   "clause": "I4c",
+   "other": {
+    "I6e": 60
+   },
+   "raised": 0
+  }
+ },
+ "misses": [
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1228872065020003088
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1228872065020003088
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1228872065020003088
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1425185351163603970
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1425185351163603970
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1425185351163603970
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1777058263770017631
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1777058263770017631
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 1777058263770017631
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 3014876829568703386
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 3014876829568703386
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 3014876829568703386
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2051",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 5453916417506916005
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 5453916417506916005
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 5453916417506916005
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "clause": "I5",
+   "draw": 0,
+   "got": [],
+   "mutator": "M20",
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "clause": "I5",
+   "draw": 1,
+   "got": [],
+   "mutator": "M20",
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "clause": "I5",
+   "draw": 2,
+   "got": [],
+   "mutator": "M20",
+   "row": "#2980",
+   "seed": 8965593748049904776
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 16147966391942989249
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 16147966391942989249
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2980",
+   "seed": 16147966391942989249
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1228872065020003088
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1228872065020003088
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1228872065020003088
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1425185351163603970
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1425185351163603970
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1425185351163603970
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1777058263770017631
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1777058263770017631
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 1777058263770017631
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 3014876829568703386
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 3014876829568703386
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 3014876829568703386
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#2447",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 94156591782983750
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 255280308909807441
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 579162557739984805
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 2740317312951393537
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 3226080453349587188
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4063001451984376309
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4358175234334727763
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4358175234334727763
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4358175234334727763
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4964482603928186180
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4964482603928186180
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 4964482603928186180
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 5006432955133262059
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 5006432955133262059
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 5006432955133262059
+  },
+  {
+   "clause": "I6b",
+   "draw": 0,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 5453916417506916005
+  },
+  {
+   "clause": "I6b",
+   "draw": 1,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 5453916417506916005
+  },
+  {
+   "clause": "I6b",
+   "draw": 2,
+   "got": [],
+   "mutator": "M13",
+   "row": "#1987",
+   "seed": 5453916417506916005
+  }
+ ],
+ "per_arm": 10,
+ "raised": [],
+ "source": "real virtax recordings: clean Stage 1 F-arm histories (release campaign-s1)"
+}
