@@ -265,7 +265,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869", "1992", "2099", "walk"])
+                                 "246", "2869", "1992", "2099", "1935", "walk"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -292,3 +292,13 @@ def test_the_blind_walk_is_40_legal_ops_with_no_faults_and_a_stable_hash():
         s = generate(seed, "walk")
         assert len(s["ops"]) == rwalk.N_OPS and s["faults"] == [] and generate(seed, "walk")["schedule_hash"] == s["schedule_hash"]
     assert generate(SEEDS[0], "walk")["schedule_hash"] != generate(SEEDS[0])["schedule_hash"]  # its own stream, not "generic"
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_1935_captures_66_times_removing_the_point_before_each(seed):
+    from driver.workloads import r1935
+    ops = generate(seed, "1935")["ops"]
+    caps = [o for o in ops if o["op"] == "capture"]
+    rms = [o for o in ops if o["op"] == "remove"]
+    assert ops[0]["op"] == "create" and len(caps) == r1935.N_CAPTURES == 66 and len(rms) == 65
+    assert [r["point"] for r in rms] == [c["point"] for c in caps[:-1]]  # each removes the one before the newest

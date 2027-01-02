@@ -110,6 +110,17 @@ def r1992(ix):
     return r2726(ix)
 
 
+def r1935(ix):
+    """#1935 (I6a, exploratory) "capture, remove the point before it, again": counts captures asked as the 64th or
+    later ok-or-not capture of one machine while at most one earlier point of it was still alive (the newest kept)."""
+    n = 0
+    for m, lst in ix.ops_on.items():
+        caps = [o for o in lst if o["op"] == "capture"]
+        for k in caps[63:]:
+            n += len(_live_points(ix, m, k["t_req"])) <= 1
+    return n
+
+
 def r2099(ix):
     """#2099 (I6a, exploratory) "pause, plug, hibernate": counts hibernates h asked (any outcome: the bug is that it
     hangs) whose two ops before on the machine are an ok pause and then an ok plug, so the plug was made while paused."""
@@ -281,7 +292,7 @@ ROWS = {
     "#2447": ("I1c", r2447), "#2726": ("I6a", r2726), "#2821": ("I6b", r2821), "#2979": ("I6b", r2979),
     "#3073": ("I6a'", r3073), "#3140": ("I4c", r3140), "#2017/#2057": ("I3a", r2017),
     "#3052": ("I6d", r3052), "#246": ("I6e", r246), "#2869": ("I6g", r2869),
-    "#1992": ("I6a", r1992), "#2099": ("I6a", r2099),
+    "#1992": ("I6a", r1992), "#2099": ("I6a", r2099), "#1935": ("I6a", r1935),
 }
 STAGES = {"#2979": (("a machine's own echo flow got a reply", "address re-used after a remove",
                       "re-used and the new machine heartbeat", "all three"), r2979_stages)}

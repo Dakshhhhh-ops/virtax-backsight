@@ -109,6 +109,22 @@ rows:
     trigger: "create, pause, plug a 1 GiB block device, hibernate, wake"
     signature: "the hibernate not acked within B (I6a); no fault"
     where: single_node
+  - row: "#1935"
+    issues: [1935]
+    url: https://github.com/boxd-sh/virtax/issues/1935
+    title: "A machine that always keeps its newest point can be captured only 63 times"
+    closed_at: 2026-12-24T14:46:05Z
+    clause: I6a
+    P: 0.1.19
+    F: 0.1.20
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.20]
+    P_evidence: "issue opened 2026-12-23T14:11Z, after 0.1.19 (2026-12-23T09:00Z), run on 0.1.18: 'I have not run 0.1.19 yet, but `mergeable` in `worker/bin/src/work.rs` is the same there'; v0.1.19 worker/bin/src/work.rs:244 `mergeable` leaves out the layers of every point, own or not, and v0.1.20 adds `own_points_hold = under.len() < MOST_LAYERS / 2`; maintainer 2026-12-24: 'Fixed on main in #1946, and it will be in 0.1.20'; 0.1.20 notes: 'a machine captured again and again while its newest point was kept stopped at the 64th capture ... past it the layers are merged (#1935)'"
+    P_caveat: "the 0.1.19 arm rests on the tag's source, not on a reported run of 0.1.19; the reported runs are 0.1.18"
+    trigger: "the issue's loop: capture a running machine (waited), remove the point before it, 66 times, 0.5 to 1.5 s apart"
+    signature: "the 64th capture not acked within B (I6a); no fault"
+    where: single_node
   - row: "walk"
     kind: walk  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rwalk.py, docs/walk.md)
     title: "Blind random walk: 40 ops a seed, uniform over the phase model's legal ops, no faults"

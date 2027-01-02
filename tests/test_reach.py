@@ -249,3 +249,18 @@ def test_1992_is_2726s_precondition():
     h = H()
     h.op("stop", "m1", 1, 2, args={"force": True, "until_met": True})
     assert count(reach.r1992, h) == count(reach.r2726, h) == 1
+
+
+def test_1935_the_64th_capture_with_only_the_newest_point_kept():
+    def h(n, keep_all=False):
+        g = H()
+        t = 1.0
+        for i in range(n):
+            g.op("capture", "m1", t, t + 0.01, point=f"p{i}")
+            if i and not keep_all:
+                g.op("remove", None, t + 0.02, t + 0.03, point=f"p{i - 1}")
+            t += 0.1
+        return g
+    assert count(reach.r1935, h(66)) == 3  # the 64th, 65th and 66th
+    assert count(reach.r1935, h(63)) == 0
+    assert count(reach.r1935, h(66, keep_all=True)) == 0  # every point kept: #1987's situation, not #1935's
