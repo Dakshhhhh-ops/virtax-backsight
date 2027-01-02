@@ -1,6 +1,6 @@
 # Notes for the virtax maintainers
 
-Things about virtax that Backsight ran into while it was built and run on GitHub runners (nested KVM, one-server installs of 0.1.14 to 0.1.29). Each note says what was seen, on which release, where the evidence is in this repository, whether it reads as documented behaviour, a documentation gap or a possible bug, and one thing that would help. Most were first read by the checker as violations and then found to be legal; those are documentation gaps, not complaints. Everything was seen from outside, through the Python SDK, `vx`, the events stream and a probe in the guest.
+Things about virtax that Backsight ran into while it was built and run on GitHub runners (nested KVM, one-server installs of 0.1.14 to 0.1.30). Each note says what was seen, on which release, where the evidence is in this repository, whether it reads as documented behaviour, a documentation gap or a possible bug, and one thing that would help. Most were first read by the checker as violations and then found to be legal; those are documentation gaps, not complaints. Everything was seen from outside, through the Python SDK, `vx`, the events stream and a probe in the guest.
 
 One finding is left out on purpose: copies started from one point shared their first random draws on 0.1.27, after the fix for #2980. See the README and [findings.md](findings.md) ("Shared first draws on 0.1.27").
 
@@ -111,7 +111,7 @@ One finding is left out on purpose: copies started from one point shared their f
 
 ## 16. Install details: no one-host run before 0.1.14, no `vx --version`, no uninstall
 
-- Seen: 0.1.11 to 0.1.13 accept a one-server `cluster.toml` but cannot run control and worker on one host, since both bind telemetry port 7402 on the same address (gate runs [53133080867](https://github.com/Dakshhhhh-ops/virtax-backsight/actions/runs/53133080867) and [53133831911](https://github.com/Dakshhhhh-ops/virtax-backsight/actions/runs/53133831911)); 0.1.14 to 0.1.29 install and pass the gate (`results/gate/gate.json`). `vx` has no `--version` flag (run 53131698216), so the control build is read from `vx node list`. `virtax-install` has no command that removes virtax, so every block needs a fresh runner.
+- Seen: 0.1.11 to 0.1.13 accept a one-server `cluster.toml` but cannot run control and worker on one host, since both bind telemetry port 7402 on the same address (gate runs [53133080867](https://github.com/Dakshhhhh-ops/virtax-backsight/actions/runs/53133080867) and [53133831911](https://github.com/Dakshhhhh-ops/virtax-backsight/actions/runs/53133831911)); 0.1.14 to 0.1.30 install and pass the gate (`results/gate/gate.json`). `vx` has no `--version` flag (run 53131698216), so the control build is read from `vx node list`. `virtax-install` has no command that removes virtax, so every block needs a fresh runner.
 - Evidence: `matrix/install.sh` (comments), [limits.md](limits.md) (section 5).
 - Reading: documented behaviour (one-host support arrived in 0.1.14, `installer/src/one_host.rs`); the other two are gaps.
 - Would help: `vx --version`, and `virtax-install down`.

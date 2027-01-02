@@ -934,7 +934,7 @@ def fixes_html(res, samples_meta) -> str:
                else "after a start from a point, virtax 0.1.27")
         cards.append(f'<div class="fix"><h3><span class="chip chip-crit">{cid}</span> {esc(head)}</h3><p class="sub">{sub}</p>'
                      + "".join(f"<p>{md_inline(x, '')}</p>" for x in cr[cid]) + link + "</div>")
-    return (f'<section class="sec fixes" aria-labelledby="h-fixes"><div class="sec-head"><h2 id="h-fixes">Two fixes that are not complete</h2>'
+    return (f'<section class="sec fixes" aria-labelledby="h-fixes"><div class="sec-head"><h2 id="h-fixes">Two promises still broken on 0.1.27</h2>'
             f'<p>Found by calibration, judged before any Stage 1 trial. Quoted from <a href="{blob("prereg/CHANGELOG.md", cr["line"])}">'
             f'prereg/CHANGELOG.md</a> ({md_inline(cr["heading"], "")}). The causes are being reported to the virtax maintainers privately.</p></div>'
             f'<div class="fix-grid">{"".join(cards)}</div></section>')

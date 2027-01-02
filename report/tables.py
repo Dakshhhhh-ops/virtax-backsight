@@ -237,7 +237,7 @@ def build(root):
         none = "not run: no workload built (docs/limits.md)" if P["used"] == 0 and F["used"] == 0 else f"running: {np_}/{n1} P, {nf}/{n1} F valid"
         lines.append(f"{rl['row']}: {rl_why or gate_reason(gate, rl) or none}")
     out["s1.md"] = "\n".join(lines) + "\n"
-    out["headline.md"] = headline(gt, s1, s1_rows, n1, res if s1 is not None else {}, h if s1 is not None else {}, cal)
+    out["headline.md"] = headline(gt, s1, s1_rows, n1, res if s1 is not None else {}, h if s1 is not None else {}, cal, api_erred())
     trials = sum(n for _, n in cal.values()) + sum(v[1] + v[3] for v in (res.values() if s1 is not None else [])) + np_ + nf
 
     # every ground-truth row with its status
@@ -266,7 +266,21 @@ README = "README.md"
 HEAD_BEGIN, HEAD_END = "<!-- headline:begin -->", "<!-- headline:end -->"
 
 
-def headline(gt, s1, s1_rows, n1, res, h, cal):
+def api_erred(path=None):
+    """{(row, arm): trials whose API answered something other than ok} from the committed results/tables/baseline.md,
+    which report.baseline writes from the full histories (the recheck workflow); {} when it is not there."""
+    path = path or os.path.join(ROOT, "results", "tables", "baseline.md")
+    if not os.path.exists(path):
+        return {}
+    out = {}
+    for line in open(path, encoding="utf-8"):
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) == 8 and c[0].startswith("#") and c[5].isdigit():
+            out[(c[0], c[2])] = int(c[5])
+    return out
+
+
+def headline(gt, s1, s1_rows, n1, res, h, cal, api=None):
     """The README's first table: each S1 row's bug, how often it was flagged on the release that has it and on the
     release that fixed it, and the preregistered test's verdict; then calibration in one line."""
     lines = ["# What Backsight found", ""]
@@ -277,15 +291,22 @@ def headline(gt, s1, s1_rows, n1, res, h, cal):
                   "the release that fixed it (F), fresh runner per block of 10. The bug's own clause must fire "
                   "significantly more often on P (one-sided Fisher exact, Holm over the rows, alpha 0.05, all fixed in "
                   "`prereg/` before the first trial).", "",
-                  "| virtax bug | clause | flagged on P | flagged on F | Holm p | verdict |", "|---|---|---|---|---|---|"]
+                  "| virtax bug | clause | flagged on P | flagged on F | Holm p | verdict | API already erred on P |",
+                  "|---|---|---|---|---|---|---|"]
         for row in s1_rows:
             r, (xp, np_, xf, nf) = gt[row], res[row]
             bug = f"[{row}]({r['url']}) {r['title']}"
             if np_ < n1 or nf < n1:
-                lines.append(f"| {bug} | {r['clause']} | {xp}/{np_} | {xf}/{nf} | - | running |")
+                lines.append(f"| {bug} | {r['clause']} | {xp}/{np_} | {xf}/{nf} | - | running | - |")
             else:
                 v = "**detected**" if h[row]["reject"] else ("fires on the fixed release too" if xf else "not detected")
-                lines.append(f"| {bug} | {r['clause']} {r['P']} vs {r['F']} | {xp}/{n1} | {xf}/{n1} | {h[row]['p_holm']:.2g} | {v} |")
+                e = (api or {}).get((row, "P"))
+                lines.append(f"| {bug} | {r['clause']} {r['P']} vs {r['F']} | {xp}/{n1} | {xf}/{n1} | {h[row]['p_holm']:.2g} | {v} "
+                             f"| {'-' if e is None else f'{e}/{np_}'} |")
+    if api:
+        lines += ["", "Last column: P trials in which some virtax answer was already an error or a timeout, so a client "
+                  "checking only the API would have seen trouble; in the others only Backsight saw the bug "
+                  "([API baseline](/results/tables/baseline.md))."]
     caught = [c for c in CANDIDATES if cal.get(c, (0, 0))[0] > 0]
     lines += ["", f"Calibration (10 trials per bug on its P release): {len(caught)} of {len(CANDIDATES)} candidate bugs "
               f"flagged at least once ([table](/results/tables/calibration.md))."]  # root-relative: this text is in README and in results/tables/

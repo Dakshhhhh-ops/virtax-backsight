@@ -15,12 +15,14 @@ Backsight records what happens while a virtax cluster runs lifecycle operations 
 <!-- headline:begin -->
 Stage 1: each row is a real virtax bug, run 50 times on the release that has it (P) and 50 times on the release that fixed it (F), fresh runner per block of 10. The bug's own clause must fire significantly more often on P (one-sided Fisher exact, Holm over the rows, alpha 0.05, all fixed in `prereg/` before the first trial).
 
-| virtax bug | clause | flagged on P | flagged on F | Holm p | verdict |
-|---|---|---|---|---|---|
-| [#2051](https://github.com/boxd-sh/virtax/issues/2051) A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost | I6a 0.1.20 vs 0.1.22 | 50/50 | 0/50 | 4e-29 | **detected** |
-| [#2980](https://github.com/boxd-sh/virtax/issues/2980) The first random number after a wake can be the same in two machines woken from one point | I5 0.1.26 vs 0.1.27 | 47/50 | 45/50 | 0.36 | fires on the fixed release too |
-| [#2447](https://github.com/boxd-sh/virtax/issues/2447) The guest's monotonic clock goes on during a pause, but not during a hibernation | I1c 0.1.24 vs 0.1.25 | 50/50 | 0/50 | 4e-29 | **detected** |
-| [#1987](https://github.com/boxd-sh/virtax/issues/1987) A capture can become ready with memory newer than its disk, and committed writes are lost | I3c 0.1.19 vs 0.1.20 | 31/50 | 0/50 | 9.2e-13 | **detected** |
+| virtax bug | clause | flagged on P | flagged on F | Holm p | verdict | API already erred on P |
+|---|---|---|---|---|---|---|
+| [#2051](https://github.com/boxd-sh/virtax/issues/2051) A machine hibernated right after a disk in use was unplugged never wakes, and what it had in memory is lost | I6a 0.1.20 vs 0.1.22 | 50/50 | 0/50 | 4e-29 | **detected** | 50/50 |
+| [#2980](https://github.com/boxd-sh/virtax/issues/2980) The first random number after a wake can be the same in two machines woken from one point | I5 0.1.26 vs 0.1.27 | 47/50 | 45/50 | 0.36 | fires on the fixed release too | 0/50 |
+| [#2447](https://github.com/boxd-sh/virtax/issues/2447) The guest's monotonic clock goes on during a pause, but not during a hibernation | I1c 0.1.24 vs 0.1.25 | 50/50 | 0/50 | 4e-29 | **detected** | 0/50 |
+| [#1987](https://github.com/boxd-sh/virtax/issues/1987) A capture can become ready with memory newer than its disk, and committed writes are lost | I3c 0.1.19 vs 0.1.20 | 31/50 | 0/50 | 9.2e-13 | **detected** | 17/50 |
+
+Last column: P trials in which some virtax answer was already an error or a timeout, so a client checking only the API would have seen trouble; in the others only Backsight saw the bug ([API baseline](/results/tables/baseline.md)).
 
 Calibration (10 trials per bug on its P release): 7 of 10 candidate bugs flagged at least once ([table](/results/tables/calibration.md)).
 <!-- headline:end -->
@@ -39,7 +41,7 @@ Held out ([docs/heldout.md](docs/heldout.md), [results/tables/heldout.md](result
 
 Exploratory, after Stage 1 and never counted in it ([results/tables/exploratory.md](results/tables/exploratory.md)): a clause written on 2 Jan, I6d "the API says running but the guest is frozen", with its 5 s threshold committed before any trial of it ran, flags virtax #3052 (a capture during a wait for pool room holds the machine still for 30 s) in 29 of 29 valid trials on 0.1.26 and 0 of 28 on 0.1.27, which fixed it, over three blocks of 10 per arm (the number of blocks was committed after the first block had run). With blocks as units the exact permutation p is 0.05, the smallest three blocks per arm allow; trial-level Fisher gives 6.7e-17. No preregistered clause sees that bug. Another, I6g "after a settled shrink the guest holds no more memory than the API records", written from virtax #2869 with its number of blocks committed before any trial, flags 28 of 28 on 0.1.25 and 0 of 29 on 0.1.26 (block-level p 0.05). I6a separates #2099 (a hibernation after pause and plug hangs) at 20 of 20 on 0.1.21 against 0 of 21 on 0.1.22 (block-level p 0.05). On #1992 it does not: the forced stop of a machine whose write waits for pool room hangs in 25 of 25 trials on 0.1.19 and in 26 of 26 on 0.1.20, the release whose notes say it ends. That matches what #2726 later reported; the fix that holds is in 0.1.26 ([findings](docs/findings.md)).
 
-Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and the wall clock of a guest started from a point left up to 0.3 s behind for the whole settled window (10 s) at the end of each trial (I1b), though virtax documents that it sets the clock there. Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
+Beyond the rows: calibration showed two documented promises still broken on 0.1.27: copies started from one point sharing their first random draws (I5), which 0.1.27 was meant to fix (#2980), and the wall clock of a guest started from a point left up to 0.3 s behind for the whole settled window (10 s) at the end of each trial (I1b), though virtax documents that it sets the clock there. Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
 ## Verify in a few minutes
 
