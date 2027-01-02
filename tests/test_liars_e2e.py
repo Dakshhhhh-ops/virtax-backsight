@@ -156,6 +156,26 @@ class Trial:
             time.sleep(0.05)
         raise AssertionError(f"the probe did not report flushed({s}) within {timeout:g} s")
 
+    def wait_disk_reads(self, n, timeout=20.0):
+        """Block until the probe has sent n disk_read records (one at start, one at each hook that reads back): the
+        clauses that compare a claim with the readback at a hook see nothing if it lands after the trial ends."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if sum(r.get("kind") == "disk_read" for r in list(self.rec.records)) >= n:
+                return
+            time.sleep(0.05)
+        raise AssertionError(f"the probe sent fewer than {n} disk_read records within {timeout:g} s")
+
+    def wait_disk_open(self, timeout=20.0):
+        """Block until the probe has read its disk back at start (its first disk_read): a cut before that is the
+        walk's I3d class, a copy started from a point on a blank disk, which a slow runner reaches after a fixed 1 s."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if any(r.get("kind") == "disk_read" for r in list(self.rec.records)):
+                return
+            time.sleep(0.05)
+        raise AssertionError(f"the probe did not read its disk back within {timeout:g} s")
+
     def wait_read(self, timeout=10.0):
         """Block until the next canary_read arrives. Reads come every --read-ms (200 ms), so right after one the
         probe has none in flight: ops recorded now precede, in receive time, every read the probe makes after them."""
@@ -252,6 +272,7 @@ def wake_trial(tmp, lies=""):
         sleep_until(tq + 0.05)
         tr.settled()
         sleep_until(t3 + 1.6)
+        tr.wait_disk_reads(2)  # the after-wake hook's readback, which a slow runner sends after 1.6 s
         return tr.finish()
     finally:
         peer.close()
@@ -276,6 +297,7 @@ def sfp_trial(tmp, lies="", echo_peer=False):
         tr.settled()
         state = tr.probe("ab", lambda t: "mB" if t >= t_start[0] else "mA", lies, echo=echo)
         time.sleep(1.0)
+        tr.wait_disk_open()
         t1 = tr.now()
         sleep_until(t1 + 0.002)
         t_start[0] = t2 = tr.now()
