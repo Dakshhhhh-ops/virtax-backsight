@@ -25,4 +25,35 @@ fires is reported with its history, as is any other clause that fires.
 0.139 (one-sided 95%, Clopper-Pearson); a hit is either a checker false alarm that tuning hid on the Stage 1 F
 release, or the bug back in a later release, and the history says which.
 
-Results: `results/heldout/` (verdicts and env stamps) and the histories on release `heldout`, once the runs finish.
+## Results
+
+Added after the runs finished; everything above this heading is as committed before them. Table:
+[results/tables/heldout.md](../results/tables/heldout.md) (`python -m report.heldout`), verdicts and env stamps in
+`results/heldout/`.
+
+**The prediction held on all five runs.** The row's own clause fired in 0 of 20, 0 of 20, 0 of 18, 0 of 19 and 0 of
+20 valid trials: 0 of 97 in all. Each run alone bounds its row's false-alarm rate on that release below 0.139 to
+0.153; pooled over the five runs, below 0.031 (one-sided 95%, Clopper-Pearson, treating the 97 trials as
+independent, which the block analysis in [results/tables/blocks.md](../results/tables/blocks.md) does not need but
+this bound does).
+
+**Invalid trials.** 3 of 100, all harness errors the driver records, none a clause: on #1987 0.1.23 the line-0
+trial's preparation timed out, and seed line 17 (0.1.23) and line 14 (0.1.29) stopped at "preparing create took
+longer than B". #1987 ran in two parts (seed lines 0-11, then 12-19 with `trial.yml`'s `first` input), because
+its first runs reached the job's time limit after 12 trials; the seeds and their order are the plan's.
+
+**Other clauses that fired.**
+
+- *I6c, once (#1987, 0.1.23).* A harness fault, not virtax: the boot disk the line-0 trial asked for before its
+  preparation timed out became ready during the next trial, which saw a disk it had not made. The driver now labels
+  every disk it makes and its cleanup removes any labelled disk still there
+  ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)); the verdict is kept as it was judged.
+- *I1b, on copies restarted after a stop (#1987: 1 of 18 on 0.1.23, 8 of 19 on 0.1.29; #2447: 1 of 20 on 0.1.29,
+  on a woken machine).* On #1987 the copies' wall clocks lag by 12 to 36 ms right after their start, as the created
+  machines' do, and by 46 to 63 ms after a later stop and start. The created machines are never stopped and started
+  in this workload, so these runs cannot say whether the lag after a restart is particular to copies (a virtax clock
+  issue) or happens to any restarted machine (a bound I1b sets too tight for restarts). Either way the row's own
+  clause is not involved, and it is not new: in Stage 1, I1b fired on #1987 in 13 of 50 F trials (0.1.20), 11 of 50
+  P trials and 10 of 10 calibration trials.
+
+Histories: release `heldout`, verified by `recheck.yml` like the Stage 1 and exploratory releases.
