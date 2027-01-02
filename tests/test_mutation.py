@@ -1,5 +1,7 @@
 """Mutation tests of the checker: every killing mutant is caught under its own
-clause, no equivalent mutant is flagged. Writes results/tables/mutation_score.json."""
+clause, no equivalent mutant is flagged. Writes results/tables/mutation_score.json.
+Each history is judged by checker.check and by the exploratory clauses (checker.check_exploratory, I6d, with
+prereg/exploratory.yaml), so I6d is held to the same bar; the score's `exploratory_clauses` names them."""
 import json
 import os
 import random
@@ -10,11 +12,19 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
-from checker import check  # noqa: E402
+from checker import EXPLORATORY, check as check_s1, check_exploratory  # noqa: E402
 from mutants import EQUIVALENT, KILLING  # noqa: E402
 from reference_model import full_history, load_params  # noqa: E402
 
-PARAMS = load_params()
+from store.history import exploratory_params  # noqa: E402
+
+XPARAMS = exploratory_params()
+PARAMS = {**load_params(), **XPARAMS}  # mutators read tau_frozen too
+
+
+def check(h, env, params):
+    return check_s1(h, env, params) + check_exploratory(h, env, params, XPARAMS)
+
 N_BASE = 60  # x 20 mutators = 1,200 mutated histories
 
 
@@ -58,6 +68,7 @@ def test_mutation_score():
     score = {
         "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)",
         "base_histories": N_BASE,
+        "exploratory_clauses": sorted(f.__name__[0].upper() + f.__name__[1:] for f in EXPLORATORY),
         "mutated_histories": k_app + e_app,
         "killing": {"applied": k_app, "caught_right_clause": k_hit,
                     "score": k_hit / k_app if k_app else None, "per_mutant": kill},
@@ -73,3 +84,15 @@ def test_mutation_score():
     assert all(r["applied"] > 0 for r in equiv.values()), {n: r["applied"] for n, r in equiv.items()}
     assert not misses, misses[:10]
     assert e_flag == 0, {n: r for n, r in equiv.items() if r["flagged"]}
+
+
+def test_m3_never_rolls_back_the_newest_page():
+    """Regression: full_history(3) with the rng after M1 and M2 drew page 159 (g = 159, the newest write); rolling it
+    back is the consistent cut at 158, which I2b rightly passes, so M3 must not pick it."""
+    from mutants import m1, m2, m3
+    h, env = full_history(3, PARAMS)
+    rng = random.Random(3 * 7919)
+    m1(h, env, PARAMS, rng)
+    m2(h, env, PARAMS, rng)
+    m = m3(h, env, PARAMS, rng)
+    assert m is not None and "I2b" in {v["clause"] for v in check(m[0], m[1], PARAMS)}

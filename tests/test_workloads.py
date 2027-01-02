@@ -1,6 +1,7 @@
 """Row workloads against their issues' reproductions (driver/workloads/r<row>.py): the op sequence, the waits and the
 fault plan each issue needs, and the driver behaviour they rely on (a plug's disk made before the trial's first op, a grow
 of the probe's disk recorded with its size, a fault keyed to the cleanup's first op still fired after cancel)."""
+import os
 import sys
 import types
 
@@ -8,12 +9,13 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r2051, r2726
+from driver.workloads import r2051, r2726, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
 
 SEEDS = range(20)
+PREREG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prereg")
 
 
 @pytest.fixture(autouse=True)
@@ -146,13 +148,39 @@ def test_a_child_inherits_its_points_probe_disk_size():
     assert "dm1.backsight" not in pm.probe_disks
 
 
+@pytest.mark.parametrize("seed", SEEDS)
+def test_3052_a_capture_not_waited_for_once_the_disk_waits_for_room_then_the_point_stays_wanted(seed):
+    s = generate(seed, "3052")
+    create, capture, remove = s["ops"]
+    assert (create["op"], create["args"]["disks"]) == ("create", {"data0": "d0"}) and s["faults"] == []
+    assert create["args"]["disk_size"] == r3052.DATA_DISK and r3052.INSTALL_ENV == {"POOL_SIZE": "8GiB"}
+    assert "grep -lx data0 /sys/block/*/serial" in r3052.DD and "/dev/vdb" not in r3052.DD
+    a = capture["args"]
+    assert (capture["op"], capture["machine"], a["wait"]) == ("capture", "m0", False)
+    assert a["exec_before"] == [r3052.DD] and a["until_waiting"] == "room in the pool"
+    assert (remove["op"], remove["machine"], remove["point"]) == ("remove", None, capture["point"])
+    # the capture stays wanted past the hold I6d excuses (B = 30 s), by more than tau_frozen
+    import yaml
+    from store.history import exploratory_params
+    B = yaml.safe_load(open(os.path.join(PREREG, "prereg.yaml"), encoding="utf-8"))["B"]
+    assert remove["args"]["after_s"] - B > 2 * exploratory_params()["tau_frozen"]
+
+
+def test_3052_is_an_exploratory_row_not_a_ground_truth_one():
+    import yaml
+    x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
+    gt = {r["row"] for r in yaml.safe_load(open(os.path.join(PREREG, "ground_truth.yaml"), encoding="utf-8"))["rows"]}
+    assert "#3052" in x and "#3052" not in gt
+    assert (x["#3052"]["P"], x["#3052"]["F"], x["#3052"]["clause"]) == (r3052.P, r3052.F, r3052.CLAUSE) == ("0.1.26", "0.1.27", "I6d")
+
+
 # virtax's signal names (cluster/src/apply.rs SIGNALS and a_signal, v0.1.28): no SIG prefix; RTMIN+n / RTMAX-n too
 VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FPE", "KILL", "USR1", "SEGV", "USR2",
                   "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN", "TTOU", "URG", "XCPU",
                   "XFSZ", "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS"}
 
 
-@pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140"])
+@pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re

@@ -575,7 +575,7 @@ def top_imports(path: str) -> set:
 
 def py_bundle(out: str) -> dict:
     files = []
-    for pat in ("checker/*.py", "store/__init__.py", "store/history.py", "stats/*.py", "tests/*.py", "prereg/prereg.yaml",
+    for pat in ("checker/*.py", "store/__init__.py", "store/history.py", "stats/*.py", "tests/*.py", "prereg/prereg.yaml", "prereg/exploratory.yaml",
                 "results/tables/mutation_score.json"):
         files += sorted(glob.glob(os.path.join(ROOT, pat)))
     # test data only pytest reads (tests/test_history_store.py rechecks every committed sample, and

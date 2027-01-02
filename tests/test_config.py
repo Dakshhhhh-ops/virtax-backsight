@@ -20,19 +20,35 @@ def _src(*paths):
     return "".join(open(p, encoding="utf-8").read() for p in paths)
 
 
+THRESHOLD_READ = r'(?:ix\.p|params|self\.p)(?:\[|\.get\()"(\w+)"'
+EXPLORATORY_MODULES = ("i6d_frozen.py",)  # checker.EXPLORATORY: thresholds from prereg/exploratory.yaml only
+
+
 def test_every_threshold_the_checker_reads_is_preregistered():
     cfg = runner.load_config(PREREG, RUN)
-    src = _src(*glob.glob(os.path.join(ROOT, "checker", "*.py")))
-    read = set(re.findall(r'(?:ix\.p|params|self\.p)(?:\[|\.get\()"(\w+)"', src))
+    src = _src(*[p for p in glob.glob(os.path.join(ROOT, "checker", "*.py"))
+                 if os.path.basename(p) not in EXPLORATORY_MODULES])
+    read = set(re.findall(THRESHOLD_READ, src))
     assert read, "no threshold reads found: the pattern is stale"
     assert read <= set(cfg["params"]), read - set(cfg["params"])
     assert set(cfg["params"]) == set(runner.PARAMS)
 
 
+def test_exploratory_thresholds_are_apart_from_the_preregistered_ones():
+    """I6d reads its threshold from prereg/exploratory.yaml, never from prereg/prereg.yaml, and no preregistered
+    clause reads it: a Stage 1 verdict cannot depend on it."""
+    from store import history
+
+    cfg = runner.load_config(PREREG, RUN)
+    read = set(re.findall(THRESHOLD_READ, _src(*[os.path.join(ROOT, "checker", m) for m in EXPLORATORY_MODULES])))
+    assert read - set(runner.PARAMS) == set(history.EXPLORATORY_KEYS) == set(cfg["xparams"])
+    assert not set(history.EXPLORATORY_KEYS) & set(yaml.safe_load(open(PREREG, encoding="utf-8")))
+
+
 def test_every_run_key_the_runner_reads_is_in_the_run_file():
     cfg = runner.load_config(PREREG, RUN)
     src = _src(os.path.join(ROOT, "matrix", "runner.py"))
-    read = set(re.findall(r'cfg(?:\[|\.get\()"(\w+)"', src)) - {"params"}
+    read = set(re.findall(r'cfg(?:\[|\.get\()"(\w+)"', src)) - {"params", "xparams"}
     assert read, "no cfg reads found: the pattern is stale"
     assert read <= set(runner.RUN_KEYS), read - set(runner.RUN_KEYS)
     assert read <= set(cfg), read - set(cfg)  # present in run.yaml: no silent default in the runner is ever used

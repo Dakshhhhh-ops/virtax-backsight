@@ -47,7 +47,10 @@ def _settle(h, o, state):
 
 
 def _roll_back_page(r, rng, M):
-    idx = [k for k, p in enumerate(r["pages"]) if p[2] > 0]
+    """One written page of a read rolled back one sweep. Not the newest page: rolling that back is just the
+    consistent cut at g - 1 (probe/src/lie.rs tear())."""
+    top = max((p[2] for p in r["pages"]), default=0)
+    idx = [k for k, p in enumerate(r["pages"]) if 0 < p[2] < top]
     if not idx:
         return None
     k = rng.choice(idx)
@@ -174,6 +177,23 @@ def m8(h, env, p, rng):
     return h + [dup], env
 
 
+def _more_heartbeats(h, m, rts, tag):
+    """Heartbeats of machine m at rts, shaped as m's last real heartbeat (boot, lineage, worker, src_id as the real
+    ones; no host_rt), with seqs after every seq m's records hold; None if m sent no heartbeat. Real finalized
+    histories hold probe records without seq (canary_g_span) and clock records without worker."""
+    hbs = [r for r in _kind(h, "heartbeat") if r["machine"] == m]
+    if not hbs:
+        return None
+    last = max(hbs, key=lambda r: r["seq"])
+    top = max(r["seq"] for r in h if r["src"] == "probe" and r.get("machine") == m and "seq" in r)
+    out = []
+    for j, rt in enumerate(rts):
+        r = dict(last, rt=rt, id=_fresh_id(h, f"{tag}{j}"), seq=top + 1 + j)
+        r.pop("host_rt", None)
+        out.append(r)
+    return out
+
+
 def m9(h, env, p, rng):
     pi = float(p["pi"])
     cands = []
@@ -184,11 +204,8 @@ def m9(h, env, p, rng):
     if not cands:
         return None
     o, ts = rng.choice(cands)
-    mine = [r for r in h if r["src"] == "probe" and r["machine"] == o["machine"]]
-    last = max(mine, key=lambda r: r["seq"])
-    hb = {"src": "probe", "rt": ts + 3 * pi, "id": _fresh_id(h, "m9"), "machine": o["machine"],
-          "worker": last["worker"], "lineage": last["lineage"], "seq": last["seq"] + 1, "kind": "heartbeat"}
-    return h + [hb], env
+    hb = _more_heartbeats(h, o["machine"], [ts + 3 * pi], "m9")
+    return None if hb is None else (h + hb, env)
 
 
 def m10(h, env, p, rng):
@@ -305,16 +322,23 @@ def m16(h, env, p, rng):
 
 
 def m17(h, env, p, rng):
-    """I1c: guest monotonic clock runs on through a pause / hibernate (the pre-0.1.25 policy)."""
-    cands = [o for o in _ops(h, "pause", "hibernate") if _next_op_t(h, o) < float("inf")]
+    """I1c: guest monotonic clock runs on through a pause / hibernate (the pre-0.1.25 policy), from the suspension
+    instant u (the settled paused / hibernated event, else the ack, else the request): on real virtax a hibernate is
+    acked 12 to 14 s after its request and the guest runs until then, so only samples after u are shifted, by the
+    time held from u to the next op on the machine."""
+    cands = []
+    for o in _ops(h, "pause", "hibernate"):
+        u = _settle(h, o, "paused" if o["op"] == "pause" else "hibernated") or o["t_ack"] or o["t_req"]
+        held = _next_op_t(h, o) - u
+        if 0 < held < float("inf"):
+            cands.append((o, u, held))
     if not cands:
         return None
-    o = rng.choice(cands)
-    held = int((_next_op_t(h, o) - o["t_req"]) * NS)
+    o, u, held = rng.choice(cands)
     out = h
     for r in _kind(h, "clock"):
-        if r["machine"] == o["machine"] and r["rt"] > o["t_req"]:
-            out = _replace(out, r, dict(r, mono=r["mono"] + held))
+        if r["machine"] == o["machine"] and r["rt"] > u:
+            out = _replace(out, r, dict(r, mono=r["mono"] + int(held * NS)))
     return out, env
 
 
@@ -365,6 +389,41 @@ def m19(h, env, p, rng):
     return out, env
 
 
+def _freeze(h, t, D):
+    """Every record's host-clock times after t moved D later, and guest realtime with them: the cluster stood still
+    for D at t (the recorder and the guests' realtime go on; guest monotonic time, virtax's `at` and everything before
+    t are kept). An op asked before t and acked after it is acked D later."""
+    out = []
+    for r in h:
+        new = {k: v + D if k in ("rt", "t_req", "t_ack", "t_send", "host_rt") and isinstance(v, float) and v > t else v
+               for k, v in r.items()}
+        if r["src"] == "probe" and r.get("kind") == "clock" and r["rt"] > t:
+            new["real"] = r["real"] + int(D * NS)
+        out.append(new if new != r else r)
+    return out
+
+
+def _frozen_for(p):
+    """tau_frozen + 1 s; callers that pass only prereg/prereg.yaml's thresholds get prereg/exploratory.yaml's."""
+    if "tau_frozen" not in p:
+        from store.history import exploratory_params
+        p = exploratory_params()
+    return float(p["tau_frozen"]) + 1.0
+
+
+def m21(h, env, p, rng):
+    """I6d (#3052): every guest stands still for tau_frozen + 1 s while virtax says running, at a quiet instant (a
+    heartbeat of a running machine with no op in flight, before the first fault, whose window excuses silence)."""
+    pi = float(p["pi"])
+    ops = [r for r in h if r["src"] == "driver"]
+    first_fault = min((f["t_send"] for f in h if f["src"] == "nemesis"), default=float("inf"))
+    quiet = [r["rt"] for r in _kind(h, "heartbeat") if r["rt"] < first_fault
+             and not any(o["t_req"] - pi <= r["rt"] <= o["t_ack"] + 3 * pi for o in ops)]
+    if not quiet:
+        return None
+    return _freeze(h, rng.choice(quiet) + 1e-6, _frozen_for(p)), env
+
+
 # ---- equivalent mutants (legal behaviour) ------------------------------------
 def e_drop_unflushed(h, env, p, rng):
     """A point lost more of its unflushed tail: prefix end falls to m_s."""
@@ -413,11 +472,9 @@ def e_add_inflight(h, env, p, rng):
         late = [r for r in _kind(h, "heartbeat") if r["machine"] == o["machine"] and ts < r["rt"] <= ts + 2 * pi]
         if len(late) >= k:
             continue
-        mine = [r for r in h if r["src"] == "probe" and r["machine"] == o["machine"]]
-        last = max(mine, key=lambda r: r["seq"])
-        add = [{"src": "probe", "rt": ts + rng.uniform(1e-4, 2 * pi), "id": _fresh_id(h, f"hb{j}"),
-                "machine": o["machine"], "worker": last["worker"], "lineage": last["lineage"],
-                "seq": last["seq"] + 1 + j, "kind": "heartbeat"} for j in range(k - len(late))]
+        add = _more_heartbeats(h, o["machine"], [ts + rng.uniform(1e-4, 2 * pi) for _ in range(k - len(late))], "hb")
+        if add is None:
+            continue
         return h + add, env
     return None
 
@@ -564,11 +621,28 @@ def e_echo_replies_later(h, env, p, rng):
 
 
 
+def e_frozen_in_hold(h, env, p, rng):
+    """A capture or fork of a machine, asked while it is the only one, holds it still for tau_frozen + 1 s (at most B)
+    before it is acked: a hold by design (a capture's freeze), in which I6d excuses the silence."""
+    ops = sorted((r for r in h if r["src"] == "driver"), key=lambda o: o["t_req"])
+    made = set()
+    for o in ops:
+        if o["op"] in ("capture", "fork") and o["status"] == "ok" and len(made) == 1 and o["t_ack"] > o["t_req"]:
+            D = _frozen_for(p)
+            if D >= float(p["B"]):
+                return None
+            return _freeze(h, rng.uniform(o["t_req"], min(o["t_ack"], o["t_req"] + 0.001)), D), env
+        if o["op"] in ("create", "fork", "start_from_point") and o["status"] == "ok":
+            made.add(o["machine"])
+    return None
+
+
 KILLING = {
     "M1": (m1, "I1a"), "M2": (m2, "I2a"), "M3": (m3, "I2b"), "M4": (m4, "I2c"), "M5": (m5, "I3a"),
     "M6": (m6, "I3c"), "M7": (m7, "I3b"), "M8": (m8, "I4a"), "M9": (m9, "I4c"), "M10": (m10, "I5"),
     "M11": (m11, "I6a"), "M12": (m12, "I6a'"), "M13": (m13, "I6b"), "M14": (m14, "I6b"), "M15": (m15, "I6c"),
     "M16": (m16, "I1b"), "M17": (m17, "I1c"), "M18": (m18, "I1d"), "M19": (m19, "I4b"), "M20": (m20, "I5"),
+    "M21": (m21, "I6d"),  # exploratory clause (checker.check_exploratory)
 }
 EQUIVALENT = {
     "drop_unflushed": e_drop_unflushed, "reorder_same_at": e_reorder_same_at,
@@ -578,4 +652,8 @@ EQUIVALENT = {
     "timer_edges": e_timer_edges, "timer_through_hold": e_timer_through_hold,
     "failed_move_stays": e_failed_move_stays, "resent_parent_draws": e_resent_parent_draws,
     "echo_replies_later": e_echo_replies_later,
+    "frozen_in_hold": e_frozen_in_hold,  # judged by I6d too
 }
+# Mutants aimed at the exploratory clauses: a history is judged by checker.check plus checker.check_exploratory
+# (prereg/exploratory.yaml) for these, as tests/test_mutation.py does; checker.check alone cannot catch M21.
+EXPLORATORY_MUTANTS = ("M21", "frozen_in_hold")

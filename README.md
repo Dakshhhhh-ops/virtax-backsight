@@ -142,7 +142,7 @@ Headline: 3 of 4 selected rows detected; 45 violations in 200 F-arm trials of co
 
 Rule applied to these counts: #2051, #2980, #2447, #1987 (top 4 by hits; 6 tied at 10/10, and the fixed candidate order in prereg/s1_selection.yaml left out #2726, #2821)
 
-Checker self-test, not a campaign result: 1200/1200 killing-mutant histories flagged under the mutant's own clause (20 classes), 0/687 equivalent-mutant histories flagged (12 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
+Checker self-test, not a campaign result: 1260/1260 killing-mutant histories flagged under the mutant's own clause (21 classes), 0/747 equivalent-mutant histories flagged (13 classes). Source: histories from tests/reference_model.py full_history (not real 0.1.30 recordings). See `results/tables/mutation_score.json`.
 
 Every ground-truth row and why it has or has not run: [`results/tables/rows.md`](results/tables/rows.md).
 <!-- results:end -->

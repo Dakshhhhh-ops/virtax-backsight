@@ -4,10 +4,24 @@ Every change to `prereg/` after the first commit of a file there, with its date 
 trial had been recorded under `results/raw/` when any change below was made, except the calibration review at the
 top, which changes nothing; `git log -- prereg/` is the record.
 
+## 2027-01-02: after Stage 1, exploratory I6d and row #3052 (`prereg/exploratory.yaml`, new)
+
+What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory and never counted in Stage 1.
+`prereg.yaml`, `ground_truth.yaml`, `s1.yaml`, `s1_selection.yaml` and `seeds.txt` are unchanged.
+- `checker/i6d_frozen.py` (new): I6d, "the API says running but the guest is frozen", with `tau_frozen` (5 s) from
+  `exploratory.yaml`, chosen after measuring the committed samples (docs/limits.md). It runs only through
+  `checker.check_exploratory`; `checker.check`, and so every Stage 1 verdict, is unchanged.
+- `checker/i1_clocks.py`: I1d's hold spans and their overlap moved to `checker/_history.py`
+  (`Index.held_windows`, `overlap`) so I6d reads the same spans; no behaviour change (`python -m store.history
+  verify results/samples`: every committed verdict reproduced).
+- Row #3052 (P 0.1.26, F 0.1.27) is in `exploratory.yaml`, not `ground_truth.yaml`, whose every row enters
+  `results/tables/rows.md`; `driver/workloads/r3052.py` runs it. Verdicts of trials run from now on carry an
+  `exploratory` field; the tables never read it.
+
 ## 2027-01-02: after Stage 1, changes outside `prereg/` that touch no counted result
 
 What changed in `prereg/`: nothing; this entry records code changed after the Stage 1 trials, so none of it is read as
-tuning. The checker (`checker/`) is unchanged since before calibration. The thresholds in `prereg.yaml` are the
+tuning. The preregistered checker (`checker.check`) is unchanged since before calibration. The thresholds in `prereg.yaml` are the
 preregistered values, kept by the calibration review below; no run confirmed them on a clean install.
 - `driver/driver.py`: an op placed `on: same_as:<m>` is recorded `not_sent` when m was never made. Only #3073 and
   #3140 (calibration, never counted) place that way; no Stage 1 row does.

@@ -55,7 +55,7 @@ t_send in between. host_rt and R are both the runner host's clock (one node).  A
 record's `tsc` is raw cycles and no clause reads it.
 """
 from bisect import bisect_left, bisect_right
-from ._history import NS, V, ok
+from ._history import NS, V, ok, overlap
 
 
 def i1a(ix):
@@ -123,36 +123,6 @@ def i1c(ix):
     return out
 
 
-def _held_windows(ix, machine):
-    """[start, end] host-clock spans in which virtax may hold `machine`'s guest still by design (I1d)."""
-    w = []
-    for o in ix.ops_on[machine]:
-        t_ack = o.get("t_ack")
-        if t_ack is None:
-            continue
-        if o["op"] == "capture":
-            w.append((o["t_req"], min(ix.ready_t(o) if ok(o) else t_ack, o["t_req"] + ix.B)))
-        elif o["op"] in ("move", "back", "start_from_point", "fork"):  # a new copy is held until it runs
-            w.append((o["t_req"], t_ack))
-        elif o["op"] in ("pause", "hibernate"):
-            nxt = ix._next_ack.get(o["id"]) or ix.next_op_t(o)
-            w.append((o["t_req"], nxt))
-    w += [(o["t_req"], o["t_ack"]) for o in ix.ops
-          if o["op"] == "fork" and (o.get("args") or {}).get("parent") == machine and o.get("t_ack") is not None]
-    return w
-
-
-def _overlap(lo, hi, windows):
-    """Length of [lo, hi] covered by the union of `windows`."""
-    total, end = 0.0, lo
-    for a, b in sorted(windows):
-        a, b = max(a, end), min(b, hi)
-        if b > a:
-            total += b - a
-            end = b
-    return total
-
-
 def i1d(ix):
     eps = float(ix.p["epsilon_t"]) * NS
     held_on = {}
@@ -161,9 +131,9 @@ def i1d(ix):
         late = r["t1"] - (r["t0"] + r["d"])
         m = r.get("machine")
         if m not in held_on:
-            held_on[m] = _held_windows(ix, m)
+            held_on[m] = ix.held_windows(m)
         t_end = r.get("host_rt", r["rt"])
-        held = _overlap(t_end - (r["t1"] - r["t0"]) / NS, t_end, held_on[m]) * NS if late > eps else 0
+        held = overlap(t_end - (r["t1"] - r["t0"]) / NS, t_end, held_on[m]) * NS if late > eps else 0
         if late < 0 or late - held > eps:
             out.append(V("I1d", [r], f"timer fired {late} ns from its deadline"
                                      + (f", {held:.0f} ns of it while virtax held the guest" if held else "")))

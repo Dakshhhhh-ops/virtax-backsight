@@ -1,0 +1,31 @@
+# EXPLORATORY, added 2027-01-02 after Stage 1. Never counted in Stage 1, and not preregistered.
+# prereg/prereg.yaml, prereg/ground_truth.yaml and prereg/s1.yaml are frozen and untouched by this file. Nothing here
+# enters checker.check, a Stage 1 verdict, or any table report/tables.py builds.
+#
+# Clauses: I6d (checker/i6d_frozen.py), run by checker.check_exploratory with prereg/prereg.yaml's thresholds plus
+# the ones below. A verdict keeps I6d's violations in its own `exploratory` field; `python -m store.history verify`
+# recomputes that field only for a verdict that has one, so every Stage 1 verdict (none has one) is judged as before.
+#
+# tau_frozen was chosen after looking at Stage 1 and calibration data, which is why it is exploratory: over the
+# committed samples (results/samples, 26 histories; `python -m store.history explore results/samples`), the longest
+# running, unheld silence between two heartbeats of one boot is 0.066 s on real virtax (#1987 P, 0.1.19) and 1.5 s
+# on the loopback liar runs (the last heartbeat to the end of a history with no remove). 5 s is 75 times the real
+# maximum, and a sixth of the 30 s that virtax #3052 holds a machine at each try.
+tau_frozen: 5.0  # seconds of running, unheld time with no heartbeat of the machine (I6d)
+
+# Exploratory rows: each has a workload in driver/workloads/r<row>.py (matrix/runner.py `trial` runs it like any
+# row). They are not ground-truth rows: they are in no candidate list, no calibration or S1 table, and no count.
+rows:
+  - row: "#3052"
+    issues: [3052]
+    url: https://github.com/boxd-sh/virtax/issues/3052
+    title: "A capture asked while the machine's disk waits for room in the pool holds the machine still for 30 s, again and again, in phase running"
+    closed_at: 2026-12-30T01:13:20Z
+    clause: I6d
+    P: 0.1.26
+    F: 0.1.27
+    fixed_in_notes: [0.1.27]
+    P_evidence: "issue opened 2026-12-29T17:40Z, after 0.1.26 (2026-12-29T05:04Z), and reports it on 0.1.26 (one node, pool of 8 GiB in a file); 0.1.27 notes: 'A capture or a hibernation asked while a disk of the machine waits for room in the pool waits with the machine running ... Before, the machine was held still for 30 s at each try, again and again. (#3052)'"
+    trigger: "guest dd fills a small pool until its disk waits for room, capture not waited for, point removed after 60 s"
+    signature: "capture while the disk waits for room; no fault; I6d silent running guest (I1d may fire too: a timer armed before the freeze fires late by the part of it past B)"
+    where: single_node

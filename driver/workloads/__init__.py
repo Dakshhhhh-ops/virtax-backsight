@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import importlib
 
-ROWS = ("2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140")
+ROWS = ("2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052")  # 3052: exploratory (prereg/exploratory.yaml)
 
 
 def workload(row: str):

@@ -66,7 +66,7 @@ def load_config(prereg_path: str, run_path: str, image: str | None = None) -> di
     unknown = sorted(set(run) - set(RUN_KEYS))
     if unknown:
         raise SystemExit(f"{run_path}: unknown keys {unknown}")
-    cfg = {**run, "params": {k: prereg[k] for k in PARAMS}}
+    cfg = {**run, "params": {k: prereg[k] for k in PARAMS}, "xparams": history.exploratory_params()}
     if image:
         cfg["image"] = image
     return cfg
@@ -253,7 +253,9 @@ def run_trial(cfg: dict, row: str, arm: str, release: str, seed: int, root: str 
     rec.close()
     drv.close()
     client.close()
-    verdict = {"harness_error": harness_error, "violations": check(path, cfg)}
+    verdict = {"harness_error": harness_error, "violations": check(path, cfg),
+               # after Stage 1, never counted: report/tables.py reads only `violations` (prereg/exploratory.yaml)
+               "exploratory": {"params": cfg["xparams"], "violations": check_exploratory(path, cfg)}}
     dump_json(path[:-6] + ".verdict.json", verdict)
     # Keep only the canary reports a clause can read, gzip, and prove the stored history still gives this verdict.
     differs = history.verify(history.finalize(path), params)
@@ -267,6 +269,13 @@ def check(path: str, cfg: dict):
     import checker  # checker/: pure checker.check(history, env, params) -> [Violation]
 
     return checker.check(history.fix_lineage(history.read_history(path)), history.read_env(path), cfg["params"])
+
+
+def check_exploratory(path: str, cfg: dict):
+    import checker
+
+    return checker.check_exploratory(history.fix_lineage(history.read_history(path)), history.read_env(path),
+                                     cfg["params"], cfg["xparams"])
 
 
 # --- blocks --------------------------------------------------------------------------------------------------------

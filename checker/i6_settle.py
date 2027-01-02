@@ -33,7 +33,8 @@ I6b   Record agrees with guest, over settled instants t:
         even though it now holds the address. Echoes whose token no recorded
         echo_req names, and records the host service could not attribute
         (machine null), are not judged: they can hide a violation, not make one.
-      Not checked: "API says running but the probe is silent".
+      Not checked here: "API says running but the probe is silent" (the exploratory I6d, checker/i6d_frozen.py,
+      outside Stage 1).
       Weakened (docs/history-schema.md): the driver emits no args.disk_bytes
       (it gives the probe its disk but has not yet checked on a real run that
       the guest's size of it equals the API size, so it cannot yet say what the

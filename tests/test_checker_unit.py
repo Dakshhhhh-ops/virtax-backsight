@@ -364,3 +364,95 @@ def test_dedupe_and_purity():
 def test_every_clause_registered(params):
     from checker import CLAUSES
     assert len(CLAUSES) == 4 + 4 + 4 + 3 + 1 + 4
+
+
+# ---------------------------------------------------------------- I6d (exploratory, never in check())
+X = {"tau_frozen": 5.0}
+
+
+def xflags(h):
+    from checker import check_exploratory
+    v = check_exploratory(h.recs, {}, P, X)
+    assert all(set(x["record_ids"]) <= {r["id"] for r in h.recs} for x in v)
+    return v
+
+
+def beating(h, t0, t1, m="m1", boot="b1", skip=()):
+    """Heartbeats of m every pi over [t0, t1), none inside any (lo, hi) of skip."""
+    n = 0
+    while t0 + n * P["pi"] < t1:
+        t = t0 + n * P["pi"]
+        n += 1
+        if not any(lo < t < hi for lo, hi in skip):
+            h.add("probe", t, machine=m, worker="w0", lineage="L", boot=boot, seq=n, kind="heartbeat")
+
+
+def running_m1(h):
+    h.op("create", "m1", 0.0, 1.0)
+    h.ev("m1", "running", 1.001)
+
+
+def test_i6d_a_running_unheld_guest_silent_past_tau():
+    h = H(); running_m1(h); beating(h, 1.1, 30.0)
+    assert xflags(h) == [] and check(h.recs, {}, P) == []
+    h = H(); running_m1(h); beating(h, 1.1, 30.0, skip=[(10.0, 16.0)])  # 6 s silent
+    v = xflags(h)
+    assert [x["clause"] for x in v] == ["I6d"] and "silent 6.0" in v[0]["detail"]
+    assert "I6d" not in flags(h)  # never part of the preregistered check
+    h = H(); running_m1(h); beating(h, 1.1, 10.0); h.settled(25.0)  # silent from 10 s to the history's end
+    assert [x["clause"] for x in xflags(h)] == ["I6d"]
+
+
+def test_i6d_a_gap_just_under_tau_passes():
+    h = H(); running_m1(h); beating(h, 1.1, 30.0, skip=[(10.0, 14.95)])
+    assert xflags(h) == []
+
+
+def test_i6d_excuses_holds_by_design():
+    # a capture whose point is not ready: held from its request for at most B, then judged (#3052 on P)
+    h = H(); running_m1(h)
+    h.op("capture", "m1", 10.0, 10.01, args={"wait": False}, point="p1")
+    beating(h, 1.1, 50.0, skip=[(10.0, 38.0)])  # 28 s silent, inside the B-long hold
+    assert xflags(h) == []
+    h = H(); running_m1(h)
+    h.op("capture", "m1", 10.0, 10.01, args={"wait": False}, point="p1")
+    beating(h, 1.1, 120.0, skip=[(10.0, 100.0)])  # frozen 90 s: 60 s of it past the hold
+    v = xflags(h)
+    assert len(v) == 1 and "silent 60.0" in v[0]["detail"]
+    # pause to the resume's ack, hibernate to the wake's ack, a move to its ack
+    for first, second, state in (("pause", "resume", "paused"), ("hibernate", "wake", "hibernated")):
+        h = H(); running_m1(h)
+        h.op(first, "m1", 10.0, 10.1); h.ev("m1", state, 10.05)
+        h.op(second, "m1", 40.0, 41.0); h.ev("m1", "running", 40.9)
+        beating(h, 1.1, 60.0, skip=[(10.0, 41.01)])
+        assert xflags(h) == [], first
+    h = H(); running_m1(h); h.op("move", "m1", 10.0, 25.0); beating(h, 1.1, 40.0, skip=[(10.0, 25.0)])
+    assert xflags(h) == []
+
+
+def test_i6d_judges_only_running_time_of_one_boot():
+    # stopped, then started again: a new boot, the pair across boots is not judged
+    h = H(); running_m1(h)
+    h.op("stop", "m1", 10.0, 10.5); h.ev("m1", "stopped", 10.4)
+    h.op("start", "m1", 30.0, 31.0); h.ev("m1", "running", 30.9)
+    beating(h, 1.1, 10.0); beating(h, 45.0, 60.0, boot="b2")  # 14 s boot before the first heartbeat
+    assert xflags(h) == []
+    # a stop not waited for that takes its time: the guest is shut down from the request, not judged
+    h = H(); running_m1(h)
+    h.op("stop", "m1", 10.0, 10.01, args={"wait": False}); h.ev("m1", "stopped", 25.0)
+    beating(h, 1.1, 10.0); h.settled(60.0)
+    assert xflags(h) == []
+
+
+def test_i6d_excuses_faults_but_not_pool_fill():
+    for fault, flagged in (("restart", False), ("pool_fill", True)):
+        h = H(); running_m1(h)
+        h.add("nemesis", 10.0, fault=fault, target="virtax-storage", t_send=10.0, pid_map={}, trigger={})
+        beating(h, 1.1, 40.0, skip=[(10.0, 20.0)])
+        assert bool(xflags(h)) is flagged, fault
+
+
+def test_i6d_is_exploratory_only():
+    from checker import CLAUSES, EXPLORATORY
+    from checker import i6d_frozen
+    assert EXPLORATORY == [i6d_frozen.i6d] and i6d_frozen.i6d not in CLAUSES

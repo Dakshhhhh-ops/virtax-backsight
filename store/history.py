@@ -8,6 +8,8 @@ env.json carries the trial's environment stamp and the `lineage_parent` map {chi
 
     python -m store.history finalize PATH...   compact + gzip plain histories (a directory: every history under it)
     python -m store.history verify PATH...     every history gives its committed <seed>.verdict.json again
+    python -m store.history explore PATH...    the exploratory clauses (I6d) on each history, with
+                                               prereg/exploratory.yaml; prints, writes nothing, counts nothing
 """
 
 from __future__ import annotations
@@ -258,36 +260,71 @@ def histories(paths) -> list[str]:
     return sorted({stored(p) or p for p in found})
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXPLORATORY_KEYS = ("tau_frozen",)  # what checker.check_exploratory reads from prereg/exploratory.yaml
+
+
+def exploratory_params(path: str = os.path.join(ROOT, "prereg", "exploratory.yaml")) -> dict:
+    """The exploratory clauses' thresholds (never a Stage 1 one); a missing or non-numeric key is refused."""
+    import yaml
+
+    with open(path, encoding="utf-8") as f:
+        x = yaml.safe_load(f) or {}
+    bad = [k for k in EXPLORATORY_KEYS if not isinstance(x.get(k), (int, float)) or isinstance(x.get(k), bool)]
+    if bad:
+        raise SystemExit(f"{path}: missing or non-numeric thresholds {bad}")
+    return {k: x[k] for k in EXPLORATORY_KEYS}
+
+
 def verify(path: str, params: dict | None = None) -> str | None:
     """None if the history gives its committed verdict's violations again, else what differs. The thresholds are
-    the env stamp's `params` (what the runner checked with), else `params`."""
+    the env stamp's `params` (what the runner checked with), else `params`. A verdict with an `exploratory` field
+    (trials run after Stage 1) must give that field's violations again too, with the thresholds it records; a verdict
+    without one (every Stage 1 trial) is judged by checker.check alone, as it was checked."""
     import checker  # only this command needs the checker
 
     if not os.path.exists(verdict_path(path)):
         return "no verdict (the trial never finished)"
     with open(verdict_path(path), encoding="utf-8") as f:
-        want = json.load(f).get("violations")
+        verdict = json.load(f)
+    want = verdict.get("violations")
     env = read_env(path)
-    got = checker.check(fix_lineage(read_history(path)), env, env.get("params") or params)
-    return None if got == want else f"{len(got)} violations now, {len(want or [])} in the verdict"
+    h = fix_lineage(read_history(path))
+    got = checker.check(h, env, env.get("params") or params)
+    if got != want:
+        return f"{len(got)} violations now, {len(want or [])} in the verdict"
+    x = verdict.get("exploratory")
+    if x is not None:
+        got_x = checker.check_exploratory(h, env, env.get("params") or params, x["params"])
+        if got_x != x["violations"]:
+            return f"{len(got_x)} exploratory violations now, {len(x['violations'])} in the verdict"
+    return None
 
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) < 2 or argv[0] not in ("finalize", "verify"):
+    if len(argv) < 2 or argv[0] not in ("finalize", "verify", "explore"):
         print(__doc__, file=sys.stderr)
         return 2
     params = None
-    if argv[0] == "verify":
+    if argv[0] in ("verify", "explore"):
         import yaml
 
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prereg", "prereg.yaml"),
                   encoding="utf-8") as f:
             params = yaml.safe_load(f)
+    xparams = exploratory_params() if argv[0] == "explore" else None
     bad = 0
     for p in histories(argv[1:]):
         if argv[0] == "finalize":
             print(finalize(p))
+            continue
+        if argv[0] == "explore":
+            import checker
+
+            env = read_env(p)
+            vs = checker.check_exploratory(fix_lineage(read_history(p)), env, env.get("params") or params, xparams)
+            print(f"{p}: {len(vs)} exploratory violations" + "".join(f"\n  {v['clause']} {v['detail']}" for v in vs))
             continue
         err = verify(p, params)
         bad += err is not None

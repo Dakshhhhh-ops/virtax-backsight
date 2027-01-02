@@ -71,6 +71,7 @@ class Index:
         self.parent = dict(env.get("lineage_parent", {}))
 
         recs = sorted(history, key=lambda r: r["rt"])  # stable: ties keep file order
+        self.t_end = recs[-1]["rt"] if recs else 0.0
         by = defaultdict(list)
         for r in recs:
             by[r["src"]].append(r)
@@ -216,6 +217,27 @@ class Index:
             t = max(t, before[-1]["t_ack"])
         return t
 
+    def held_windows(self, machine):
+        """[start, end] host-clock spans in which virtax may hold `machine`'s guest still by design (I1d, I6d): a
+        capture from t_req to its point's readiness (at most B), a move, back, start from a point or fork from t_req
+        to its ack (a new copy is held until it runs), a pause or hibernate from t_req to the ack of the next op on
+        the machine, and the parent of a fork from t_req to the fork's ack."""
+        w = []
+        for o in self.ops_on[machine]:
+            t_ack = o.get("t_ack")
+            if t_ack is None:
+                continue
+            if o["op"] == "capture":
+                w.append((o["t_req"], min(self.ready_t(o) if ok(o) else t_ack, o["t_req"] + self.B)))
+            elif o["op"] in ("move", "back", "start_from_point", "fork"):
+                w.append((o["t_req"], t_ack))
+            elif o["op"] in ("pause", "hibernate"):
+                nxt = self._next_ack.get(o["id"]) or self.next_op_t(o)
+                w.append((o["t_req"], nxt))
+        w += [(o["t_req"], o["t_ack"]) for o in self.ops
+              if o["op"] == "fork" and (o.get("args") or {}).get("parent") == machine and o.get("t_ack") is not None]
+        return w
+
     # --- lineage helpers ----------------------------------------------
     def ancestors(self, L):
         out, seen = [], {L}
@@ -270,6 +292,17 @@ class Index:
         for v in g.values():
             v.sort(key=lambda r: r["seq"])
         return g
+
+
+def overlap(lo, hi, windows):
+    """Length of [lo, hi] covered by the union of `windows`."""
+    total, end = 0.0, lo
+    for a, b in sorted(windows):
+        a, b = max(a, end), min(b, hi)
+        if b > a:
+            total += b - a
+            end = b
+    return total
 
 
 def _group(recs, key):
