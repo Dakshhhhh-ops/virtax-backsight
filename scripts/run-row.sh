@@ -9,6 +9,7 @@ set -euo pipefail
 row=${1#\#} arm=$2 release=${3#v} n=$4
 [[ ${FIRST:-0} =~ ^[0-9]+$ ]] || { echo "FIRST must be a seed line number" >&2; exit 2; }
 cd "$(dirname "$0")/.."
-seeds=$(grep -v '^#' prereg/seeds.txt | tr -s ' \n' '\n' | sed '/^$/d' | tail -n +$((10#${FIRST:-0} + 1)) | head -n "$n" | paste -sd, -)
+# awk, not tail | head: head's early exit can kill tail with SIGPIPE, which pipefail turns into a failed run
+seeds=$(grep -v '^#' prereg/seeds.txt | tr -s ' \n' '\n' | sed '/^$/d' | awk -v a=$((10#${FIRST:-0})) -v n="$n" 'NR > a && NR <= a + n' | paste -sd, -)
 [ -n "$seeds" ] && [ "$(echo "$seeds" | tr ',' '\n' | wc -l)" -eq "$n" ] || { echo "prereg/seeds.txt has fewer than $n seeds from line ${FIRST:-0}" >&2; exit 2; }
 exec python3 -m matrix.runner ${PREREG:+--prereg "$PREREG"} ${RUN:+--run "$RUN"} ${IMAGE:+--image "$IMAGE"} ${NO_INSTALL:+--no-install} trial --row "$row" --arm "$arm" --release "$release" --seeds "$seeds"
