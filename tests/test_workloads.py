@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r246, r2051, r2726, r2869, r3052
+from driver.workloads import r1992, r2099, r246, r2051, r2726, r2869, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -221,6 +221,35 @@ def test_2869_is_an_exploratory_row_not_a_ground_truth_one():
     assert runner.releases_of({}, "2869") == {"P": "0.1.25", "F": "0.1.26"}
 
 
+@pytest.mark.parametrize("seed", SEEDS)
+def test_1992_is_2726s_trigger_on_its_own_releases(seed):
+    assert [(o["op"], o["args"]) for o in generate(seed, "1992")["ops"]] == \
+           [(o["op"], o["args"]) for o in generate(seed, "2726")["ops"]]
+    assert r1992.INSTALL_ENV == r2726.INSTALL_ENV and r1992.CLEANUP_FIRST_OP == r2726.CLEANUP_FIRST_OP
+    stop = generate(seed, "1992")["ops"][1]
+    assert stop["op"] == "stop" and stop["args"]["force"] is True and stop["args"]["until_waiting"] == "room in the pool"
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2099_pauses_plugs_then_hibernates_and_wakes(seed):
+    ops = generate(seed, "2099")["ops"]
+    assert [o["op"] for o in ops] == ["create", "pause", "plug", "hibernate", "wake"]
+    assert {o["machine"] for o in ops} == {"m0"}
+    assert ops[2]["args"]["disk_size"] == 1 << 30
+
+
+@pytest.mark.parametrize("mod", [r1992, r2099])
+def test_1992_and_2099_are_exploratory_rows_with_a_fixed_n(mod):
+    import yaml
+    from matrix import runner
+    x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
+    gt = {r["row"] for r in yaml.safe_load(open(os.path.join(PREREG, "ground_truth.yaml"), encoding="utf-8"))["rows"]}
+    row = "#" + mod.ROW
+    assert row in x and row not in gt
+    assert (x[row]["P"], x[row]["F"], x[row]["clause"], x[row]["n_per_arm"]) == (mod.P, mod.F, mod.CLAUSE, 30)
+    assert runner.releases_of({}, mod.ROW) == {"P": mod.P, "F": mod.F}
+
+
 def test_the_random_walk_never_resizes():
     from driver.phase_model import WALK_EXCLUDED, PhaseModel
     assert WALK_EXCLUDED == ("resize",)
@@ -236,7 +265,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869"])
+                                 "246", "2869", "1992", "2099"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re

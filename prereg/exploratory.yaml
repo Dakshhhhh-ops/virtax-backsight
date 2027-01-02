@@ -78,3 +78,34 @@ rows:
     trigger: "create 1 CPU, 1,280 MiB, no most; 500 MiB of /dev/urandom into /dev/shm; resize to 256 MiB; read the record 35 s after the answer"
     signature: "record read >= B after the resize below the guest's MemTotal (P: 256 MiB against about 1,213 MiB); no fault"
     where: single_node
+  - row: "#1992"
+    issues: [1992]
+    url: https://github.com/boxd-sh/virtax/issues/1992
+    title: "A machine whose writes wait for room in the pool does not stop, not even with --force"
+    closed_at: 2026-12-24T14:46:22Z
+    clause: I6a
+    P: 0.1.19
+    F: 0.1.20
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.20]
+    P_evidence: "issue opened 2026-12-24T08:25Z, after 0.1.19 (2026-12-23T09:00Z), and reports it on 0.1.19 (one node, pool of 14 GiB with 7 GiB reserve): 'no more in three minutes'; 0.1.20 notes: 'A machine with a write waiting for room can be stopped by force ... A stop without --force, a move and a hibernation still wait for room as before; --force always ends them. (#1992)'"
+    F_caveat: "#2726 (a Stage 1 candidate, P 0.1.24) is the same hang coming back after a later change; on 0.1.20 the issue's trigger is expected to end"
+    trigger: "the issue's and #2726's: a 12 GiB data disk on a 14 GiB pool, dd of /dev/urandom with oflag=direct until the disk waits for room, stop --force; virtax-storage restarted before cleanup on both arms"
+    signature: "the forced stop not acked within B (I6a); no fault before it"
+    where: single_node
+  - row: "#2099"
+    issues: [2099]
+    url: https://github.com/boxd-sh/virtax/issues/2099
+    title: "`pause` then `plug` then `hibernate` deadlocks a machine in `paused -> hibernated`"
+    closed_at: 2026-12-26T18:13:16Z
+    clause: I6a
+    P: 0.1.21
+    F: 0.1.22
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.22]
+    P_evidence: "issue opened 2026-12-25T12:25Z, after 0.1.21 (2026-12-25T11:51Z), and reports it on 0.1.21 ('In Virtax 0.1.21, pausing a machine, plugging a device, and then running vx machine hibernate deadlocks the machine'); 0.1.22 notes: 'A paused machine's hibernation saves it as its vmm holds it; its wake makes the change. (#2099)'"
+    trigger: "create, pause, plug a 1 GiB block device, hibernate, wake"
+    signature: "the hibernate not acked within B (I6a); no fault"
+    where: single_node

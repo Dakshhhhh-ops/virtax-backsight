@@ -237,3 +237,21 @@ def test_every_row_with_a_workload_has_a_predicate():
     wl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "driver", "workloads")
     rows = {f"#{f[1:-3]}" for f in os.listdir(wl) if f.startswith("r") and f.endswith(".py")}
     assert rows <= set(reach.ROWS)
+
+
+def test_2099_a_hibernate_right_after_a_plug_made_while_paused():
+    h = H()
+    for op, t in (("pause", 1), ("plug", 2), ("hibernate", 3), ("wake", 4)):
+        h.op(op, "m1", t, t + 0.1)
+    assert count(reach.r2099, h) == 1
+    g = H()
+    for op, t in (("pause", 1), ("resume", 1.5), ("plug", 2), ("hibernate", 3)):
+        g.op(op, "m1", t, t + 0.1)
+    assert count(reach.r2099, g) == 0  # resumed before the plug
+
+
+def test_1992_is_2726s_precondition():
+    assert reach.ROWS["#1992"] == ("I6a", reach.r1992)
+    h = H()
+    h.op("stop", "m1", 1, 2, args={"force": True, "until_met": True})
+    assert count(reach.r1992, h) == count(reach.r2726, h) == 1

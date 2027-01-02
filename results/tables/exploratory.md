@@ -7,3 +7,5 @@ Rows of [prereg/exploratory.yaml](../../prereg/exploratory.yaml), judged by thei
 | #3052 | `I6d` | 0.1.26: 9/9 (9/9) | 0.1.27: 0/9 (0/9) | 2.1e-05 | 0.5 (0.5) | none |
 | #246 | `I6e` | promise, no bug: 0/5 on 0.1.29 (rate at most 0.451) | - | - | - | I2b |
 | #2869 | `I6g` | 0.1.25: not run | 0.1.26: not run | - | - | - |
+| #1992 | `I6a` | 0.1.19: not run | 0.1.20: not run | - | - | - |
+| #2099 | `I6a` | 0.1.21: not run | 0.1.22: not run | - | - | - |

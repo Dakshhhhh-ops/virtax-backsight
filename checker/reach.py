@@ -104,6 +104,22 @@ def r2726(ix):
                and (o.get("args") or {}).get("until_met") is True)
 
 
+def r1992(ix):
+    """#1992 (I6a, exploratory) the same precondition as #2726, whose trigger it shares (driver/workloads/r1992.py): a
+    forced stop asked once the driver had seen the disk wait for room in the pool."""
+    return r2726(ix)
+
+
+def r2099(ix):
+    """#2099 (I6a, exploratory) "pause, plug, hibernate": counts hibernates h asked (any outcome: the bug is that it
+    hangs) whose two ops before on the machine are an ok pause and then an ok plug, so the plug was made while paused."""
+    n = 0
+    for lst in ix.ops_on.values():
+        for p, g, h in zip(lst, lst[1:], lst[2:]):
+            n += p["op"] == "pause" and ok(p) and g["op"] == "plug" and ok(g) and h["op"] == "hibernate"
+    return n
+
+
 def _storage_down(ix, lo, hi):
     return any(f.get("fault") == "kill" and f.get("target") == STORAGE and lo <= f["t_send"] <= hi for f in ix.faults)
 
@@ -265,6 +281,7 @@ ROWS = {
     "#2447": ("I1c", r2447), "#2726": ("I6a", r2726), "#2821": ("I6b", r2821), "#2979": ("I6b", r2979),
     "#3073": ("I6a'", r3073), "#3140": ("I4c", r3140), "#2017/#2057": ("I3a", r2017),
     "#3052": ("I6d", r3052), "#246": ("I6e", r246), "#2869": ("I6g", r2869),
+    "#1992": ("I6a", r1992), "#2099": ("I6a", r2099),
 }
 STAGES = {"#2979": (("a machine's own echo flow got a reply", "address re-used after a remove",
                       "re-used and the new machine heartbeat", "all three"), r2979_stages)}
