@@ -251,6 +251,24 @@ def test_1992_is_2726s_precondition():
     assert count(reach.r1992, h) == count(reach.r2726, h) == 1
 
 
+def test_2398_counts_captures_63_generations_down_a_line():
+    def h(n):
+        g = H()
+        t = 1.0
+        for i in range(n):
+            g.op("capture", f"m{i}", t, t + 0.01, point=f"p{i}")
+            g.op("start_from_point", f"m{i + 1}", t + 0.02, t + 0.03, point=f"p{i}")
+            t += 0.1
+        g.op("capture", f"m{n}", t, t + 30, point=None, status="error:timeout")
+        return g
+    assert count(reach.r2398, h(63)) == 1  # m63's capture, the line's 64th, though it hung
+    assert count(reach.r2398, h(62)) == 0
+    g = H()
+    for i in range(70):  # one machine captured 70 times is #1935's situation, not a line
+        g.op("capture", "m0", 1 + i / 10, 1.01 + i / 10, point=f"p{i}")
+    assert count(reach.r2398, g) == 0
+
+
 def test_1935_the_64th_capture_with_only_the_newest_point_kept():
     def h(n, keep_all=False):
         g = H()

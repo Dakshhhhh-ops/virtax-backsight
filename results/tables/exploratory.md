@@ -10,4 +10,5 @@ Rows of [prereg/exploratory.yaml](../../prereg/exploratory.yaml), judged by thei
 | #1992 | `I6a` | 0.1.19: 25/25 (9/9, 10/10, 6/6) | 0.1.20: 26/26 (10/10, 9/9, 7/7) | 1 | 1 (0.05) | I6a |
 | #2099 | `I6a` | 0.1.21: 20/20 (7/7, 7/7, 6/6) | 0.1.22: 0/21 (0/7, 0/8, 0/6) | 3.7e-12 | 0.05 (0.05) | I6a |
 | #1935 | `I6a` | 0.1.19: not run | 0.1.20: not run | - | - | - |
+| #2398 | `I6a` | 0.1.22: not run | 0.1.23: not run | - | - | - |
 | walk | any | blind walk on 0.1.29: not run | - | - | - | - |

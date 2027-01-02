@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r1992, r2099, r246, r2051, r2726, r2869, r3052
+from driver.workloads import r1992, r2099, r2398, r246, r2051, r2726, r2869, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -238,7 +238,7 @@ def test_2099_pauses_plugs_then_hibernates_and_wakes(seed):
     assert ops[2]["args"]["disk_size"] == 1 << 30
 
 
-@pytest.mark.parametrize("mod", [r1992, r2099])
+@pytest.mark.parametrize("mod", [r1992, r2099, r2398])
 def test_1992_and_2099_are_exploratory_rows_with_a_fixed_n(mod):
     import yaml
     from matrix import runner
@@ -248,6 +248,18 @@ def test_1992_and_2099_are_exploratory_rows_with_a_fixed_n(mod):
     assert row in x and row not in gt
     assert (x[row]["P"], x[row]["F"], x[row]["clause"], x[row]["n_per_arm"]) == (mod.P, mod.F, mod.CLAUSE, 30)
     assert runner.releases_of({}, mod.ROW) == {"P": mod.P, "F": mod.F}
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2398_each_copy_is_started_from_a_point_of_the_one_before(seed):
+    ops = generate(seed, "2398")["ops"]
+    caps = [o for o in ops if o["op"] == "capture"]
+    starts = [o for o in ops if o["op"] == "start_from_point"]
+    assert ops[0]["op"] == "create" and len(caps) == len(starts) == r2398.DEPTH == 65
+    assert [s["point"] for s in starts] == [c["point"] for c in caps]
+    assert [c["machine"] for c in caps[1:]] == [s["machine"] for s in starts[:-1]]  # each capture is of the newest copy
+    removed = [o["point"] for o in ops if o["op"] == "remove" and o.get("point")]
+    assert removed == [c["point"] for c in caps[:-1]][:len(removed)] and len(removed) == 64
 
 
 def test_the_random_walk_never_resizes():
@@ -265,7 +277,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869", "1992", "2099", "1935", "walk"])
+                                 "246", "2869", "1992", "2099", "1935", "2398", "walk"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re

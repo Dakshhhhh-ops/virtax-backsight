@@ -121,6 +121,24 @@ def r1935(ix):
     return n
 
 
+def r2398(ix):
+    """#2398 (I6a, exploratory) "a line of machines, each started from a point of the one before": counts captures
+    asked (any outcome: the bug is that it hangs) of a machine 63 or more generations down such a line, so the capture
+    is the line's 64th. A generation is an ok start_from_point of a point an ok capture of the machine before made.
+    Whether the older machines and points were removed is not checked, so a line kept whole is counted too."""
+    made_by = {o["point"]: o.get("machine") for o in ix.ops if o["op"] == "capture" and ok(o) and o.get("point")}
+    parent = {o["machine"]: made_by.get(o.get("point")) for o in ix.ops
+              if o["op"] == "start_from_point" and ok(o) and o.get("machine")}
+
+    def depth(m):
+        d, seen = 0, set()
+        while parent.get(m) is not None and m not in seen:
+            seen.add(m)
+            m, d = parent[m], d + 1
+        return d
+    return sum(depth(o.get("machine")) >= 63 for o in ix.ops if o["op"] == "capture")
+
+
 def r2099(ix):
     """#2099 (I6a, exploratory) "pause, plug, hibernate": counts hibernates h asked (any outcome: the bug is that it
     hangs) whose two ops before on the machine are an ok pause and then an ok plug, so the plug was made while paused."""
@@ -292,7 +310,7 @@ ROWS = {
     "#2447": ("I1c", r2447), "#2726": ("I6a", r2726), "#2821": ("I6b", r2821), "#2979": ("I6b", r2979),
     "#3073": ("I6a'", r3073), "#3140": ("I4c", r3140), "#2017/#2057": ("I3a", r2017),
     "#3052": ("I6d", r3052), "#246": ("I6e", r246), "#2869": ("I6g", r2869),
-    "#1992": ("I6a", r1992), "#2099": ("I6a", r2099), "#1935": ("I6a", r1935),
+    "#1992": ("I6a", r1992), "#2099": ("I6a", r2099), "#1935": ("I6a", r1935), "#2398": ("I6a", r2398),
 }
 STAGES = {"#2979": (("a machine's own echo flow got a reply", "address re-used after a remove",
                       "re-used and the new machine heartbeat", "all three"), r2979_stages)}

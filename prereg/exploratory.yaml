@@ -125,6 +125,21 @@ rows:
     trigger: "the issue's loop: capture a running machine (waited), remove the point before it, 66 times, 0.5 to 1.5 s apart"
     signature: "the 64th capture not acked within B (I6a); no fault"
     where: single_node
+  - row: "#2398"
+    issues: [2398]
+    url: https://github.com/boxd-sh/virtax/issues/2398
+    title: "Capture never goes through at the 63rd copy of a copy: the point it was started from holds every layer"
+    closed_at: 2026-12-27T07:55:06Z
+    clause: I6a
+    P: 0.1.22
+    F: 0.1.23
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.23]
+    P_evidence: "issue opened 2026-12-26T19:44Z, after 0.1.22 (2026-12-26T18:11Z), and reports it on 0.1.22 ('Release: 0.1.21 and 0.1.22, two workers (seen on both) ... I hit it 4 times, always at the same depth, on both workers and on both releases'); maintainer 2026-12-26: 'Confirmed, and your guess is the cause'; v0.1.22 worker/bin/src/work.rs:269 `own_points_hold || point.of != *id`; closed 'Fixed in 0.1.23'; 0.1.23 notes: 'Any machine's point holds its layers back only to half the layers a region may have. A line of machines each started from a point of the one before no longer sticks at 64 layers. (#2398)'"
+    trigger: "the issue's script: capture the current machine (waited), start the next from that point, stop --force and remove the old machine, remove the point before; 65 captures deep"
+    signature: "the 64th capture (of copy 63) not acked within B (I6a); no fault"
+    where: single_node
   - row: "walk"
     kind: walk  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rwalk.py, docs/walk.md)
     title: "Blind random walk: 40 ops a seed, uniform over the phase model's legal ops, no faults"
