@@ -67,18 +67,31 @@ def i1a(ix):
     return out
 
 
-def i1b_margins(ix):
-    """(error s, allowance s, sample) for every clock sample I1b judges; I1b fires when error > allowance."""
+_RUN_OPS = ("create", "start", "start_from_point", "fork", "wake", "resume")
+
+
+def _cold_booted(ix, r, t):
+    """The latest ok op asked by t that let r's machine's guest run was a create or a start (a cold boot)."""
+    ran = [o for o in ix.ops_on[r.get("machine")] if ok(o) and o["t_req"] <= t and o["op"] in _RUN_OPS]
+    return bool(ran) and ran[-1]["op"] in ("create", "start")
+
+
+def i1b_margins(ix, skip_cold_boot=False):
+    """(error s, allowance s, sample) for every clock sample I1b judges; I1b fires when error > allowance.
+    skip_cold_boot (checker/revised.py D1 only): a sample of a machine whose guest last ran from a cold boot is not
+    judged; a machine with no recorded run op still is."""
     eps = float(ix.p["epsilon_rt"])
     for r in ix.probe["clock"]:
         h = r.get("host_rt", r["rt"])
+        if skip_cold_boot and _cold_booted(ix, r, h):
+            continue
         if ix.settled(h):
             yield abs(r["real"] / NS - h), eps + r.get("rtt", 0) / NS / 2, r
 
 
-def i1b(ix):
+def i1b(ix, skip_cold_boot=False):
     return [V("I1b", [r], f"realtime off by {err:.6f} s from the host service's receive time")
-            for err, allowed, r in i1b_margins(ix) if err > allowed]
+            for err, allowed, r in i1b_margins(ix, skip_cold_boot) if err > allowed]
 
 
 def _suspension_instants(ix, machine):
@@ -126,25 +139,26 @@ def i1c(ix):
             for adv, allowed, a, b, _kinds in i1c_margins(ix) if adv > allowed]
 
 
-def i1d_margins(ix):
+def i1d_margins(ix, hold_until_release=False):
     """(late ns, held ns, epsilon_t ns, timer) for every timer; I1d fires when late < 0 or late - held > epsilon_t.
-    held is measured only for a timer late by more than epsilon_t (below that nothing can fire), else 0."""
+    held is measured only for a timer late by more than epsilon_t (below that nothing can fire), else 0.
+    hold_until_release: see Index.held_windows (checker/revised.py D4 only)."""
     eps = float(ix.p["epsilon_t"]) * NS
     held_on = {}
     for r in ix.probe["timer"]:
         late = r["t1"] - (r["t0"] + r["d"])
         m = r.get("machine")
         if m not in held_on:
-            held_on[m] = ix.held_windows(m)
+            held_on[m] = ix.held_windows(m, hold_until_release)
         t_end = r.get("host_rt", r["rt"])
         held = overlap(t_end - (r["t1"] - r["t0"]) / NS, t_end, held_on[m]) * NS if late > eps else 0
         yield late, held, eps, r
 
 
-def i1d(ix):
+def i1d(ix, hold_until_release=False):
     return [V("I1d", [r], f"timer fired {late} ns from its deadline"
                           + (f", {held:.0f} ns of it while virtax held the guest" if held else ""))
-            for late, held, eps, r in i1d_margins(ix) if late < 0 or late - held > eps]
+            for late, held, eps, r in i1d_margins(ix, hold_until_release) if late < 0 or late - held > eps]
 
 
 CLAUSES = [i1a, i1b, i1c, i1d]

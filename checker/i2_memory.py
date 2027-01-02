@@ -41,29 +41,55 @@ def i2a(ix):
     return out
 
 
-def i2b(ix):
+def _resends(ix):
+    """ids of canary_reads that another machine's record of the same (boot, seq, pages) reached the recorder before:
+    a copy's resend of a line its parent had queued (docs/history-schema.md, `resent`), not the copy's own read."""
+    first, out = {}, set()
+    for r in sorted(ix.probe["canary_read"], key=lambda r: r["rt"]):
+        k = (r.get("boot"), r.get("seq"), repr(r["pages"]))
+        if k not in first:
+            first[k] = r.get("machine")
+        elif first[k] != r.get("machine"):
+            out.add(r["id"])
+    return out
+
+
+def i2b(ix, by_boot=False, first_own_read=False):
+    """by_boot and first_own_read: checker/revised.py D2 only. by_boot takes the window from the parent's reports of
+    the read's boot (the probe the copy carries from the cut); first_own_read judges only each copy's first
+    before_first_write read that is not another machine's resent line."""
     out = []
-    for r in ix.probe["canary_read"]:
+    reads = ix.probe["canary_read"]
+    if first_own_read:
+        resent, judged = _resends(ix), set()
+        reads = sorted(reads, key=lambda r: r["rt"])
+    for r in reads:
         if not r.get("before_first_write"):
             continue
         C = r.get("lineage")
         cap = ix.capture_of(C)
         if cap is None or C not in ix.parent:
             continue
+        if first_own_read:
+            if r["id"] in resent or r.get("machine") in judged:
+                continue
+            judged.add(r.get("machine"))
         P = ix.parent[C]
+        boot = {"boot": r.get("boot")} if by_boot else {}
         G = cut_interval(r["pages"], ix.M)
         if G is None:
             out.append(V("I2b", [r, cap], "torn cut: no single g* explains the pages"))
             continue
-        lo_w = ix.g_before(P, cap["t_req"])
-        ga = ix.g_after(P, ix.ready_t(cap))
+        lo_w = ix.g_before(P, cap["t_req"], **boot)
+        ga = ix.g_after(P, ix.ready_t(cap), **boot)
         hi_w = ga + REPORT_EVERY if ga is not None else math.inf
         if max(G[0], lo_w) > min(G[1], hi_w):
             out.append(V("I2b", [r, cap], f"cut g* in {G} outside window [{lo_w}, {hi_w}]"))
     return out
 
 
-def i2c(ix):
+def i2c(ix, by_boot=False):
+    """by_boot (checker/revised.py D2 only): g_before from the read's own boot (a move, back or wake keeps it)."""
     out = []
     reads_on = {}
     for r in ix.probe["canary_read"]:
@@ -79,7 +105,7 @@ def i2c(ix):
         if r is None:
             continue
         G = cut_interval(r["pages"], ix.M)
-        gb = ix.g_before(r.get("lineage"), o["t_req"])
+        gb = ix.g_before(r.get("lineage"), o["t_req"], **({"boot": r.get("boot")} if by_boot else {}))
         if G is None:
             out.append(V("I2c", [o, r], f"torn region after {o['op']}: a page lost a write"))
         elif G[1] < gb:

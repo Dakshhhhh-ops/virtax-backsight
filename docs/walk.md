@@ -56,3 +56,6 @@ samples and the 275 exploratory histories, with the unit and mutation tests pass
 With them, the walk's hits fall to I5 in 8 trials and I1d in 2. Their cost: reads after a wake go unjudged, and a
 cut of a suspended parent loses its upper bound. They were written after seeing these histories, so any use of them
 needs a fresh walk, not this one.
+They are built, outside checker.check, as `checker/revised.py` ([revised-checker.md](revised-checker.md)), with
+its prediction for the fresh walk on seed lines 30-59 (`python -m report.walk_revised`). It leaves out the
+suspended-parent bound, so I2b still fires on those cuts (8 hits in 5 of these trials).

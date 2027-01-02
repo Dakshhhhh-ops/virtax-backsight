@@ -56,6 +56,10 @@ preregistered values, kept by the calibration review below; no run confirmed the
   the held-out runs (#1987 on 0.1.23, [docs/heldout.md](../docs/heldout.md)). No counted result changes: I6c is no
   Stage 1 row's clause, so its two Stage 1 hits (#1987 P on 0.1.19) count for nothing; whether the same cause
   explains them is not checked.
+- `checker/_history.py`, `i1_clocks.py`, `i2_memory.py`, `i3_disk.py`, `i6_settle.py`: keyword arguments for the
+  post-hoc revised checker (`checker/revised.py`, [docs/revised-checker.md](../docs/revised-checker.md)), each
+  defaulting to the preregistered behaviour; `checker.check` and `check_exploratory` pass none. All 611 local
+  verdicts (results/raw, exploratory, heldout, samples) reproduce before and after.
 - `driver/driver.py`: cleanup also removes a point carrying the lineage label that the driver never got an id for: a
   capture given up at B whose point became ready later (blind walk, seed 18077818665282452066 on 0.1.29, the walk's
   one I6c hit). No counted result changes: I6c is no Stage 1 row's clause.

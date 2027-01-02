@@ -71,10 +71,30 @@ def i6a_margins(ix):
                 yield "event", math.inf if term is None else term["rt"], ix.settle_end(o), o
 
 
-def i6a(ix):
+def _waits_for_device_change(ix, o):
+    """checker/revised.py D5: o is a capture or fork of a machine that was paused when o was asked (its latest phase
+    event before t_req), had an ok plug or unplug after that event, and had no resume asked within B of t_req: the
+    points docs make such a capture wait until the machine leaves pause, and nothing let it leave."""
+    if o["op"] not in ("capture", "fork"):
+        return False
+    m = o.get("machine") if o["op"] == "capture" else (o.get("args") or {}).get("parent")
+    ph = [e for e in ix.events_on[m] if e["rt"] < o["t_req"] and e.get("state") is not None]
+    if not ph or ph[-1]["state"] != "paused":
+        return False
+    since = ph[-1]["rt"]
+    ops = ix.ops_on[m]
+    if not any(q["op"] in ("plug", "unplug") and ok(q) and since < q["t_req"] < o["t_req"] for q in ops):
+        return False
+    return not any(q["op"] == "resume" and o["t_req"] < q["t_req"] <= o["t_req"] + ix.B for q in ops)
+
+
+def i6a(ix, excuse_paused_device_wait=False):
+    """excuse_paused_device_wait: checker/revised.py D5 only (see _waits_for_device_change); the ack half only."""
     out = []
     for part, seen, allowed, o in i6a_margins(ix):
         if seen <= allowed:
+            continue
+        if part == "ack" and excuse_paused_device_wait and _waits_for_device_change(ix, o):
             continue
         if part == "ack":
             out.append(V("I6a", [o], f"{o['op']} not acked within its bound ({ix.bound(o):g} s)"))

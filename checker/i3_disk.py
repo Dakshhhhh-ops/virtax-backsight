@@ -69,7 +69,21 @@ def i3c(ix):
             for m_s, prefix, r in i3c_margins(ix) if prefix < m_s]
 
 
-def i3d(ix):
+def _early_cut(ix, rs):
+    """checker/revised.py D3: rs[0] is fresh, carries a boot some ancestor lineage's probe records carry (the parent's
+    probe, restored from a cut taken before its first disk open finished), and rs[1] is existing on the same disk."""
+    first = rs[0]
+    if first.get("boot") is None or len(rs) < 2:
+        return False
+    nxt = rs[1]
+    if nxt.get("result") != "existing" or not first.get("disk_id") or nxt.get("disk_id") != first["disk_id"]:
+        return False
+    anc = set(ix.ancestors(first.get("lineage")))
+    return any(r.get("lineage") in anc and r.get("boot") == first["boot"] for rs_ in ix.probe.values() for r in rs_)
+
+
+def i3d(ix, excuse_early_cut=False):
+    """excuse_early_cut: checker/revised.py D3 only (see _early_cut)."""
     out = []
     fmts = ix.probe["disk_format"]
     ids_of = defaultdict(set)  # lineage -> disk ids its copies carried
@@ -91,6 +105,8 @@ def i3d(ix):
         if L not in ix._origin or parent is None:
             continue
         if first.get("result") == "fresh":
+            if excuse_early_cut and _early_cut(ix, rs):
+                continue
             out.append(V("I3d", [first], f"copy {L} of {parent} started from a point on a blank disk"))
         elif first.get("result") == "existing" and ids_of.get(parent) and first.get("disk_id") not in ids_of[parent]:
             out.append(V("I3d", [first], f"copy {L} carries disk {first.get('disk_id')}, not one of {parent}'s"))

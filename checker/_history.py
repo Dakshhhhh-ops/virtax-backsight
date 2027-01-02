@@ -25,6 +25,9 @@ STOP_GRACE_S = 10.0
 FAIL_STATES = {"failed"}
 LEAVE_STATES = {"paused", "hibernated", "stopped", "removed", "failed"}
 ORIGIN_OPS = {"fork", "start_from_point"}
+# Ops after which a paused or hibernated guest may run again, or that end it (checker/revised.py, deviation D4).
+RELEASE_OPS = {"resume", "wake", "stop", "remove", "start", "move", "back"}
+_ALL = object()  # g_before / g_after: every boot of the lineage (checker.check's reading)
 
 
 def V(clause, recs, detail):
@@ -217,11 +220,13 @@ class Index:
             t = max(t, before[-1]["t_ack"])
         return t
 
-    def held_windows(self, machine):
+    def held_windows(self, machine, hold_until_release=False):
         """[start, end] host-clock spans in which virtax may hold `machine`'s guest still by design (I1d, I6d): a
         capture from t_req to its point's readiness (at most B), a move, back, start from a point or fork from t_req
         to its ack (a new copy is held until it runs), a pause or hibernate from t_req to the ack of the next op on
-        the machine, and the parent of a fork from t_req to the fork's ack."""
+        the machine, and the parent of a fork from t_req to the fork's ack. With hold_until_release (checker/revised.py
+        D4 only) a pause or hibernate holds until the ack of the next op in RELEASE_OPS, not of the next op of any kind:
+        a capture, grow or plug of a suspended machine leaves it suspended."""
         w = []
         for o in self.ops_on[machine]:
             t_ack = o.get("t_ack")
@@ -231,6 +236,10 @@ class Index:
                 w.append((o["t_req"], min(self.ready_t(o) if ok(o) else t_ack, o["t_req"] + self.B)))
             elif o["op"] in ("move", "back", "start_from_point", "fork"):
                 w.append((o["t_req"], t_ack))
+            elif o["op"] in ("pause", "hibernate") and hold_until_release:
+                later = self.ops_on[machine][self.ops_on[machine].index(o) + 1:]
+                rel = next((q for q in later if q["op"] in RELEASE_OPS), None)
+                w.append((o["t_req"], math.inf if rel is None else (rel.get("t_ack") or rel["t_req"])))
             elif o["op"] in ("pause", "hibernate"):
                 nxt = self._next_ack.get(o["id"]) or self.next_op_t(o)
                 w.append((o["t_req"], nxt))
@@ -265,12 +274,27 @@ class Index:
             return k["t_ack"]
         return max(k["t_ack"], self._ready_t.get(k.get("point"), math.inf))
 
-    def g_before(self, L, t):
-        s = self.g_rep.get(L)
+    def _g_series(self, L, boot):
+        if boot is _ALL:
+            return self.g_rep.get(L)
+        if not hasattr(self, "_g_boot"):
+            # per (lineage, boot): canary_g reports plus both ends of each canary_g_span (real reports finalize folded;
+            # the span's inner ones are lost, which can only widen an I2b/I2c window, never narrow it)
+            pairs = defaultdict(list)
+            for r in self.probe["canary_g"]:
+                pairs[(r.get("lineage"), r.get("boot"))].append((r["rt"], r["g"]))
+            for r in self.probe["canary_g_span"]:
+                pairs[(r.get("lineage"), r.get("boot"))] += [(r["rt_from"], r["g_from"]), (r["rt_to"], r["g_to"])]
+            self._g_boot = {k: _Series(v) for k, v in pairs.items()}
+        return self._g_boot.get((L, boot))
+
+    def g_before(self, L, t, boot=_ALL):
+        """Largest g lineage L reported with R < t (0 if none); with `boot`, of that boot only (checker/revised.py D2)."""
+        s = self._g_series(L, boot)
         return s.max_before(t) if s else 0
 
-    def g_after(self, L, t):
-        s = self.g_rep.get(L)
+    def g_after(self, L, t, boot=_ALL):
+        s = self._g_series(L, boot)
         return s.min_after(t) if s else None
 
     def flushed_bound(self, L, t):
