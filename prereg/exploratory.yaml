@@ -157,6 +157,24 @@ rows:
     trigger: "the probe's disk made from the trial image, not waited for, grown at once to 2 to 2.5 GiB (driver arg probe_grow_early), then waited for and given to a new machine"
     signature: "a settled `size` record below the size the grow was answered with (P: the image's size); no fault"
     where: single_node
+  - row: "#2847b"
+    issues: [2847]
+    url: https://github.com/boxd-sh/virtax/issues/2847
+    title: "A disk that is grown while it is still made from its image is answered with the new size, and has the image's size once it is made"
+    closed_at: 2026-12-29T05:07:33Z
+    clause: I6b
+    P: 0.1.25
+    F: 0.1.26
+    # #2847 with the grow's size fixed: #2847 grew to 2 to 2.5 GiB, less than the 10 GiB the trial image makes, so it
+    # tested a shrink (0/30 and 0/30, docs/findings.md). Committed 2027-01-02, after #2847's trials and before any of this row's: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.26]
+    P_evidence: "issue opened 2026-12-28T14:26Z, after 0.1.25 (2026-12-28T08:26Z), on 'virtax 0.1.25, and `main` at 5d1c5bb3 (the code named here is the same in both)': 'the grow is answered with 21474836480 bytes, and the disk and its volume then have 1073741824', from a state test, no cluster run; v0.1.25 cluster/src/apply/images.rs:302 `ready` sets the image's size over the disk and its volume; maintainer 2026-12-28: 'Thanks, confirmed ... It has been so since 0.1.11. From 0.1.26 such a grow is refused with \"not ready\"'; closed 'Fixed in 0.1.26'; 0.1.26 notes (rules 14): 'A disk still being made from its image is not grown: grow answers `NotReady` until the disk is ready. (#2847)'"
+    P_caveat: "the reporter never ran it on a cluster: P fires only when the grow lands before the disk is ready (the tag's resolve); args.probe_grow records both answers' `ready`, so a late grow is visible per trial"
+    F_caveat: "a rules 14 line: it holds on a new cluster, which is raised to its build's newest rules at once (cluster/src/rules.rs at v0.1.26), not on one upgraded from 0.1.25 within its raise_after hour"
+    trigger: "the probe's disk made from the trial image, not waited for, grown at once to 12 to 12.5 GiB, more than the image makes (driver arg probe_grow_early), then waited for and given to a new machine"
+    signature: "a settled `size` record below the size the grow was answered with (P: the image's size); no fault"
+    where: single_node
   - row: "#2088"
     issues: [2088]
     url: https://github.com/boxd-sh/virtax/issues/2088

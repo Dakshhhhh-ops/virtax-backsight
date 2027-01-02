@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r1992, r2027, r2088, r2099, r2398, r246, r2847, r2051, r2726, r2869, r3052
+from driver.workloads import r2847b, r1992, r2027, r2088, r2099, r2398, r246, r2847, r2051, r2726, r2869, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -238,7 +238,7 @@ def test_2099_pauses_plugs_then_hibernates_and_wakes(seed):
     assert ops[2]["args"]["disk_size"] == 1 << 30
 
 
-@pytest.mark.parametrize("mod", [r1992, r2099, r2398, r2847, r2088, r2027])
+@pytest.mark.parametrize("mod", [r1992, r2099, r2398, r2847, r2847b, r2088, r2027])
 def test_1992_and_2099_are_exploratory_rows_with_a_fixed_n(mod):
     import yaml
     from matrix import runner
@@ -278,7 +278,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
                                  "246", "2869", "1992", "2099", "1935", "2398", "2847", "2088", "2027", "walk",
-                                 "walkf", "storehang"])
+                                 "walkf", "storehang", "2847b"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -337,12 +337,12 @@ def test_the_faulted_walk_draws_both_kinds_and_every_count():
 
 def test_adding_the_faulted_walk_changes_no_other_rows_schedule():
     """tests/fixtures/schedule_hashes.json: every row's hash at seeds 0, 1 and 7, taken before rwalkf.py existed; rows
-    added since (walkf, 2847, 2088, 2027, storehang) are not in it, so adding them changed no earlier row's schedule."""
+    added since (walkf, 2847, 2088, 2027, storehang, 2847b) are not in it, so adding them changed no earlier row's schedule."""
     import json
     from driver.workloads import ROWS
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "schedule_hashes.json"), encoding="utf-8") as f:
         before = json.load(f)
-    assert set(before) == set(ROWS) - {"walkf", "2847", "2088", "2027", "storehang"}
+    assert set(before) == set(ROWS) - {"walkf", "2847", "2088", "2027", "storehang", "2847b"}
     assert {r: [generate(s, r)["schedule_hash"] for s in (0, 1, 7)] for r in before} == before
 
 
@@ -472,3 +472,13 @@ def test_2027_a_machine_with_most_is_grown_filled_and_shrunk_once_with_its_recor
     assert sum(int(c.split("count=")[1].split()[0]) for c in r2027.HELD[1:]) == r2027.HELD_MIB
     B = yaml.safe_load(open(os.path.join(PREREG, "prereg.yaml"), encoding="utf-8"))["B"]
     assert shrink["args"]["read_after_s"] > B  # I6g judges only a read at least B after the answer
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2847b_grows_the_probe_disk_past_what_the_image_makes(seed):
+    """#2847 asked less than the trial image's 10 GiB, so it tested a shrink; #2847b asks more, as the issue does."""
+    s = generate(seed, "2847b")
+    (o,) = s["ops"]
+    grow = o["args"]["probe_grow_early"]
+    assert o["op"] == "create" and s["faults"] == []
+    assert grow in {(12 << 30) + k * r2847.MiB for k in (0, 256, 512)} and grow > r2847b.IMAGE_MADE

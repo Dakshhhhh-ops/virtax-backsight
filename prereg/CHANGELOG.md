@@ -22,6 +22,10 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
   restart of virtax-storage by a machine paused across it, against one ~40 s after a restart by a machine running at
   it, and a capture of a machine paused across one. Its plan and prediction
   (timeout counts, in `docs/storehang.md` and the row's `predicted` entry) were committed before any trial of it.
+- Row #2847b (`driver/workloads/r2847b.py`): #2847 with the grow's size fixed. #2847 grew the probe's disk to 2 to 2.5
+  GiB, less than the 10 GiB the trial image makes, so it tested a shrink (0/30 and 0/30, docs/findings.md); #2847b grows
+  to 12 to 12.5 GiB, more than the image, as the issue does. Its n_per_arm (30) was committed after #2847's trials and
+  before any of its own.
 - `checker/i6d_frozen.py` (new): I6d, "the API says running but the guest is frozen", with `tau_frozen` (5 s) from
   `exploratory.yaml`, chosen after measuring the committed samples (docs/limits.md). It runs only through
   `checker.check_exploratory`; `checker.check`, and so every Stage 1 verdict, is unchanged.
