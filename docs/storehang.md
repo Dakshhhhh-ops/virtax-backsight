@@ -127,3 +127,7 @@ the restart is unaffected. In walkf the rate was lower for running machines aske
 case is not tested here. E and L differ both in the machine's state at the restart and in the delay, so the pause
 is not isolated from the delay by this row; row storehang2 ([storehang2.md](storehang2.md)) runs the two other cells. The cause inside virtax (most likely a paused vmm not reconnecting to the restarted server)
 cannot be seen from the probe.
+
+The control L differed from E in two ways, its state at the restart and the delay. Row storehang2 measured the two
+missing cases ([storehang2.md](storehang2.md)): paused and asked 40 s after, 30 of 30 time out; running and asked
+about 1 s after, 4 of 30. Being paused across the restart is the cause.

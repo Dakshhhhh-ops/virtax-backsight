@@ -109,4 +109,23 @@ Besides these counts, `checker.check` judges every trial as usual. A timed-out o
 
 ## Results
 
-Not run.
+30 trials on 0.1.29, seed lines 0-29, three blocks of 10, all valid. Every verdict reproduces from its history.
+Histories: release `exploratory`, storehang2-CAL.tar. Table: [storehang2.md](../results/tables/storehang2.md).
+
+**The prediction held**, every part of it:
+- P40's hibernate timed out in 30 of 30, against at least 13 predicted. It was asked 40 s after a restart, on a machine paused since before it.
+- R1's timed out in 4 of 30, against at most 5. It was asked 0.7 to 1.6 s after a restart, on a running machine.
+- The one-sided Fisher test of P40 against R1 gives p = 3.9e-13, against below 0.05. That p is trial-level; the block-level p is 0.05, the smallest three blocks a probe can give.
+
+None of the 34 stuck ops completed later; all 26 R1 hibernates that were answered reached hibernated.
+
+With [storehang.md](storehang.md) the four cases are now all measured, each in 30 trials on 0.1.29:
+
+| machine at the restart | asked ~1 s after | asked ~40 s after |
+|---|---|---|
+| paused | 30/30 time out (storehang E) | 30/30 (P40) |
+| running | 4/30 (R1) | 0/30 (storehang L) |
+
+So being paused across the restart is what leaves the machine stuck, whether the op comes 1 s or 40 s later. A running
+machine asked within about 1.5 s of the restart also sometimes hangs (4 of 30), a smaller effect of its own.
+
