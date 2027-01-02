@@ -57,6 +57,7 @@ from checker._history import STOP_GRACE_S
 LINEAGE_ENV = "BACKSIGHT_LINEAGE"
 ECHO_ENV = "BACKSIGHT_ECHO"
 LINEAGE_LABEL = "backsight-lineage"
+DISK_LABEL = {"backsight-disk": "driver"}  # on every disk the driver makes, so cleanup finds one that never got a symbol
 GUEST_SERVICE = "backsight"      # the probe's guest service (scripts/services.toml)
 PROBE_DISK = "backsight"         # block name the probe looks for (image/Dockerfile BACKSIGHT_DISK)
 PROBE_DISK_BYTES = 256 << 20     # the probe's disk log: raw, unmounted
@@ -356,7 +357,7 @@ class Driver:
             self.addresses[sym] = [d.address for d in placed.shape.devices if getattr(d, "address", None)]
 
     def _disk(self, client, size: int, sym: str, name: str):
-        disk = client.disk.create(size, name=name, wait=True)
+        disk = client.disk.create(size, name=name, labels=DISK_LABEL, wait=True)
         with self._lock:
             self.ids[sym] = disk.id
         return disk
@@ -385,7 +386,7 @@ class Driver:
         frozen = {d.name: d.disk for d in p.disks}
         copies, devices = {}, []
         for name, disk in sorted(frozen.items()):
-            copies[name] = client.disk.copy(disk, name=f"backsight-{sym}-{name}", wait=True)
+            copies[name] = client.disk.copy(disk, name=f"backsight-{sym}-{name}", labels=DISK_LABEL, wait=True)
             with self._lock:
                 self.ids[f"d{sym}.{name}"] = copies[name].id  # removed with the machine; by cleanup if it never came
         for d in p.shape.devices:
@@ -406,7 +407,7 @@ class Driver:
 
     # --- ops ------------------------------------------------------------------------------------------------------
     def _prep_create(self, client, o):
-        return {"start": client.image.oci(self.image, name=f"backsight-{o['machine']}-boot"),
+        return {"start": client.image.oci(self.image, name=f"backsight-{o['machine']}-boot", labels=DISK_LABEL),
                 "devices": self._devices(client, o)}
 
     def _create(self, client, o):
@@ -529,10 +530,27 @@ class Driver:
         for sym in sorted(s for s in self.ids if s[0] == "p"):
             self.op({"op_id": f"c{n}", "op": "remove", "machine": None, "point": sym, "args": {}}, self.client)
             n += 1
+        gone = set()
         for sym in sorted(s for s in self.ids if s[0] == "d"):
             try:
                 self.client.disk.remove(self.ids[sym])
             except Exception as e:  # noqa: BLE001 - already removed with its machine (disks="all")
+                if error_status(e) is None:
+                    raise
+            gone.add(self.ids[sym])
+        # a disk whose making was given up at the deadline (a boot disk still pulling its image) has no symbol; left
+        # behind, it becomes ready during the next trial and moves that trial's pool use off its baseline (I6c)
+        try:
+            left = self._bounded(self.client, self.bound_s, lambda c: c.disk.list(labels=DISK_LABEL))
+        except TimeoutError:
+            self._renew(self.client)
+            left = []
+        for d in left:
+            if d.id in gone:
+                continue
+            try:
+                self.client.disk.remove(d.id)
+            except Exception as e:  # noqa: BLE001 - removed meanwhile
                 if error_status(e) is None:
                     raise
         for sym in sorted(s for s in self.ids if s[0] == "n"):

@@ -174,3 +174,30 @@ def test_an_op_naming_a_symbol_no_op_tried_to_make_is_a_schedule_error():
     d, rec = driver(fake)
     with pytest.raises(RuntimeError, match="no earlier op made"):
         d.run({"ops": [{"op_id": "o0", "op": "pause", "machine": "m9", "point": None, "args": {}}]})
+
+
+def test_every_disk_the_driver_makes_carries_its_label():
+    from driver.driver import DISK_LABEL
+    fake = FakeCluster([0.0])
+    d, _ = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create", data_disks=1, mount_at="/data")
+    pm.apply("capture", "m0")
+    pm.apply("start_from_point", point="p0")
+    d.run({"ops": pm.ops})
+    assert fake.disk_labels and all(lab == DISK_LABEL for lab in fake.disk_labels.values())
+
+
+def test_cleanup_removes_a_disk_whose_making_was_given_up():
+    """A boot disk still pulling its image when its create's preparation hit B has no symbol; left behind, it became
+    ready in the next trial and moved that trial's pool use off its baseline (I6c, held-out #1987 on 0.1.23)."""
+    from driver.driver import DISK_LABEL
+    fake = FakeCluster([0.0])
+    d, _ = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    d.run({"ops": pm.ops})
+    orphan = fake._disk_create(1 << 30, name="backsight-m1-boot", labels=DISK_LABEL).id
+    d.cleanup()
+    assert orphan in fake.disks_removed and orphan not in fake.disk_labels
+    assert len(fake.disks_removed) == len(set(fake.disks_removed))  # a symbol's disk is not removed twice

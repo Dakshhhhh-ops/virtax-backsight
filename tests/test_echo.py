@@ -64,8 +64,8 @@ class _Client:
             self.envs.append(env)
             return arrived
         self.machine = types.SimpleNamespace(create=create)
-        self.image = types.SimpleNamespace(oci=lambda ref, name=None: ("oci", ref))
-        self.disk = types.SimpleNamespace(create=lambda size, name=None, wait=False: types.SimpleNamespace(id="dsk_1"))
+        self.image = types.SimpleNamespace(oci=lambda ref, name=None, labels=None: ("oci", ref))
+        self.disk = types.SimpleNamespace(create=lambda size, name=None, labels=None, wait=False: types.SimpleNamespace(id="dsk_1"))
         self.network = types.SimpleNamespace(create=lambda name=None: types.SimpleNamespace(id="net_1"))
 
     def close(self):

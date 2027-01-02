@@ -104,7 +104,9 @@ class FakeCluster:
         self.labels, self.points = {}, {}
         self.pool = 1000
         self.image = types.SimpleNamespace(oci=self._oci, point=self._image_point)
-        self.disk = types.SimpleNamespace(create=self._disk_create, copy=self._disk_copy, remove=lambda d: None)
+        self.disk_labels, self.disks_removed = {}, []
+        self.disk = types.SimpleNamespace(create=self._disk_create, copy=self._disk_copy, remove=self._disk_remove,
+                                          list=self._disk_list)
         self.network = types.SimpleNamespace(create=self._network_create, remove=lambda n: None)
         self.cluster = types.SimpleNamespace(totals=lambda: types.SimpleNamespace(pool_used=self.pool))
         self.point = types.SimpleNamespace(remove=self._point_remove, ready=self._point_ready)
@@ -123,21 +125,31 @@ class FakeCluster:
         self._ev(MachinePhase, machine=m, from_=self.phase.get(m, "stopped"), to=to)
         self.phase[m] = to
 
-    def _new_disk(self):
+    def _new_disk(self, labels=None):
         self.n["d"] += 1
-        return types.SimpleNamespace(id=f"dsk_{self.n['d']}", size=256 << 20)
+        d = types.SimpleNamespace(id=f"dsk_{self.n['d']}", size=256 << 20, labels=dict(labels or {}))
+        self.disk_labels[d.id] = d.labels
+        return d
+
+    def _disk_remove(self, d):
+        self.disk_labels.pop(d, None)
+        self.disks_removed.append(d)
+
+    def _disk_list(self, *, frozen=None, unused=None, name=None, labels=None, tags=None):
+        return [types.SimpleNamespace(id=d, labels=lab) for d, lab in self.disk_labels.items()
+                if all(lab.get(k) == v for k, v in (labels or {}).items())]
 
     def _oci(self, image, *, credentials=None, architecture=None, name=None, labels=None, tags=None):
-        return ("oci", self._new_disk().id)
+        return ("oci", self._new_disk(labels).id)
 
     def _image_point(self, point, *, disk=None):
         return ("point", point, disk)
 
     def _disk_create(self, size, *, name=None, labels=None, tags=None, wait=False):
-        return self._new_disk()
+        return self._new_disk(labels)
 
     def _disk_copy(self, disk, *, name=None, labels=None, tags=None, wait=False):
-        return self._new_disk()
+        return self._new_disk(labels)
 
     def _network_create(self, *, range=None, extern=None, name=None, labels=None, tags=None):
         return types.SimpleNamespace(id="net_0")
