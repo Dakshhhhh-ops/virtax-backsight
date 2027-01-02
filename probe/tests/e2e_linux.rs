@@ -92,9 +92,18 @@ fn run_on(dir: &std::path::Path, lies: &str, hook: bool) -> Vec<Value> {
         let st = Command::new(EXE).args(["hook", "after-start-from-point", "--state", &state]).status().unwrap();
         assert!(st.success());
     }
+    // After the hook: 1.5 s more, and with a hook until its readback has come (a slow runner can take longer).
+    let reads = |o: &[Value]| o.iter().filter(|v| v["kind"] == "disk_read").count();
     let end = Instant::now() + Duration::from_millis(1500);
-    while let Ok(v) = rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
-        out.push(v);
+    loop {
+        let now = Instant::now();
+        if now >= end && (!hook || reads(&out) >= 2) {
+            break;
+        }
+        assert!(now < end + Duration::from_secs(20), "no readback after the hook within 20 s");
+        if let Ok(v) = rx.recv_timeout(Duration::from_millis(50)) {
+            out.push(v);
+        }
     }
     out
 }
