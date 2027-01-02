@@ -25,14 +25,15 @@ FRESH, SEEN = range(30, 60), range(0, 30)
 PREDICTED_OTHER_HITS = 20  # docs/revised-checker.md "Prediction", written before any seed line 30+ trial existed
 
 
-def judge(root, lines):
-    """(valid trials, {clause: trials fired}, {clause: hits}) over the walk trials of the given seed lines."""
+def judge(root, lines, row="walk", arm="A0", release="0.1.29"):
+    """(valid trials, {clause: trials fired}, {clause: hits}) over the walk trials of the given seed lines (report/walkf.py
+    passes its own row, arm and release)."""
     line = {sd: i for i, sd in enumerate(read_seeds(os.path.join(root, "prereg", "seeds.txt")))}
-    d = trial_dir(os.path.join(root, "results", "exploratory"), "walk", "A0", "0.1.29")
+    d = trial_dir(os.path.join(root, "results", "exploratory"), row, arm, release)
     valid, fired, hits = 0, Counter(), Counter()
     for vf in sorted(glob.glob(os.path.join(d, "*.verdict.json"))):
         seed = int(os.path.basename(vf).split(".")[0])
-        h = stored(history_path(os.path.join(root, "results", "exploratory"), "walk", "A0", "0.1.29", seed))
+        h = stored(history_path(os.path.join(root, "results", "exploratory"), row, arm, release, seed))
         if line.get(seed) not in lines or h is None:
             continue
         with open(vf, encoding="utf-8") as f:

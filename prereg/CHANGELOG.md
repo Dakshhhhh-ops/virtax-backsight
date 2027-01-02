@@ -15,6 +15,8 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
   trigger ends on 0.1.20.
 - The blind walk (row `walk`, arm A0, 0.1.29, `driver/workloads/rwalk.py`): its plan and prediction are in
   `docs/walk.md`, committed before any trial of it.
+- The walk under faults (row `walkf`, arm CAL so its storage kills and restarts run, 0.1.29,
+  `driver/workloads/rwalkf.py`): its plan and prediction are in `docs/walkf.md`, committed before any trial of it.
 - `checker/i6d_frozen.py` (new): I6d, "the API says running but the guest is frozen", with `tau_frozen` (5 s) from
   `exploratory.yaml`, chosen after measuring the committed samples (docs/limits.md). It runs only through
   `checker.check_exploratory`; `checker.check`, and so every Stage 1 verdict, is unchanged.

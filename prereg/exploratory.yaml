@@ -152,3 +152,15 @@ rows:
     n_per_arm: 30
     prediction: docs/walk.md
     where: single_node
+  - row: "walkf"
+    kind: walk  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rwalkf.py, docs/walkf.md)
+    title: "Blind random walk with storage faults: 40 ops a seed as in walk, plus 2 to 4 SIGKILLs or restarts of virtax-storage between ops"
+    clause: null
+    P: null
+    F: null
+    arm: CAL  # not A0: generator.nemesis_plan gives arm A0 no faults; CAL runs the row's fault plan on the given release
+    release: 0.1.29
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 (seed lines 0-29), in seed order
+    n_per_arm: 30
+    prediction: docs/walkf.md
+    where: single_node

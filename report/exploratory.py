@@ -81,13 +81,17 @@ def walk_row(root, r):
         for c in cs:
             fired[c] = fired.get(c, 0) + 1
         false_alarm += bool(cs - set(WALK_NOT_FALSE_ALARM))
+    what = "blind walk" if r["row"] == "walk" else "blind walk with storage faults"  # walkf: docs/walkf.md
     if not tot:
-        return f"| {r['row']} | any | blind walk on {r['release']}: not run | - | - | - | - |"
+        return f"| {r['row']} | any | {what} on {r['release']}: not run | - | - | - | - |"
     per = ", ".join(f"`{c}` {k}/{tot}" for c, k in sorted(fired.items())) or "none"
     why = ", ".join(f"`{c}` {k}" for c, k in WALK_NOT_FALSE_ALARM.items() if c in fired)
-    note = (f". Sorted by cause in [walk.md](../../docs/walk.md): checker false alarms in {false_alarm} of {tot} trials"
-            + (f"; {why}" if why else "")) if fired else ""
-    return (f"| {r['row']} | any | blind walk on {r['release']}: {tot} valid trials; clauses that fired: {per}{note} "
+    if r["row"] != "walk":  # its hits are sorted by cause in its own prediction doc, not by walk.md's sort
+        note = f". Prediction and reading: [{os.path.basename(r['prediction'])}](../../{r['prediction']})"
+    else:
+        note = (f". Sorted by cause in [walk.md](../../docs/walk.md): checker false alarms in {false_alarm} of {tot} trials"
+                + (f"; {why}" if why else "")) if fired else ""
+    return (f"| {r['row']} | any | {what} on {r['release']}: {tot} valid trials; clauses that fired: {per}{note} "
             "| - | - | - | - |")
 
 

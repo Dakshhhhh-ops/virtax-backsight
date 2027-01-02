@@ -60,3 +60,17 @@ def test_walk_row_counts_false_alarm_trials_apart_from_the_virtax_and_harness_hi
     row = next(l for l in X.build(root).splitlines() if l.startswith("| walk"))
     assert "4 valid trials; clauses that fired: `I1b` 1/4, `I5` 2/4, `I6c` 1/4" in row
     assert "checker false alarms in 1 of 4 trials; `I5` a virtax finding, `I6c` a harness fault |" in row
+
+
+def test_walkf_row_counts_its_own_cal_trials_and_links_its_prediction(tmp_path):
+    from report import walkf
+    root = _root(tmp_path)
+    assert "| walkf | any | blind walk with storage faults on 0.1.29: not run |" in X.build(root)
+    assert walkf.build(root).endswith("Not run.\n")
+    _write(root, "walkf", "CAL", "0.1.29", [_v(s1=["I5"]), _v(s1=["I6a", "I5"]), _v(), _v(harness="pull")])
+    _write(root, "walkf", "CAL", "0.1.29", [_v(s1=["I3a"])], first=30)  # past n_per_arm (30): not counted
+    row = next(l for l in X.build(root).splitlines() if l.startswith("| walkf"))
+    assert "3 valid trials; clauses that fired: `I5` 2/3, `I6a` 1/3. Prediction and reading: [walkf.md](../../docs/walkf.md) |" in row
+    t = walkf.build(root)
+    assert "| `I5` | 2/3 |" in t and "| `I6a` | 1/3 |" in t and "I3a" not in t.split("## checker.revised")[0]
+    assert "No history is local: not judged." in t  # verdicts only: check_revised needs the histories

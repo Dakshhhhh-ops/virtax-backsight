@@ -277,7 +277,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869", "1992", "2099", "1935", "2398", "walk"])
+                                 "246", "2869", "1992", "2099", "1935", "2398", "walk", "walkf"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -294,8 +294,8 @@ def test_every_row_with_a_workload_has_a_reach_predicate():
     wl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "driver", "workloads")
     files = {f[1:-3] for f in os.listdir(wl) if f.startswith("r") and f.endswith(".py")}
     from driver.workloads import workload
-    with_clause = {r for r in ROWS if workload(r).CLAUSE}  # the blind walk (rwalk.py) has no clause, so no precondition
-    assert files == set(ROWS) and with_clause == set(ROWS) - {"walk"} and {f"#{r}" for r in with_clause} <= set(reach.ROWS)
+    with_clause = {r for r in ROWS if workload(r).CLAUSE}  # the blind walks (rwalk.py, rwalkf.py) have no clause, so no precondition
+    assert files == set(ROWS) and with_clause == set(ROWS) - {"walk", "walkf"} and {f"#{r}" for r in with_clause} <= set(reach.ROWS)
 
 
 def test_the_blind_walk_is_40_legal_ops_with_no_faults_and_a_stable_hash():
@@ -304,6 +304,53 @@ def test_the_blind_walk_is_40_legal_ops_with_no_faults_and_a_stable_hash():
         s = generate(seed, "walk")
         assert len(s["ops"]) == rwalk.N_OPS and s["faults"] == [] and generate(seed, "walk")["schedule_hash"] == s["schedule_hash"]
     assert generate(SEEDS[0], "walk")["schedule_hash"] != generate(SEEDS[0])["schedule_hash"]  # its own stream, not "generic"
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_the_faulted_walk_is_40_legal_ops_plus_2_to_4_storage_faults_between_them(seed):
+    from driver.generator import MAX_LIVE, nemesis_plan
+    from driver.workloads import rwalkf
+    from test_generator import replay_legal
+    s = generate(seed, "walkf")
+    assert len(s["ops"]) == rwalkf.N_OPS and len(replay_legal(s).machines) <= MAX_LIVE
+    assert not {o["op"] for o in s["ops"]} & {"resize", "move", "back"}
+    *drawn, last = s["faults"]
+    assert last == {"fault": "restart", "target": "virtax-storage",
+                    "trigger": {"on": "op_start", "op_id": r2726.CLEANUP_FIRST_OP, "delay_s": 0}}
+    assert 2 <= len(drawn) <= 4
+    assert all(f["fault"] in ("kill", "restart") and f["target"] == "virtax-storage" for f in drawn)
+    at = [int(f["trigger"]["op_id"][1:]) for f in drawn]
+    assert at == sorted(set(at)) and all(1 <= k < rwalkf.N_OPS for k in at)  # each before a distinct walk op, never the first
+    assert all(f["trigger"]["on"] == "op_start" and f["trigger"]["delay_s"] == 0 for f in drawn)
+    assert not any(a["fault"] == b["fault"] == "kill" for a, b in zip(drawn, drawn[1:]))  # no kill while the unit restarts
+    again = generate(seed, "walkf")
+    assert again["ops"] == s["ops"] and again["faults"] == s["faults"] and again["schedule_hash"] == s["schedule_hash"]
+    assert nemesis_plan(s, "CAL", 90) == s["faults"] and nemesis_plan(s, "A0", 90) == []  # why it runs as CAL
+
+
+def test_the_faulted_walk_draws_both_kinds_and_every_count():
+    drawn = [generate(seed, "walkf")["faults"][:-1] for seed in range(200)]
+    assert {len(d) for d in drawn} == {2, 3, 4} and {f["fault"] for d in drawn for f in d} == {"kill", "restart"}
+    assert len({generate(seed, "walkf")["schedule_hash"] for seed in SEEDS}) == len(SEEDS)
+
+
+def test_adding_the_faulted_walk_changes_no_other_rows_schedule():
+    """tests/fixtures/schedule_hashes.json: every row's hash at seeds 0, 1 and 7, taken before rwalkf.py existed."""
+    import json
+    from driver.workloads import ROWS
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "schedule_hashes.json"), encoding="utf-8") as f:
+        before = json.load(f)
+    assert set(before) == set(ROWS) - {"walkf"}
+    assert {r: [generate(s, r)["schedule_hash"] for s in (0, 1, 7)] for r in before} == before
+
+
+def test_walkf_is_an_exploratory_walk_row_run_with_its_faults():
+    import yaml
+    x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
+    w = x["walkf"]
+    assert (w["kind"], w["arm"], w["release"], w["n_per_arm"], w["clause"], w["P"], w["F"]) == \
+           ("walk", "CAL", "0.1.29", 30, None, None, None)
+    assert w["prediction"] == "docs/walkf.md" and w["where"] == "single_node"
 
 
 @pytest.mark.parametrize("seed", SEEDS)
