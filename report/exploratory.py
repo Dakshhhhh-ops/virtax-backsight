@@ -31,7 +31,7 @@ BLOCK = 10
 
 
 def arm(root, row, arm_, release, clause, n=None, blocks=None):
-    """(valid, hits of the row's exploratory clause, Stage 1 clauses that fired) over one trial directory; with n,
+    """(valid, hits of the row's clause, exploratory or Stage 1, Stage 1 clauses that fired) over one trial directory; with n,
     only the trials of the first n seed lines (the row's committed window), and per-block [hit] lists added to
     `blocks` (block = seed line // 10)."""
     d = trial_dir(os.path.join(root, "results", "exploratory"), row, arm_, release)
@@ -49,7 +49,8 @@ def arm(root, row, arm_, release, clause, n=None, blocks=None):
         valid += 1
         x = v.get("exploratory")
         xs = (x.get("violations") if isinstance(x, dict) else x) or []
-        hit = any(a.get("clause") == clause for a in xs)
+        # the row's clause may be an exploratory one (in `exploratory`) or a Stage 1 one (#1992, #2099: I6a)
+        hit = any(a.get("clause") == clause for a in xs + (v.get("violations") or []))
         hits += hit
         if blocks is not None:
             blocks.setdefault(line[seed] // BLOCK, []).append(hit)

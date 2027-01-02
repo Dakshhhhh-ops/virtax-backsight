@@ -44,3 +44,11 @@ def test_bug_row_compares_its_releases_and_promise_row_gives_a_bound(tmp_path):
 def test_a_row_with_no_trials_says_so(tmp_path):
     rows = {l.split("|")[1].strip(): l for l in X.build(_root(tmp_path)).splitlines() if l.startswith("| #")}
     assert "not run" in rows["#3052"] and "not run" in rows["#246"]
+
+
+def test_a_row_whose_clause_is_a_stage_1_clause_counts_it_from_the_stage_1_violations(tmp_path):
+    root = _root(tmp_path)
+    _write(root, "#1992", "P", "0.1.19", [_v(s1=["I6a"])] * 3 + [_v()])
+    _write(root, "#1992", "F", "0.1.20", [_v(s1=["I1b"])] * 2)
+    rows = {l.split("|")[1].strip(): l for l in X.build(root).splitlines() if l.startswith("| #")}
+    assert "| 0.1.19: 3/4 (3/4) | 0.1.20: 0/2 (0/2) |" in rows["#1992"]
