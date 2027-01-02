@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r1992, r2099, r2398, r246, r2051, r2726, r2869, r3052
+from driver.workloads import r1992, r2099, r2398, r246, r2847, r2051, r2726, r2869, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -238,7 +238,7 @@ def test_2099_pauses_plugs_then_hibernates_and_wakes(seed):
     assert ops[2]["args"]["disk_size"] == 1 << 30
 
 
-@pytest.mark.parametrize("mod", [r1992, r2099, r2398])
+@pytest.mark.parametrize("mod", [r1992, r2099, r2398, r2847])
 def test_1992_and_2099_are_exploratory_rows_with_a_fixed_n(mod):
     import yaml
     from matrix import runner
@@ -277,7 +277,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246", "2869", "1992", "2099", "1935", "2398", "walk", "walkf"])
+                                 "246", "2869", "1992", "2099", "1935", "2398", "2847", "walk", "walkf"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -335,12 +335,13 @@ def test_the_faulted_walk_draws_both_kinds_and_every_count():
 
 
 def test_adding_the_faulted_walk_changes_no_other_rows_schedule():
-    """tests/fixtures/schedule_hashes.json: every row's hash at seeds 0, 1 and 7, taken before rwalkf.py existed."""
+    """tests/fixtures/schedule_hashes.json: every row's hash at seeds 0, 1 and 7, taken before rwalkf.py existed; rows
+    added since (walkf, 2847) are not in it, so adding them changed no earlier row's schedule."""
     import json
     from driver.workloads import ROWS
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "schedule_hashes.json"), encoding="utf-8") as f:
         before = json.load(f)
-    assert set(before) == set(ROWS) - {"walkf"}
+    assert set(before) == set(ROWS) - {"walkf", "2847"}
     assert {r: [generate(s, r)["schedule_hash"] for s in (0, 1, 7)] for r in before} == before
 
 
@@ -361,3 +362,14 @@ def test_1935_captures_66_times_removing_the_point_before_each(seed):
     rms = [o for o in ops if o["op"] == "remove"]
     assert ops[0]["op"] == "create" and len(caps) == r1935.N_CAPTURES == 66 and len(rms) == 65
     assert [r["point"] for r in rms] == [c["point"] for c in caps[:-1]]  # each removes the one before the newest
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2847_is_one_create_whose_probe_disk_is_grown_while_it_is_made(seed):
+    from driver.driver import PROBE_DISK_BYTES
+    s = generate(seed, "2847")
+    (o,) = s["ops"]
+    grow = o["args"]["probe_grow_early"]
+    assert o["op"] == "create" and s["faults"] == [] and "disk_bytes" not in o["args"]
+    assert grow in {(2 << 30) + k * r2847.MiB for k in (0, 256, 512)} and grow > PROBE_DISK_BYTES
+    assert generate(seed, "2847")["schedule_hash"] == s["schedule_hash"]

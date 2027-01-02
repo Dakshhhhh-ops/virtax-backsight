@@ -106,7 +106,11 @@ class FakeCluster:
         self.image = types.SimpleNamespace(oci=self._oci, point=self._image_point)
         self.disk_labels, self.disks_removed = {}, []
         self.disk = types.SimpleNamespace(create=self._disk_create, copy=self._disk_copy, remove=self._disk_remove,
-                                          list=self._disk_list)
+                                          list=self._disk_list, from_image=self._disk_from_image, grow=self._disk_grow,
+                                          ready=self._disk_ready)
+        # #2847: a disk from an image is made (ready) at its first disk.ready; 0.1.25 then sets the image's size over
+        # an earlier grow, 0.1.26 refuses a grow of a disk not ready yet (grow_unready = "refuse")
+        self.image_size, self.grow_unready, self.made = 1 << 30, "lost", {}
         self.network = types.SimpleNamespace(create=self._network_create, remove=lambda n: None)
         self.cluster = types.SimpleNamespace(totals=lambda: types.SimpleNamespace(pool_used=self.pool))
         self.points_removed = set()
@@ -151,6 +155,26 @@ class FakeCluster:
 
     def _disk_copy(self, disk, *, name=None, labels=None, tags=None, wait=False):
         return self._new_disk(labels)
+
+    def _disk_from_image(self, image, *, credentials=None, architecture=None, name=None, labels=None, tags=None,
+                         wait=False):
+        d = self._new_disk(labels)
+        d.size, d.ready = 0, False
+        self.made[d.id] = d
+        return d
+
+    def _disk_grow(self, disk, size):
+        d = self.made[disk]
+        if not d.ready and self.grow_unready == "refuse":
+            raise VirtaxError("not ready")
+        d.size = size
+        return types.SimpleNamespace(id=d.id, size=size, ready=d.ready)
+
+    def _disk_ready(self, disk):
+        d = self.made[disk]
+        if not d.ready:
+            d.ready, d.size = True, self.image_size if self.grow_unready == "lost" else max(d.size, self.image_size)
+        return d
 
     def _network_create(self, *, range=None, extern=None, name=None, labels=None, tags=None):
         return types.SimpleNamespace(id="net_0")

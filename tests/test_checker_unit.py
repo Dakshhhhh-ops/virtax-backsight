@@ -336,6 +336,28 @@ def test_i6b():
     fails(c6.i6b, "I6b", h)
 
 
+@pytest.mark.parametrize("grow,guest,flagged", [
+    ({"status": "ok", "answered": 2 << 30, "answer_ready": False}, 1 << 30, True),  # P: the image's size over the grow
+    ({"status": "error:VirtaxError.NotReady", "answered": None, "answer_ready": None}, 1 << 30, False),  # F: refused
+    ({"status": "ok", "answered": 2 << 30, "answer_ready": True}, 2 << 30, False),  # grown once made: kept
+])
+def test_i6b_judges_a_2847_create_by_the_disk_bytes_it_records(grow, guest, flagged):
+    """#2847: the create's args.disk_bytes (driver.py: the grow's answer, or the made size when refused) is the API size
+    I6b's size part compares with the probe's settled `size` record."""
+    pg = {"asked_ready": False, "made_size": 1 << 30, **grow}
+    api = pg["answered"] if pg["status"] == "ok" else pg["made_size"]
+    h = H()
+    h.op("create", "m1", 1.0, 1.004, args={"disk_bytes": api, "probe_grow": pg, "probe_grow_early": 2 << 30,
+                                           "addr": "X", "lineage": "L"})
+    h.ev("m1", "running", 1.003); h.settled(1.1); h.pr("size", 1.2, mem_bytes=1, disk_bytes=guest)
+    (judged,) = list(c6.i6b_sizes(Index(h.recs, {}, P)))
+    assert judged[1]["args"]["disk_bytes"] == api
+    if flagged:
+        fails(c6.i6b, "I6b", h)
+    else:
+        assert run(c6.i6b, h) == []
+
+
 def removed(h, pool, rt):
     h.op("create", "m1", 1.0, 1.004, args={"lineage": "L"}); h.ev("m1", "running", 1.003)
     h.op("remove", "m1", 2.0, 2.004); h.ev("m1", "removed", 2.003)

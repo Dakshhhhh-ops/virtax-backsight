@@ -26,8 +26,9 @@ Failures are virtax.VirtaxError subclasses carrying `.failure` (sdk/python/READM
 
 Devices. Every machine the driver creates has a net device eth0 (the trial's network, or the row's args.net), an
 unmounted raw block `backsight` of PROBE_DISK_BYTES (the probe's disk log: image/Dockerfile BACKSIGHT_DISK=backsight,
-found by block serial), and the row's data disks. A machine from a point must be given a device for every device of
-the point, by name ("A fork matches its devices to the point's by name, and refuses anything else",
+found by block serial), and the row's data disks; a create with args.probe_grow_early (#2847) gets instead a probe
+disk made from the trial image and grown before it is ready (Driver._probe_grow_early). A machine from a point must be
+given a device for every device of the point, by name ("A fork matches its devices to the point's by name, and refuses anything else",
 docs.virtax.dev/build/fork.md): the driver copies each frozen disk of the point and gives it under its name (so the
 child's `backsight` block is a copy of the parent's log as of the point), and a net device of the same name on the
 same network.
@@ -234,7 +235,12 @@ class Driver:
             # the probe disk's size as created (_devices), so I6b's size check judges every trial, not only after a
             # grow; before 2027-01-02 only grow recorded it, and real histories without a grow had no API size
             # (report/mutation_real.py: M13 never caught on Stage 1 F histories)
-            extra["disk_bytes"] = PROBE_DISK_BYTES
+            grown = o["_prep"].get("probe_grow")
+            # a probe disk grown before it was made (#2847): the size its grow was answered with, or, refused, as made
+            extra["disk_bytes"] = PROBE_DISK_BYTES if grown is None else (
+                grown["answered"] if grown["status"] == "ok" else grown["made_size"])
+        if o["op"] == "create" and o["_prep"].get("probe_grow") is not None:
+            extra["probe_grow"] = o["_prep"]["probe_grow"]
         self.unmade.update(x for x in makes(o) if x not in self.ids)
         if o["op"] in MAKES_MACHINE:
             new = args["child"] if o["op"] == "fork" else o["machine"]
@@ -404,8 +410,12 @@ class Driver:
         """eth0, the probe's unmounted `backsight` block, and the row's data disks (created here, before t_req)."""
         vx = _virtax()
         args, m = o["args"], o["machine"]
-        probe = self._disk(client, PROBE_DISK_BYTES, f"d{m}.{PROBE_DISK}", f"backsight-{m}-{PROBE_DISK}")
-        devices = [self._net(client, o), vx.BlockDevice(disk=probe.id, name=PROBE_DISK)]
+        probe_sym = f"d{m}.{PROBE_DISK}"
+        if "probe_grow_early" in args:  # made and grown by _probe_grow_early just before
+            probe_id = self.ids[probe_sym]
+        else:
+            probe_id = self._disk(client, PROBE_DISK_BYTES, probe_sym, f"backsight-{m}-{PROBE_DISK}").id
+        devices = [self._net(client, o), vx.BlockDevice(disk=probe_id, name=PROBE_DISK)]
         for name, dsym in args.get("disks", {}).items():
             disk = self._disk(client, args.get("disk_size", 1 << 30), dsym, f"backsight-{dsym}")
             devices.append(vx.BlockDevice(disk=disk.id, name=name, mount_at=args.get("mount_at")))
@@ -439,8 +449,32 @@ class Driver:
 
     # --- ops ------------------------------------------------------------------------------------------------------
     def _prep_create(self, client, o):
+        # the early grow goes first, so its disk is still being made from the image when the grow is asked (#2847)
+        grown = self._probe_grow_early(client, o) if "probe_grow_early" in o["args"] else None
         return {"start": client.image.oci(self.image, name=f"backsight-{o['machine']}-boot", labels=DISK_LABEL),
-                "devices": self._devices(client, o)}
+                "devices": self._devices(client, o), "probe_grow": grown}
+
+    def _probe_grow_early(self, client, o) -> dict:
+        """Row #2847: the probe's disk made from the trial image, not waited for, grown at once to args.probe_grow_early,
+        then waited for. What virtax answered: `status` (ok | error:<code>) and `answered` (the grow answer's size), the
+        from_image and grow answers' `ready` (False: the grow was asked of a disk still being made), and `made_size`, the
+        size of the disk once ready, which is what a machine given it has."""
+        m = o["machine"]
+        sym = f"d{m}.{PROBE_DISK}"
+        disk = client.disk.from_image(self.image, name=f"backsight-{m}-{PROBE_DISK}", labels=DISK_LABEL)
+        with self._lock:
+            self.ids[sym] = disk.id  # removed with the machine; by cleanup if it never came
+        out = {"asked_ready": disk.ready, "answered": None, "answer_ready": None}
+        try:
+            g = client.disk.grow(disk.id, o["args"]["probe_grow_early"])
+            out.update(status="ok", answered=g.size, answer_ready=g.ready)
+        except Exception as e:  # noqa: BLE001 - virtax answers are outcomes; anything else is a harness error
+            status = error_status(e)
+            if status is None:
+                raise
+            out["status"] = status
+        out["made_size"] = client.disk.ready(disk.id).size
+        return out
 
     def _create(self, client, o):
         vx = _virtax()

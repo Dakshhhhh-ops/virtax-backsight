@@ -282,3 +282,17 @@ def test_1935_the_64th_capture_with_only_the_newest_point_kept():
     assert count(reach.r1935, h(66)) == 3  # the 64th, 65th and 66th
     assert count(reach.r1935, h(63)) == 0
     assert count(reach.r1935, h(66, keep_all=True)) == 0  # every point kept: #1987's situation, not #1935's
+
+
+def test_2847_a_grow_answered_ok_while_the_probe_disk_was_still_made():
+    def h(status="ok", answer_ready=False, grown=True):
+        g = H()
+        pg = {"asked_ready": False, "status": status, "answered": 2 << 30 if status == "ok" else None,
+              "answer_ready": answer_ready if status == "ok" else None, "made_size": 1 << 30}
+        g.op("create", "m1", 1.0, 5.0, args={"disk_bytes": 1 << 30, **({"probe_grow": pg} if grown else {})})
+        return g
+    assert reach.ROWS["#2847"] == ("I6b", reach.r2847)
+    assert count(reach.r2847, h()) == 1
+    assert count(reach.r2847, h(answer_ready=True)) == 0  # the grow came after the disk was made: kept on both arms
+    assert count(reach.r2847, h(status="error:VirtaxError.NotReady")) == 0  # F: refused
+    assert count(reach.r2847, h(grown=False)) == 0

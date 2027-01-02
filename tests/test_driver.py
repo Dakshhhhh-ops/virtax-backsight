@@ -205,6 +205,41 @@ def test_an_ok_create_records_the_probe_disk_size_for_i6b():
     assert ops_of(rec)["o0"]["args"]["disk_bytes"] == PROBE_DISK_BYTES
 
 
+@pytest.mark.parametrize("grow_unready", ["lost", "refuse"])
+def test_probe_grow_early_grows_the_probe_disk_while_it_is_made_and_records_what_virtax_answered(grow_unready):
+    """#2847: the probe's disk is made from the trial image, grown before it is ready, then given to the machine. 0.1.25
+    answers the grow with the new size (disk_bytes) and the made disk has the image's; 0.1.26 refuses the grow, and
+    disk_bytes is the made size."""
+    fake = FakeCluster([0.0])
+    fake.grow_unready = grow_unready
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create", probe_grow_early=2 << 30)
+    d.run({"ops": pm.ops})
+    o0 = ops_of(rec)["o0"]
+    g = o0["args"]["probe_grow"]
+    assert o0["status"] == "ok" and g["asked_ready"] is False and g["made_size"] == fake.image_size
+    if grow_unready == "lost":
+        assert g["status"] == "ok" and g["answered"] == 2 << 30 and g["answer_ready"] is False
+        assert o0["args"]["disk_bytes"] == 2 << 30
+    else:
+        assert g["status"] == "error:VirtaxError" and g["answered"] is None
+        assert o0["args"]["disk_bytes"] == fake.image_size
+    probe = fake.devices_of[o0["machine"]][1]
+    assert probe.name == "backsight" and probe.disk in fake.made and d.ids["dm0.backsight"] == probe.disk
+
+
+def test_a_create_without_probe_grow_early_makes_no_image_disk_and_records_no_probe_grow():
+    from driver.driver import PROBE_DISK_BYTES
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    d.run({"ops": pm.ops})
+    o0 = ops_of(rec)["o0"]
+    assert not fake.made and "probe_grow" not in o0["args"] and o0["args"]["disk_bytes"] == PROBE_DISK_BYTES
+
+
 def test_an_op_naming_a_symbol_no_op_tried_to_make_is_a_schedule_error():
     fake = FakeCluster([0.0])
     d, rec = driver(fake)

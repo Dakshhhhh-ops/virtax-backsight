@@ -149,6 +149,16 @@ def r2099(ix):
     return n
 
 
+def r2847(ix):
+    """#2847 (I6b size, exploratory) "grow the probe's disk while it is still made from its image": counts creates
+    (any outcome) whose args.probe_grow (driver/driver.py _probe_grow_early) shows the grow answered ok while the disk
+    was not yet ready (answer_ready false). A grow that came after the disk was made is not counted: it is kept on both
+    arms, so it is not the bug's situation. Whether the made disk then had the image's size is what I6b sees or not."""
+    return sum(1 for o in ix.ops if o["op"] == "create"
+               and ((o.get("args") or {}).get("probe_grow") or {}).get("status") == "ok"
+               and o["args"]["probe_grow"].get("answer_ready") is False)
+
+
 def _storage_down(ix, lo, hi):
     return any(f.get("fault") == "kill" and f.get("target") == STORAGE and lo <= f["t_send"] <= hi for f in ix.faults)
 
@@ -311,6 +321,7 @@ ROWS = {
     "#3073": ("I6a'", r3073), "#3140": ("I4c", r3140), "#2017/#2057": ("I3a", r2017),
     "#3052": ("I6d", r3052), "#246": ("I6e", r246), "#2869": ("I6g", r2869),
     "#1992": ("I6a", r1992), "#2099": ("I6a", r2099), "#1935": ("I6a", r1935), "#2398": ("I6a", r2398),
+    "#2847": ("I6b", r2847),
 }
 STAGES = {"#2979": (("a machine's own echo flow got a reply", "address re-used after a remove",
                       "re-used and the new machine heartbeat", "all three"), r2979_stages)}
