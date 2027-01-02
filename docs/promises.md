@@ -84,7 +84,7 @@ Page links are shortened to the docs path; every one is under `https://docs.virt
 
 | # | Promise | Clause | How far | Needed |
 |---|---|---|---|---|
-| 42 | "`vx machine pause` ... Its processors stop. Its memory stays on its worker" ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I6b, I1c | partial: I6b judges a paused machine's heartbeats only at settled instants, a few ms per trial; I2c does not judge a resume | - |
+| 42 | "`vx machine pause` ... Its processors stop. Its memory stays on its worker" ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I6b, I1c | partial: I6b judges a paused machine's heartbeats only in the settled window at the end of a trial (about `observe_s`, 10 s); I2c does not judge a resume | - |
 | 43 | "`vx machine resume` ... It continues on the same worker" ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I4b, I6a | partial: on one worker there is no other worker to continue on, so I4b cannot fail | - |
 | 44 | "From 0.1.24, an `exec` ... open when you paused the machine goes on when you resume it" ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | - | not checked | driver op: an exec that spans the pause |
 | 45 | "A new one asked of a paused machine is refused with `the machine cannot do this in the phase it is in`" ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | - | not checked | driver op: an exec on a paused machine, expecting the refusal |
@@ -135,7 +135,7 @@ No move runs on one worker, so each of these is unjudged even where a predicate 
 | 73 | "Without them, a machine can't be grown past what it starts with." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | - | not checked | driver op: a resize up without `most`, expecting the refusal |
 | 74 | "A machine never has less memory than it had when it last started." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | - | not checked | predicate only: within one boot, `size.mem_bytes` never drops below the boot's first value |
 | 75 | "A machine keeps the topology it started with for life, through a wake, a move and a resize." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | - | not checked | probe report: CPU topology |
-| 76 | "Memory that a resize added is taken back ... whatever it can't free, the machine keeps." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I6g (expl.) | partial: I6g sees a record that is too small, never one too large, and no #2869 trial has run | - |
+| 76 | "Memory that a resize added is taken back ... whatever it can't free, the machine keeps." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I6g (expl.) | partial: I6g sees a record that is too small, never one too large, judged only on row #2869 (28/28 against 0/29) | - |
 
 ## Network
 
@@ -160,7 +160,7 @@ No move runs on one worker, so each of these is unjudged even where a predicate 
 | # | Promise | Clause | How far | Needed |
 |---|---|---|---|---|
 | 90 | "From 0.1.25, a paused machine's monotonic clock stands still through the pause, as a hibernated machine's does" ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I1c | partial: I1c forgives what a woken guest could have run, about 0.4 s after a wake | - |
-| 91 | "Its wall clock is set at the resume." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I1b | partial: judged only at settled instants, a few ms per trial | - |
+| 91 | "Its wall clock is set at the resume." ([concepts/machines](https://docs.virtax.dev/concepts/machines.md)) | I1b | partial: judged only in the settled window at the end of a trial (about `observe_s`, 10 s) | - |
 | 92 | "and sets the clock" (start from a point, [concepts/points](https://docs.virtax.dev/concepts/points.md)) | I1b | partial: the same reason as row 91 | - |
 
 ## Randomness

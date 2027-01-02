@@ -86,6 +86,42 @@ def md_inline(s: str, base: str = "docs/") -> str:
     return "".join(out)
 
 
+def md_block(md: str, base: str) -> str:
+    """A committed results/tables/*.md file as HTML: its paragraphs, `## ` headings and pipe tables (the title dropped)."""
+    out, para, rows = [], [], []
+
+    def flush():
+        if para:
+            out.append(f"<p>{md_inline(' '.join(para), base)}</p>")
+            para.clear()
+        if rows:
+            head, body = rows[0], [r for r in rows[2:]]
+            cells = lambda r: [c.strip() for c in r.strip().strip("|").split("|")]  # noqa: E731
+            out.append('<div class="tscroll"><table class="rt"><thead><tr>'
+                       + "".join(f'<th scope="col">{md_inline(c, base)}</th>' for c in cells(head)) + "</tr></thead><tbody>"
+                       + "".join("<tr>" + "".join(f"<td>{md_inline(c, base)}</td>" for c in cells(r)) + "</tr>" for r in body)
+                       + "</tbody></table></div>")
+            rows.clear()
+    for line in md.split("\n"):
+        if line.startswith("# "):
+            continue
+        if line.startswith("|"):
+            if para:
+                flush()
+            rows.append(line)
+        elif line.startswith("## "):
+            flush()
+            out.append(f"<h3>{md_inline(line[3:], base)}</h3>")
+        elif line.strip():
+            if rows:
+                flush()
+            para.append(line.strip())
+        else:
+            flush()
+    flush()
+    return "".join(out)
+
+
 def read(path: str) -> str:
     with open(os.path.join(ROOT, path), encoding="utf-8") as f:
         return f.read()
@@ -245,7 +281,7 @@ def why_lines() -> dict:
         if m:
             cur, seen = m.group(1), False
             out[cur] = m.group(2).strip()
-        elif cur and not seen and line.startswith("  ") and line.strip():
+        elif cur and not seen and line.startswith("  ") and line.strip() and not line.strip().startswith("- "):
             out[cur], seen = line.strip(), True
         elif line.strip() and not line.startswith("  "):
             cur = None
@@ -809,7 +845,8 @@ def cal_review() -> dict:
             raise SystemExit(f"prereg/CHANGELOG.md calibration review: no sentence with {keys[out.index(None)]!r}")
         return out
     return {"line": at + 1, "heading": lines[at][3:],
-            "I5": pick("consecutive draws", "(0.1.26,", "Consequence for S1"),
+            # not the first account of the draws, which the same entry corrects after S1: what fired, and the S1 counts
+            "I5": pick("which is #2980's fixed release", "copies sharing draws"),
             "I1b": pick("one constant offset", "started from a point")}
 
 
@@ -962,7 +999,7 @@ def overview(res, build, docs, why, ms, samples_meta) -> str:
 <section class="hero sec" aria-labelledby="h-what">
   <div class="hero-text">
     <h2 id="h-what" class="h-big">Backsight checks what a virtax machine actually saw.</h2>
-    <p class="lede">A probe inside the guest records its clocks, memory, disk and heartbeats while the cluster captures, forks, hibernates, wakes and moves it under faults. One recorder puts the driver's operations, virtax's events and the guest's records on one clock. A pure Python checker then tests that history against {len(docs) - len(checker.EMPTY)} clauses of six invariants a virtax user relies on ({", ".join(checker.EMPTY)} has no predicate of its own yet).</p>
+    <p class="lede">A probe inside the guest records its clocks, memory, disk and heartbeats while the cluster captures, forks, hibernates and wakes it under faults (moves need a second worker and have not run). One recorder puts the driver's operations, virtax's events and the guest's records on one clock. A pure Python checker then tests that history against {len(docs) - len(checker.EMPTY)} clauses of six invariants a virtax user relies on ({", ".join(checker.EMPTY)} has no predicate of its own yet).</p>
   </div>
   {status_block(res, build, ms)}
 </section>
@@ -1001,6 +1038,24 @@ def pipeline_html() -> str:
               ("Checker", "checker/", "pure: I1 to I6"), ("Stats", "stats/", "Fisher exact, Holm"), ("Tables", "results/tables/", "this site")]
     st = "".join(f'<li><b>{esc(a)}</b><code>{esc(b)}</code><span>{esc(c)}</span></li>' for a, b, c in stages)
     return f'<div class="pipe"><ul class="pipe-src">{s}</ul><ol class="pipe-st">{st}</ol></div>'
+
+
+AFTER_S1 = (("heldout", "Held-out fixed releases", "heldout.md"),
+            ("blocks", "Blocks as the unit", "blocks.md"),
+            ("baseline", "Against the API's own word", "baseline.md"),
+            ("exploratory", "Exploratory rows, after Stage 1", "exploratory.md"))
+
+
+def after_s1() -> str:
+    """The tables made after Stage 1 (never counted in it), rendered from their committed files as they are."""
+    out = []
+    for sid, title, f in AFTER_S1:
+        path = f"results/tables/{f}"
+        if not os.path.exists(os.path.join(ROOT, path)):
+            continue
+        out.append(f'<section class="sec" id="{sid}" aria-labelledby="h-{sid}"><div class="sec-head"><h2 id="h-{sid}">{esc(title)}</h2>'
+                   f'<p>From <a href="{blob(path)}"><code>{path}</code></a>, as committed.</p></div>{md_block(read(path), "results/tables/")}</section>')
+    return "".join(out)
 
 
 def results_page(res, build, prov) -> str:
@@ -1131,9 +1186,10 @@ def results_page(res, build, prov) -> str:
     return f"""
 <section class="page-head" aria-labelledby="h1"><p class="lab eyebrow">Results</p><h1 id="h1">What the campaign has shown so far</h1>{head}
 {summary}
-<nav class="toc" aria-label="On this page"><ol><li><a href="#s1">Stage 1</a></li><li><a href="#rl">Release-level row</a></li><li><a href="#cal">Calibration</a></li><li><a href="#rows">All rows</a></li><li><a href="#gate">Release gate</a></li><li><a href="#mut">Mutation score</a></li><li><a href="#hist">Full histories</a></li><li><a href="#design">Design numbers</a></li></ol></nav></section>
+<nav class="toc" aria-label="On this page"><ol><li><a href="#s1">Stage 1</a></li><li><a href="#heldout">Held-out</a></li><li><a href="#blocks">Blocks</a></li><li><a href="#baseline">API baseline</a></li><li><a href="#exploratory">Exploratory</a></li><li><a href="#rl">Release-level row</a></li><li><a href="#cal">Calibration</a></li><li><a href="#rows">All rows</a></li><li><a href="#gate">Release gate</a></li><li><a href="#mut">Mutation score</a></li><li><a href="#hist">Full histories</a></li><li><a href="#design">Design numbers</a></li></ol></nav></section>
 <section class="sec" id="s1" aria-labelledby="h-s1"><div class="sec-head"><h2 id="h-s1">Stage 1: P vs F</h2><p>One-sided Fisher exact per row on x<sub>P</sub>/{n1} against x<sub>F</sub>/{n1}, Holm over exactly the preregistered rows.</p></div>
 {fig(1, 'Stage 1 rows.', s1, prov=prov_html(prov.get('prereg/s1.yaml'), 'prereg/s1.yaml') + prov_html(prov.get('results/raw'), 'results/raw'))}</section>
+{after_s1()}
 <section class="sec" id="rl" aria-labelledby="h-rl"><div class="sec-head"><h2 id="h-rl">Release-level row</h2></div>
 {fig(2, 'Release-level row, one square per trial.', rl_html + legend_html(), prov=prov_html(prov.get('results/raw'), 'results/raw'))}</section>
 <section class="sec" id="cal" aria-labelledby="h-cal"><div class="sec-head"><h2 id="h-cal">Calibration</h2><p>{need} P-arm trials per single-node candidate pick the Stage 1 rows by the preregistered rule (<a href="{blob('prereg/s1_selection.yaml')}"><code>prereg/s1_selection.yaml</code></a>). Calibration trials never count in Stage 1.</p></div>
@@ -1405,7 +1461,7 @@ def main():
     pages = {
         "index.html": ("Backsight: a history checker for virtax", "Backsight records what a virtax guest saw under lifecycle operations and faults, and checks it against six invariants.",
                        overview(res, build, docs, why, ms, smp), ("js/hero.js",)),
-        "results.html": ("Results · Backsight", "Stage 1, calibration, release gate and mutation score, generated from the repository's results.",
+        "results.html": ("Results · Backsight", "Stage 1, held-out, block-level, API baseline, exploratory, calibration, release gate and mutation score, generated from the repository's results.",
                          results_page(res, build, prov), ("js/results.js",)),
         "viewer.html": ("History viewer · Backsight", "Open a Backsight history as synchronised swimlanes with the checker's violations on the records they cite.",
                         viewer_page(build), ("js/viewer-page.js",)),

@@ -204,6 +204,7 @@ def build(root):
                   "| row | clause | P | F | x_P/n | x_F/n | p | Holm p | q (Wilson 95%) | result |",
                   "|---|---|---|---|---|---|---|---|---|---|"]
         k = f = f_trials = 0
+        f_by = {}
         for row in s1_rows:
             r, (xp, np_, xf, nf) = gt[row], res[row]
             if np_ < n1 or nf < n1:
@@ -215,10 +216,13 @@ def build(root):
             k += hit
             f += xf
             f_trials += n1
+            f_by[row] = xf
             lines.append(f"| {row} | {r['clause']} | {r['P']} | {r['F']} | {xp}/{n1} | {xf}/{n1} | {pv[row]:.4g} | "
                          f"{h[row]['p_holm']:.4g} | {fmt_ci(xp, n1)} | {'detected' if hit else f'inconclusive at n={n1}'} |")
         done_rows = sum(fin[r] for r in s1_rows)
-        lines += ["", f"Headline: {k} of {len(s1_rows)} selected rows detected; {f} violations in {f_trials} F-arm trials of completed rows."
+        lines += ["", (f"Headline: {k} of {len(s1_rows)} selected rows detected; {f} of {f_trials} F-arm trials of completed rows "
+                   "flagged their row's clause" + (": " + ", ".join(f"{x} on {r}" for r, x in f_by.items() if x)
+                                                  + f", 0 on the other {sum(1 for x in f_by.values() if not x)} rows." if f else "."))
                   if done_rows == len(s1_rows) else
                   f"Stage 1 running: {done_rows} of {len(s1_rows)} rows complete; no verdict until every row has {n1} valid trials per arm."]
     rl = gt["#2017/#2057"]
@@ -284,7 +288,7 @@ def headline(gt, s1, s1_rows, n1, res, h, cal):
                 lines.append(f"| {bug} | {r['clause']} {r['P']} vs {r['F']} | {xp}/{n1} | {xf}/{n1} | {h[row]['p_holm']:.2g} | {v} |")
     caught = [c for c in CANDIDATES if cal.get(c, (0, 0))[0] > 0]
     lines += ["", f"Calibration (10 trials per bug on its P release): {len(caught)} of {len(CANDIDATES)} candidate bugs "
-              f"flagged at least once ([table](results/tables/calibration.md))."]
+              f"flagged at least once ([table](/results/tables/calibration.md))."]  # root-relative: this text is in README and in results/tables/
     return "\n".join(lines) + "\n"
 
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"

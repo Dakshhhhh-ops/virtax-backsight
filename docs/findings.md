@@ -33,8 +33,9 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Clause: I3c. A point's disk must hold every write up to the last flushed sequence number recorded in its memory.
 - Counts: 31/50 on P and 0/50 on F, Holm p 9.169e-13 ([s1.md](../results/tables/s1.md)). The five P blocks flagged 0/10, 10/10, 10/10, 1/10 and 10/10, and the block-level Holm p is 0.048 ([blocks.md](../results/tables/blocks.md)).
 - Detail (`results/raw/1987/P/0.1.19/10038783008301595578.verdict.json`): `disk prefix 1925 older than memory m_s 1935`.
-- API alone: the API reported errors in 17 P trials and 0 F trials, and 30 of the 31 detections had no API error ([baseline.md](../results/tables/baseline.md)). The 17 errors are failed creates: those trials started with the pool still full from an earlier trial in the same block, so the errors do not come from this bug ([README.md](../README.md)).
+- API alone: the API reported errors in 17 P trials and 0 F trials, and 30 of the 31 detections had no API error ([baseline.md](../results/tables/baseline.md)). The 17 errors are 13 failed creates and 4 capture timeouts, all in the two blocks where a trial left the pool full (seed lines 3 and 30; `results/raw/1987/P/0.1.19/*.verdict.json`, I6a and I6c details); whether the capture timeouts are part of the bug is not settled.
 - Shrunk core: none. The schedule has about 120 captures, and ddmin did not finish inside GitHub's step limit ([method.md](method.md), section 9).
+- Other clauses: every one of the 31 flagged P trials also fires I3a (flushed records missing from the restored disk) and I3b (blocks past the log read non-zero), and none does on F; both follow from a disk older than its memory, and neither is this row's clause.
 - Caveats: trials within a block are not independent. Leaving out the 15 P trials that started with the pool above `delta_pool` gives 31/35 on P against 0/50 on F ([blocks.md](../results/tables/blocks.md)). Because the workload captures back to back, I1d judges almost none of its timers ([limits.md](limits.md)). On held-out releases, I3c fired 0 of 18 times on 0.1.23 and 0 of 19 on 0.1.29, while I1b fired on restarted copies ([heldout.md](../results/tables/heldout.md)).
 
 ### #2980: the first random number after a wake can be the same in two machines woken from one point
@@ -58,7 +59,7 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Counts: 29/29 valid trials on 0.1.26 and 0/28 on 0.1.27, three blocks of 10 per arm (9/9, 10/10, 10/10 against 0/9, 0/10, 0/9). Trial-level p 6.7e-17; block-level p 0.05, the smallest three blocks per arm allow. No Stage 1 clause fired ([exploratory.md](../results/tables/exploratory.md)). The number of blocks was committed after the first block had run.
 - Detail (`results/exploratory/3052/CAL/0.1.26/11812570524597564807.verdict.json`): `mch_f6f9dccba17cc1b958ab silent 30.033 s of running, unheld time between two heartbeats 30.033 s apart`.
 - API alone: not measured, because `baseline.md` covers only ground-truth rows.
-- Caveats: each arm is one block on one runner, so the trial-level p is nominal. The committed `n_per_arm` is 30, and more blocks are needed. `tau_frozen` was chosen after seeing data. I6d reads arrival times, so a lost heartbeat or a dead probe looks like a frozen guest ([limits.md](limits.md)).
+- Caveats: three blocks of 10 per arm, so the block-level p (0.05) is the smallest this design allows and the trial-level p assumes independent trials; the number of blocks was committed after the first block had run. The 0.1.26 trials are stored under arm `CAL`, the arm they first ran as; they are this row's bug-release arm. `tau_frozen` was chosen after seeing data. I6d reads arrival times, so a lost heartbeat or a dead probe looks like a frozen guest ([limits.md](limits.md)).
 
 ### #246: capturing a hibernated machine doesn't wake it (a documented promise)
 

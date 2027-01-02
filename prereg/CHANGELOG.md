@@ -1,10 +1,12 @@
 # Preregistration changelog
 
 Every change to `prereg/` after the first commit of a file there, with its date and why. No calibration, S1 or S2
-trial had been recorded under `results/raw/` when any change below was made, except the calibration review at the
-top, which changes nothing; `git log -- prereg/` is the record.
+trial had been recorded under `results/raw/` when any 2027-01-01 change below was made, except the calibration
+review (2027-01-01, no change). The 2027-01-02 entries were made after Stage 1 and change nothing Stage 1 counts; `git log -- prereg/` is the record.
 
-## 2027-01-02: after Stage 1, exploratory I6d and row #3052 (`prereg/exploratory.yaml`, new)
+## 2027-01-02: after Stage 1, exploratory clauses I6d to I6g and rows #3052, #246, #2869, #1992, #2099, #1935 and the blind walk (`prereg/exploratory.yaml`, new)
+
+- `n_per_arm: 30` for #3052 was set after its first block per arm had run; for #2869, #1992, #2099, #1935 and the walk it was set before any trial of them.
 
 What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory and never counted in Stage 1.
 `prereg.yaml`, `ground_truth.yaml`, `s1.yaml`, `s1_selection.yaml` and `seeds.txt` are unchanged.
@@ -64,8 +66,8 @@ preregistered values, kept by the calibration review below; no run confirmed the
 
 ## 2027-01-01: calibration review of I5 and `epsilon_rt` (run 53165732850): no change
 
-What changed: nothing. `epsilon_rt` stays 0.05 s, I5 and its probe drawer stay as they are, and all 90 calibration
-verdicts reproduce under the committed checker (`python -m store.history verify results/raw/*/CAL/*/*.jsonl.gz`).
+What changed: nothing. `epsilon_rt` stays 0.05 s, I5 and its probe drawer stay as they are, and all 90 calibration verdicts then recorded reproduce (run 53165732850;
+all 100 now, verified by recheck run 53200103093) under the committed checker (`python -m store.history verify results/raw/*/CAL/*/*.jsonl.gz`).
 Judged before any S1 trial and before `prereg/s1.yaml`, from calibration (P arm) histories only.
 
 I5 on #3073's P release 0.1.27 (10/10), which is #2980's fixed release. Not a probe or checker artefact. A copy's
