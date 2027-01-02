@@ -103,4 +103,21 @@ in most trials. Its line in [exploratory.md](../results/tables/exploratory.md) i
 
 ## Results
 
-Not run.
+30 trials on 0.1.29, seed lines 0-29, three blocks of 10, all valid. Every verdict reproduces from its history.
+Histories: release `exploratory`, storehang-CAL.tar. Table: [storehang.md](../results/tables/storehang.md).
+
+**The prediction held**, every part of it:
+- E's hibernate timed out in 30 of 30, against at least 13 predicted. It was asked 0.72 to 1.64 s after its restart, on a machine paused since before it.
+- L's timed out in 0 of 30, against at most 1. It was asked about 40 s after its restart, on a machine running at it.
+- The one-sided Fisher test of E against L gives p = 8.5e-18, against below 0.05.
+- Pz's capture timed out in 30 of 30, against at least 13. It was asked 15 s after the restart, on a machine paused since before it.
+
+None of the 60 stuck ops finished late. No hibernated event for E came, and no point_ready for Pz, in any trial before
+cleanup stopped the machines. L, in the same trials and on the same worker, was hibernated normally each time.
+
+So the reading of walkf's hits ([walkf.md](walkf.md), [virtax-notes.md](virtax-notes.md) note 20) is now a tested
+claim on 0.1.29: a machine that is paused when virtax-storage restarts cannot be hibernated or captured afterwards. The
+op gets no answer and never completes, even though the server is back and serves other machines. A machine running at
+the restart is unaffected. In walkf the rate was lower for running machines asked within about 5 s of a fault; that
+case is not tested here. The cause inside virtax (most likely a paused vmm not reconnecting to the restarted server)
+cannot be seen from the probe.

@@ -153,6 +153,17 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - The few trials where the guest lived agree with the issue, but are too few to count: on 0.1.21 the record said 256 MiB while the guest held 1489 MiB (I6g fired); on 0.1.22 the record was amended to 1536 MiB (clean).
 - A fixed trigger would hold less than the guest can keep at 256 MiB plus what it cannot give back; not run.
 
+### #2847b: #2847 with the grow past the image's size (0.1.25 keeps the grown size on a cluster)
+
+- Issue: [boxd-sh/virtax#2847](https://github.com/boxd-sh/virtax/issues/2847). P 0.1.25, F 0.1.26. Workload `driver/workloads/r2847b.py`: #2847's, with the grow asking 12 to 12.5 GiB, more than the 10 GiB the trial image makes. n_per_arm 30 was committed after #2847's trials and before any of this row's.
+- Clause: I6b (size).
+- Counts: 0/30 valid trials on 0.1.25 and 0/30 on 0.1.26. It does not separate.
+- What happened:
+  - On 0.1.25 all 30 grows were asked of a disk not yet ready and answered ok. Once ready, the disk had the grown size, and the guest's block size was the grown size too.
+  - The issue's bug, the image's size put back over the disk, did not occur in any trial. The reporter found it with a state test and never ran it on a cluster (the row's P_caveat).
+  - On 0.1.26 all 30 grows were refused with `NotReady`, as its notes say.
+- So on a one-node cluster, 0.1.25 and 0.1.26 differ in what the API answers (ok against refused), not in what the guest sees. Backsight's clause has nothing to catch here. The row is reported as run.
+
 ## Beyond the rows: behaviour left after the fixes
 
 ### Shared first draws on 0.1.27 and 0.1.29 (I5)

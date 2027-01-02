@@ -138,7 +138,7 @@ One finding is left out on purpose: copies started from one point shared their f
 - Reading: possibly a bug of 0.1.19 fixed by 0.1.20; not matched to an issue, and the cause (memory size or something else) was not tested.
 - Would help: a note on which 0.1.20 change made small creates reliable, if one did.
 
-## 20. On 0.1.29 a capture, fork or hibernate asked just after a storage restart can hang for good
+## 20. On 0.1.29 a machine paused across a storage restart cannot be hibernated or captured: the op never ends
 
 - Seen: in row `walkf` (30 trials on 0.1.29), the ops below were never answered and their events never came:
   - hibernate asked under 5 s after a kill or restart of virtax-storage: 8 of 21, against 0 of 182 in the walk without faults;
@@ -146,5 +146,10 @@ One finding is left out on purpose: copies started from one point shared their f
   - any of these asked later by a machine paused since before the fault: 7 of 8.
   After a hang, every later op on that machine hangs too, until a stop or the next storage restart. Other machines run normally meanwhile.
 - Evidence: [walkf.md](walkf.md) (Results), `results/exploratory/walkf/CAL/0.1.29/`, release `exploratory` (walkf-CAL.tar).
-- Reading: found after the fact, when the row's prediction failed, so it is not yet a tested claim. It looks like a bug: the storage page says a vmm's requests are done again "when the server is back", and the server was back. The nearest closed issues (#2448, #2164) were fixed in 0.1.24 and 0.1.22. The cause is not visible from the probe.
+- Tested since, with the prediction committed first ([storehang.md](storehang.md)), in 30 trials:
+  - a hibernate of a machine paused across a restart, asked about 1 s after it, timed out in 30 of 30;
+  - a capture of such a machine 15 s after, in 30 of 30;
+  - a hibernate of a machine running at a restart, asked 40 s after it, in 0 of 30.
+  None of the 60 stuck ops ever completed.
+- Reading: found after the fact in walkf, then confirmed by row storehang. It looks like a bug: the storage page says a vmm's requests are done again "when the server is back", and the server was back. The nearest closed issues (#2448, #2164) were fixed in 0.1.24 and 0.1.22. The cause is not visible from the probe.
 - Would help: a fail-fast error, or a documented wait, for ops asked while a worker's storage server restarts, and a vmm that reconnects while paused.
