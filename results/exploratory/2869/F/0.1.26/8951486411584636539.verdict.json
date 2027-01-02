@@ -1,0 +1,3511 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.055971 s from the host service's receive time",
+      "record_ids": [
+        "r76735"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056012 s from the host service's receive time",
+      "record_ids": [
+        "r76755"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056012 s from the host service's receive time",
+      "record_ids": [
+        "r76777"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056009 s from the host service's receive time",
+      "record_ids": [
+        "r76798"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056019 s from the host service's receive time",
+      "record_ids": [
+        "r76819"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056019 s from the host service's receive time",
+      "record_ids": [
+        "r76840"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056014 s from the host service's receive time",
+      "record_ids": [
+        "r76861"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056005 s from the host service's receive time",
+      "record_ids": [
+        "r76883"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056030 s from the host service's receive time",
+      "record_ids": [
+        "r76904"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.055999 s from the host service's receive time",
+      "record_ids": [
+        "r76924"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056016 s from the host service's receive time",
+      "record_ids": [
+        "r76946"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056018 s from the host service's receive time",
+      "record_ids": [
+        "r76968"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056009 s from the host service's receive time",
+      "record_ids": [
+        "r76989"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056009 s from the host service's receive time",
+      "record_ids": [
+        "r77010"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056014 s from the host service's receive time",
+      "record_ids": [
+        "r77031"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056002 s from the host service's receive time",
+      "record_ids": [
+        "r77052"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056001 s from the host service's receive time",
+      "record_ids": [
+        "r77073"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056022 s from the host service's receive time",
+      "record_ids": [
+        "r77095"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056025 s from the host service's receive time",
+      "record_ids": [
+        "r77115"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056018 s from the host service's receive time",
+      "record_ids": [
+        "r77136"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056011 s from the host service's receive time",
+      "record_ids": [
+        "r77158"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056034 s from the host service's receive time",
+      "record_ids": [
+        "r77179"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056030 s from the host service's receive time",
+      "record_ids": [
+        "r77200"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056050 s from the host service's receive time",
+      "record_ids": [
+        "r77221"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056066 s from the host service's receive time",
+      "record_ids": [
+        "r77241"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056005 s from the host service's receive time",
+      "record_ids": [
+        "r77263"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056005 s from the host service's receive time",
+      "record_ids": [
+        "r77284"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056017 s from the host service's receive time",
+      "record_ids": [
+        "r77305"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056014 s from the host service's receive time",
+      "record_ids": [
+        "r77326"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056028 s from the host service's receive time",
+      "record_ids": [
+        "r77347"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056035 s from the host service's receive time",
+      "record_ids": [
+        "r77369"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056015 s from the host service's receive time",
+      "record_ids": [
+        "r77389"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056021 s from the host service's receive time",
+      "record_ids": [
+        "r77411"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056043 s from the host service's receive time",
+      "record_ids": [
+        "r77432"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056024 s from the host service's receive time",
+      "record_ids": [
+        "r77452"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056035 s from the host service's receive time",
+      "record_ids": [
+        "r77474"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056027 s from the host service's receive time",
+      "record_ids": [
+        "r77495"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056022 s from the host service's receive time",
+      "record_ids": [
+        "r77517"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056023 s from the host service's receive time",
+      "record_ids": [
+        "r77538"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056093 s from the host service's receive time",
+      "record_ids": [
+        "r77558"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056037 s from the host service's receive time",
+      "record_ids": [
+        "r77580"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056062 s from the host service's receive time",
+      "record_ids": [
+        "r77601"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056037 s from the host service's receive time",
+      "record_ids": [
+        "r77623"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056024 s from the host service's receive time",
+      "record_ids": [
+        "r77643"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056025 s from the host service's receive time",
+      "record_ids": [
+        "r77664"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056033 s from the host service's receive time",
+      "record_ids": [
+        "r77686"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056009 s from the host service's receive time",
+      "record_ids": [
+        "r77707"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056048 s from the host service's receive time",
+      "record_ids": [
+        "r77728"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056021 s from the host service's receive time",
+      "record_ids": [
+        "r77749"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056011 s from the host service's receive time",
+      "record_ids": [
+        "r77769"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056031 s from the host service's receive time",
+      "record_ids": [
+        "r77791"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056023 s from the host service's receive time",
+      "record_ids": [
+        "r77812"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.055998 s from the host service's receive time",
+      "record_ids": [
+        "r77833"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r77854"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056026 s from the host service's receive time",
+      "record_ids": [
+        "r77875"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056014 s from the host service's receive time",
+      "record_ids": [
+        "r77897"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056018 s from the host service's receive time",
+      "record_ids": [
+        "r77917"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056028 s from the host service's receive time",
+      "record_ids": [
+        "r77938"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056028 s from the host service's receive time",
+      "record_ids": [
+        "r77960"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056081 s from the host service's receive time",
+      "record_ids": [
+        "r77980"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056038 s from the host service's receive time",
+      "record_ids": [
+        "r78002"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056024 s from the host service's receive time",
+      "record_ids": [
+        "r78023"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056029 s from the host service's receive time",
+      "record_ids": [
+        "r78044"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r78066"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056027 s from the host service's receive time",
+      "record_ids": [
+        "r78087"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056023 s from the host service's receive time",
+      "record_ids": [
+        "r78109"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056024 s from the host service's receive time",
+      "record_ids": [
+        "r78130"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056019 s from the host service's receive time",
+      "record_ids": [
+        "r78150"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r78172"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056063 s from the host service's receive time",
+      "record_ids": [
+        "r78193"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056041 s from the host service's receive time",
+      "record_ids": [
+        "r78215"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056029 s from the host service's receive time",
+      "record_ids": [
+        "r78235"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056020 s from the host service's receive time",
+      "record_ids": [
+        "r78256"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056028 s from the host service's receive time",
+      "record_ids": [
+        "r78278"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056038 s from the host service's receive time",
+      "record_ids": [
+        "r78299"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056030 s from the host service's receive time",
+      "record_ids": [
+        "r78320"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056035 s from the host service's receive time",
+      "record_ids": [
+        "r78341"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056030 s from the host service's receive time",
+      "record_ids": [
+        "r78362"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056096 s from the host service's receive time",
+      "record_ids": [
+        "r78383"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056038 s from the host service's receive time",
+      "record_ids": [
+        "r78404"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056024 s from the host service's receive time",
+      "record_ids": [
+        "r78426"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056036 s from the host service's receive time",
+      "record_ids": [
+        "r78447"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056023 s from the host service's receive time",
+      "record_ids": [
+        "r78467"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056028 s from the host service's receive time",
+      "record_ids": [
+        "r78489"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056093 s from the host service's receive time",
+      "record_ids": [
+        "r78510"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r78531"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056036 s from the host service's receive time",
+      "record_ids": [
+        "r78553"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056028 s from the host service's receive time",
+      "record_ids": [
+        "r78574"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056030 s from the host service's receive time",
+      "record_ids": [
+        "r78595"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056025 s from the host service's receive time",
+      "record_ids": [
+        "r78616"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056025 s from the host service's receive time",
+      "record_ids": [
+        "r78637"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056034 s from the host service's receive time",
+      "record_ids": [
+        "r78658"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r78679"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r78700"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056026 s from the host service's receive time",
+      "record_ids": [
+        "r78721"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056036 s from the host service's receive time",
+      "record_ids": [
+        "r78743"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056131 s from the host service's receive time",
+      "record_ids": [
+        "r78763"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056037 s from the host service's receive time",
+      "record_ids": [
+        "r78785"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056041 s from the host service's receive time",
+      "record_ids": [
+        "r78807"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056040 s from the host service's receive time",
+      "record_ids": [
+        "r78827"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056044 s from the host service's receive time",
+      "record_ids": [
+        "r78849"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r78870"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056075 s from the host service's receive time",
+      "record_ids": [
+        "r78891"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056039 s from the host service's receive time",
+      "record_ids": [
+        "r78912"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r78933"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056083 s from the host service's receive time",
+      "record_ids": [
+        "r78954"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056037 s from the host service's receive time",
+      "record_ids": [
+        "r78976"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056044 s from the host service's receive time",
+      "record_ids": [
+        "r78996"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056051 s from the host service's receive time",
+      "record_ids": [
+        "r79018"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056041 s from the host service's receive time",
+      "record_ids": [
+        "r79039"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056081 s from the host service's receive time",
+      "record_ids": [
+        "r79059"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056056 s from the host service's receive time",
+      "record_ids": [
+        "r79081"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056032 s from the host service's receive time",
+      "record_ids": [
+        "r79102"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056034 s from the host service's receive time",
+      "record_ids": [
+        "r79124"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056035 s from the host service's receive time",
+      "record_ids": [
+        "r79144"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056044 s from the host service's receive time",
+      "record_ids": [
+        "r79165"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056057 s from the host service's receive time",
+      "record_ids": [
+        "r79188"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056053 s from the host service's receive time",
+      "record_ids": [
+        "r79208"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056057 s from the host service's receive time",
+      "record_ids": [
+        "r79230"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056050 s from the host service's receive time",
+      "record_ids": [
+        "r79251"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056048 s from the host service's receive time",
+      "record_ids": [
+        "r79272"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056056 s from the host service's receive time",
+      "record_ids": [
+        "r79294"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056054 s from the host service's receive time",
+      "record_ids": [
+        "r79314"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r79336"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056050 s from the host service's receive time",
+      "record_ids": [
+        "r79357"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056044 s from the host service's receive time",
+      "record_ids": [
+        "r79378"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056052 s from the host service's receive time",
+      "record_ids": [
+        "r79399"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056039 s from the host service's receive time",
+      "record_ids": [
+        "r79420"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056050 s from the host service's receive time",
+      "record_ids": [
+        "r79442"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056065 s from the host service's receive time",
+      "record_ids": [
+        "r79463"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056055 s from the host service's receive time",
+      "record_ids": [
+        "r79483"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056051 s from the host service's receive time",
+      "record_ids": [
+        "r79505"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056049 s from the host service's receive time",
+      "record_ids": [
+        "r79526"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056037 s from the host service's receive time",
+      "record_ids": [
+        "r79547"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056052 s from the host service's receive time",
+      "record_ids": [
+        "r79568"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056041 s from the host service's receive time",
+      "record_ids": [
+        "r79588"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056080 s from the host service's receive time",
+      "record_ids": [
+        "r79611"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r79631"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056051 s from the host service's receive time",
+      "record_ids": [
+        "r79653"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r79674"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056041 s from the host service's receive time",
+      "record_ids": [
+        "r79694"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056047 s from the host service's receive time",
+      "record_ids": [
+        "r79716"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r79737"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056053 s from the host service's receive time",
+      "record_ids": [
+        "r79758"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056064 s from the host service's receive time",
+      "record_ids": [
+        "r79779"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056049 s from the host service's receive time",
+      "record_ids": [
+        "r79800"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056115 s from the host service's receive time",
+      "record_ids": [
+        "r79821"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056060 s from the host service's receive time",
+      "record_ids": [
+        "r79842"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056058 s from the host service's receive time",
+      "record_ids": [
+        "r79864"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056063 s from the host service's receive time",
+      "record_ids": [
+        "r79885"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056065 s from the host service's receive time",
+      "record_ids": [
+        "r79905"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056054 s from the host service's receive time",
+      "record_ids": [
+        "r79927"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056061 s from the host service's receive time",
+      "record_ids": [
+        "r79948"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056066 s from the host service's receive time",
+      "record_ids": [
+        "r79969"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056123 s from the host service's receive time",
+      "record_ids": [
+        "r79990"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056058 s from the host service's receive time",
+      "record_ids": [
+        "r80011"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056079 s from the host service's receive time",
+      "record_ids": [
+        "r80033"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056071 s from the host service's receive time",
+      "record_ids": [
+        "r80053"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056092 s from the host service's receive time",
+      "record_ids": [
+        "r80075"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056055 s from the host service's receive time",
+      "record_ids": [
+        "r80096"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056058 s from the host service's receive time",
+      "record_ids": [
+        "r80117"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056100 s from the host service's receive time",
+      "record_ids": [
+        "r80138"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056051 s from the host service's receive time",
+      "record_ids": [
+        "r80159"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056070 s from the host service's receive time",
+      "record_ids": [
+        "r80180"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056049 s from the host service's receive time",
+      "record_ids": [
+        "r80201"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056052 s from the host service's receive time",
+      "record_ids": [
+        "r80222"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056113 s from the host service's receive time",
+      "record_ids": [
+        "r80244"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056053 s from the host service's receive time",
+      "record_ids": [
+        "r80264"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056055 s from the host service's receive time",
+      "record_ids": [
+        "r80286"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056072 s from the host service's receive time",
+      "record_ids": [
+        "r80308"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056059 s from the host service's receive time",
+      "record_ids": [
+        "r80328"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056074 s from the host service's receive time",
+      "record_ids": [
+        "r80350"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056057 s from the host service's receive time",
+      "record_ids": [
+        "r80371"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r80391"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056068 s from the host service's receive time",
+      "record_ids": [
+        "r80413"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056068 s from the host service's receive time",
+      "record_ids": [
+        "r80434"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056072 s from the host service's receive time",
+      "record_ids": [
+        "r80456"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056073 s from the host service's receive time",
+      "record_ids": [
+        "r80476"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056086 s from the host service's receive time",
+      "record_ids": [
+        "r80497"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056066 s from the host service's receive time",
+      "record_ids": [
+        "r80519"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056072 s from the host service's receive time",
+      "record_ids": [
+        "r80540"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056069 s from the host service's receive time",
+      "record_ids": [
+        "r80561"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056026 s from the host service's receive time",
+      "record_ids": [
+        "r80582"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056062 s from the host service's receive time",
+      "record_ids": [
+        "r80603"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056113 s from the host service's receive time",
+      "record_ids": [
+        "r80624"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056056 s from the host service's receive time",
+      "record_ids": [
+        "r80645"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056069 s from the host service's receive time",
+      "record_ids": [
+        "r80667"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056067 s from the host service's receive time",
+      "record_ids": [
+        "r80688"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056069 s from the host service's receive time",
+      "record_ids": [
+        "r80709"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056062 s from the host service's receive time",
+      "record_ids": [
+        "r80730"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056058 s from the host service's receive time",
+      "record_ids": [
+        "r80751"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056055 s from the host service's receive time",
+      "record_ids": [
+        "r80772"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056059 s from the host service's receive time",
+      "record_ids": [
+        "r80793"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056060 s from the host service's receive time",
+      "record_ids": [
+        "r80813"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056069 s from the host service's receive time",
+      "record_ids": [
+        "r80835"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056062 s from the host service's receive time",
+      "record_ids": [
+        "r80856"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056042 s from the host service's receive time",
+      "record_ids": [
+        "r80878"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056072 s from the host service's receive time",
+      "record_ids": [
+        "r80898"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056076 s from the host service's receive time",
+      "record_ids": [
+        "r80918"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056087 s from the host service's receive time",
+      "record_ids": [
+        "r80940"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056073 s from the host service's receive time",
+      "record_ids": [
+        "r80961"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056086 s from the host service's receive time",
+      "record_ids": [
+        "r80983"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056090 s from the host service's receive time",
+      "record_ids": [
+        "r81003"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056077 s from the host service's receive time",
+      "record_ids": [
+        "r81024"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056091 s from the host service's receive time",
+      "record_ids": [
+        "r81046"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056081 s from the host service's receive time",
+      "record_ids": [
+        "r81066"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056063 s from the host service's receive time",
+      "record_ids": [
+        "r81088"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056068 s from the host service's receive time",
+      "record_ids": [
+        "r81109"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056064 s from the host service's receive time",
+      "record_ids": [
+        "r81129"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056073 s from the host service's receive time",
+      "record_ids": [
+        "r81151"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056079 s from the host service's receive time",
+      "record_ids": [
+        "r81172"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056080 s from the host service's receive time",
+      "record_ids": [
+        "r81193"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056095 s from the host service's receive time",
+      "record_ids": [
+        "r81214"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056078 s from the host service's receive time",
+      "record_ids": [
+        "r81235"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056135 s from the host service's receive time",
+      "record_ids": [
+        "r81256"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056084 s from the host service's receive time",
+      "record_ids": [
+        "r81277"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056087 s from the host service's receive time",
+      "record_ids": [
+        "r81299"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056091 s from the host service's receive time",
+      "record_ids": [
+        "r81320"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056088 s from the host service's receive time",
+      "record_ids": [
+        "r81340"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056086 s from the host service's receive time",
+      "record_ids": [
+        "r81362"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056076 s from the host service's receive time",
+      "record_ids": [
+        "r81383"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056111 s from the host service's receive time",
+      "record_ids": [
+        "r81405"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056079 s from the host service's receive time",
+      "record_ids": [
+        "r81426"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056070 s from the host service's receive time",
+      "record_ids": [
+        "r81447"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056078 s from the host service's receive time",
+      "record_ids": [
+        "r81468"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056078 s from the host service's receive time",
+      "record_ids": [
+        "r81489"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056071 s from the host service's receive time",
+      "record_ids": [
+        "r81510"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056120 s from the host service's receive time",
+      "record_ids": [
+        "r81531"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056073 s from the host service's receive time",
+      "record_ids": [
+        "r81552"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056075 s from the host service's receive time",
+      "record_ids": [
+        "r81574"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056144 s from the host service's receive time",
+      "record_ids": [
+        "r81594"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056090 s from the host service's receive time",
+      "record_ids": [
+        "r81615"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056089 s from the host service's receive time",
+      "record_ids": [
+        "r81637"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056111 s from the host service's receive time",
+      "record_ids": [
+        "r81658"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056088 s from the host service's receive time",
+      "record_ids": [
+        "r81679"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056086 s from the host service's receive time",
+      "record_ids": [
+        "r81700"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056095 s from the host service's receive time",
+      "record_ids": [
+        "r81722"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056073 s from the host service's receive time",
+      "record_ids": [
+        "r81743"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056077 s from the host service's receive time",
+      "record_ids": [
+        "r81764"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056127 s from the host service's receive time",
+      "record_ids": [
+        "r81785"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056106 s from the host service's receive time",
+      "record_ids": [
+        "r81806"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056095 s from the host service's receive time",
+      "record_ids": [
+        "r81827"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056083 s from the host service's receive time",
+      "record_ids": [
+        "r81849"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056091 s from the host service's receive time",
+      "record_ids": [
+        "r81870"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056096 s from the host service's receive time",
+      "record_ids": [
+        "r81891"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056093 s from the host service's receive time",
+      "record_ids": [
+        "r81912"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056096 s from the host service's receive time",
+      "record_ids": [
+        "r81933"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056148 s from the host service's receive time",
+      "record_ids": [
+        "r81954"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056087 s from the host service's receive time",
+      "record_ids": [
+        "r81975"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056080 s from the host service's receive time",
+      "record_ids": [
+        "r81997"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056078 s from the host service's receive time",
+      "record_ids": [
+        "r82018"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056087 s from the host service's receive time",
+      "record_ids": [
+        "r82038"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056080 s from the host service's receive time",
+      "record_ids": [
+        "r82060"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056099 s from the host service's receive time",
+      "record_ids": [
+        "r82081"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056098 s from the host service's receive time",
+      "record_ids": [
+        "r82102"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056097 s from the host service's receive time",
+      "record_ids": [
+        "r82123"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056094 s from the host service's receive time",
+      "record_ids": [
+        "r82144"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056090 s from the host service's receive time",
+      "record_ids": [
+        "r82166"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r82187"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056097 s from the host service's receive time",
+      "record_ids": [
+        "r82208"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056098 s from the host service's receive time",
+      "record_ids": [
+        "r82229"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056092 s from the host service's receive time",
+      "record_ids": [
+        "r82250"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056114 s from the host service's receive time",
+      "record_ids": [
+        "r82272"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r82292"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056086 s from the host service's receive time",
+      "record_ids": [
+        "r82314"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056082 s from the host service's receive time",
+      "record_ids": [
+        "r82335"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056085 s from the host service's receive time",
+      "record_ids": [
+        "r82355"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056091 s from the host service's receive time",
+      "record_ids": [
+        "r82377"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056120 s from the host service's receive time",
+      "record_ids": [
+        "r82398"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056109 s from the host service's receive time",
+      "record_ids": [
+        "r82419"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056100 s from the host service's receive time",
+      "record_ids": [
+        "r82440"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056093 s from the host service's receive time",
+      "record_ids": [
+        "r82461"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r82483"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056091 s from the host service's receive time",
+      "record_ids": [
+        "r82504"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056120 s from the host service's receive time",
+      "record_ids": [
+        "r82526"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056106 s from the host service's receive time",
+      "record_ids": [
+        "r82547"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r82567"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056094 s from the host service's receive time",
+      "record_ids": [
+        "r82589"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056092 s from the host service's receive time",
+      "record_ids": [
+        "r82610"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056107 s from the host service's receive time",
+      "record_ids": [
+        "r82631"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056099 s from the host service's receive time",
+      "record_ids": [
+        "r82652"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056089 s from the host service's receive time",
+      "record_ids": [
+        "r82673"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056091 s from the host service's receive time",
+      "record_ids": [
+        "r82695"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r82716"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056089 s from the host service's receive time",
+      "record_ids": [
+        "r82736"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056094 s from the host service's receive time",
+      "record_ids": [
+        "r82758"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056093 s from the host service's receive time",
+      "record_ids": [
+        "r82780"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056088 s from the host service's receive time",
+      "record_ids": [
+        "r82801"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056080 s from the host service's receive time",
+      "record_ids": [
+        "r82822"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056108 s from the host service's receive time",
+      "record_ids": [
+        "r82843"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r82864"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r82885"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056097 s from the host service's receive time",
+      "record_ids": [
+        "r82907"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056092 s from the host service's receive time",
+      "record_ids": [
+        "r82928"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056096 s from the host service's receive time",
+      "record_ids": [
+        "r82948"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056102 s from the host service's receive time",
+      "record_ids": [
+        "r82970"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056125 s from the host service's receive time",
+      "record_ids": [
+        "r82991"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056097 s from the host service's receive time",
+      "record_ids": [
+        "r83013"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056123 s from the host service's receive time",
+      "record_ids": [
+        "r83034"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056107 s from the host service's receive time",
+      "record_ids": [
+        "r83054"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056100 s from the host service's receive time",
+      "record_ids": [
+        "r83076"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056085 s from the host service's receive time",
+      "record_ids": [
+        "r83097"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056117 s from the host service's receive time",
+      "record_ids": [
+        "r83119"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056095 s from the host service's receive time",
+      "record_ids": [
+        "r83139"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056100 s from the host service's receive time",
+      "record_ids": [
+        "r83160"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056141 s from the host service's receive time",
+      "record_ids": [
+        "r83181"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056100 s from the host service's receive time",
+      "record_ids": [
+        "r83202"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056099 s from the host service's receive time",
+      "record_ids": [
+        "r83224"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056123 s from the host service's receive time",
+      "record_ids": [
+        "r83245"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056113 s from the host service's receive time",
+      "record_ids": [
+        "r83265"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056108 s from the host service's receive time",
+      "record_ids": [
+        "r83287"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056089 s from the host service's receive time",
+      "record_ids": [
+        "r83308"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056124 s from the host service's receive time",
+      "record_ids": [
+        "r83330"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056113 s from the host service's receive time",
+      "record_ids": [
+        "r83350"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056120 s from the host service's receive time",
+      "record_ids": [
+        "r83371"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056102 s from the host service's receive time",
+      "record_ids": [
+        "r83393"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r83414"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056106 s from the host service's receive time",
+      "record_ids": [
+        "r83435"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056101 s from the host service's receive time",
+      "record_ids": [
+        "r83456"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r83477"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056104 s from the host service's receive time",
+      "record_ids": [
+        "r83499"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056099 s from the host service's receive time",
+      "record_ids": [
+        "r83519"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r83541"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056117 s from the host service's receive time",
+      "record_ids": [
+        "r83562"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056112 s from the host service's receive time",
+      "record_ids": [
+        "r83582"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056102 s from the host service's receive time",
+      "record_ids": [
+        "r83604"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056102 s from the host service's receive time",
+      "record_ids": [
+        "r83626"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056116 s from the host service's receive time",
+      "record_ids": [
+        "r83647"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056110 s from the host service's receive time",
+      "record_ids": [
+        "r83668"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r83689"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r83710"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056096 s from the host service's receive time",
+      "record_ids": [
+        "r83731"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056178 s from the host service's receive time",
+      "record_ids": [
+        "r83752"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056109 s from the host service's receive time",
+      "record_ids": [
+        "r83773"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056092 s from the host service's receive time",
+      "record_ids": [
+        "r83794"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056114 s from the host service's receive time",
+      "record_ids": [
+        "r83816"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056130 s from the host service's receive time",
+      "record_ids": [
+        "r83837"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056093 s from the host service's receive time",
+      "record_ids": [
+        "r83858"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056106 s from the host service's receive time",
+      "record_ids": [
+        "r83879"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056109 s from the host service's receive time",
+      "record_ids": [
+        "r83900"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056114 s from the host service's receive time",
+      "record_ids": [
+        "r83922"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056114 s from the host service's receive time",
+      "record_ids": [
+        "r83942"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056113 s from the host service's receive time",
+      "record_ids": [
+        "r83963"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r83985"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056127 s from the host service's receive time",
+      "record_ids": [
+        "r84006"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056150 s from the host service's receive time",
+      "record_ids": [
+        "r84027"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056131 s from the host service's receive time",
+      "record_ids": [
+        "r84048"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056238 s from the host service's receive time",
+      "record_ids": [
+        "r84069"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056117 s from the host service's receive time",
+      "record_ids": [
+        "r84091"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056122 s from the host service's receive time",
+      "record_ids": [
+        "r84112"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056113 s from the host service's receive time",
+      "record_ids": [
+        "r84134"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056116 s from the host service's receive time",
+      "record_ids": [
+        "r84155"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056122 s from the host service's receive time",
+      "record_ids": [
+        "r84175"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056101 s from the host service's receive time",
+      "record_ids": [
+        "r84197"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056096 s from the host service's receive time",
+      "record_ids": [
+        "r84218"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056115 s from the host service's receive time",
+      "record_ids": [
+        "r84239"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056119 s from the host service's receive time",
+      "record_ids": [
+        "r84260"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056118 s from the host service's receive time",
+      "record_ids": [
+        "r84281"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056105 s from the host service's receive time",
+      "record_ids": [
+        "r84303"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056133 s from the host service's receive time",
+      "record_ids": [
+        "r84324"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056114 s from the host service's receive time",
+      "record_ids": [
+        "r84345"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056119 s from the host service's receive time",
+      "record_ids": [
+        "r84366"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056117 s from the host service's receive time",
+      "record_ids": [
+        "r84387"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056169 s from the host service's receive time",
+      "record_ids": [
+        "r84408"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056123 s from the host service's receive time",
+      "record_ids": [
+        "r84429"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056123 s from the host service's receive time",
+      "record_ids": [
+        "r84451"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056127 s from the host service's receive time",
+      "record_ids": [
+        "r84472"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056122 s from the host service's receive time",
+      "record_ids": [
+        "r84493"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056122 s from the host service's receive time",
+      "record_ids": [
+        "r84514"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056114 s from the host service's receive time",
+      "record_ids": [
+        "r84535"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056142 s from the host service's receive time",
+      "record_ids": [
+        "r84557"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056111 s from the host service's receive time",
+      "record_ids": [
+        "r84577"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056103 s from the host service's receive time",
+      "record_ids": [
+        "r84598"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056179 s from the host service's receive time",
+      "record_ids": [
+        "r84620"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056131 s from the host service's receive time",
+      "record_ids": [
+        "r84640"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056117 s from the host service's receive time",
+      "record_ids": [
+        "r84662"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056106 s from the host service's receive time",
+      "record_ids": [
+        "r84683"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056130 s from the host service's receive time",
+      "record_ids": [
+        "r84703"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056161 s from the host service's receive time",
+      "record_ids": [
+        "r84726"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056098 s from the host service's receive time",
+      "record_ids": [
+        "r84747"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056131 s from the host service's receive time",
+      "record_ids": [
+        "r84768"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056124 s from the host service's receive time",
+      "record_ids": [
+        "r84789"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056118 s from the host service's receive time",
+      "record_ids": [
+        "r84810"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056137 s from the host service's receive time",
+      "record_ids": [
+        "r84832"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056143 s from the host service's receive time",
+      "record_ids": [
+        "r84852"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056118 s from the host service's receive time",
+      "record_ids": [
+        "r84874"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056124 s from the host service's receive time",
+      "record_ids": [
+        "r84896"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056116 s from the host service's receive time",
+      "record_ids": [
+        "r84916"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056121 s from the host service's receive time",
+      "record_ids": [
+        "r84938"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056196 s from the host service's receive time",
+      "record_ids": [
+        "r84958"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056132 s from the host service's receive time",
+      "record_ids": [
+        "r84979"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85001"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056128 s from the host service's receive time",
+      "record_ids": [
+        "r85022"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056127 s from the host service's receive time",
+      "record_ids": [
+        "r85043"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056121 s from the host service's receive time",
+      "record_ids": [
+        "r85064"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056119 s from the host service's receive time",
+      "record_ids": [
+        "r85085"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056115 s from the host service's receive time",
+      "record_ids": [
+        "r85106"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85127"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056138 s from the host service's receive time",
+      "record_ids": [
+        "r85149"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056129 s from the host service's receive time",
+      "record_ids": [
+        "r85169"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056129 s from the host service's receive time",
+      "record_ids": [
+        "r85190"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056119 s from the host service's receive time",
+      "record_ids": [
+        "r85212"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056143 s from the host service's receive time",
+      "record_ids": [
+        "r85233"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056126 s from the host service's receive time",
+      "record_ids": [
+        "r85254"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85275"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056147 s from the host service's receive time",
+      "record_ids": [
+        "r85296"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056132 s from the host service's receive time",
+      "record_ids": [
+        "r85318"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056136 s from the host service's receive time",
+      "record_ids": [
+        "r85338"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056121 s from the host service's receive time",
+      "record_ids": [
+        "r85360"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056118 s from the host service's receive time",
+      "record_ids": [
+        "r85381"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056133 s from the host service's receive time",
+      "record_ids": [
+        "r85402"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056128 s from the host service's receive time",
+      "record_ids": [
+        "r85423"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056129 s from the host service's receive time",
+      "record_ids": [
+        "r85444"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85466"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056151 s from the host service's receive time",
+      "record_ids": [
+        "r85487"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85507"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056131 s from the host service's receive time",
+      "record_ids": [
+        "r85529"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056136 s from the host service's receive time",
+      "record_ids": [
+        "r85550"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056150 s from the host service's receive time",
+      "record_ids": [
+        "r85572"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056139 s from the host service's receive time",
+      "record_ids": [
+        "r85592"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056138 s from the host service's receive time",
+      "record_ids": [
+        "r85613"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056160 s from the host service's receive time",
+      "record_ids": [
+        "r85635"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056140 s from the host service's receive time",
+      "record_ids": [
+        "r85655"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056141 s from the host service's receive time",
+      "record_ids": [
+        "r85677"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056144 s from the host service's receive time",
+      "record_ids": [
+        "r85698"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056126 s from the host service's receive time",
+      "record_ids": [
+        "r85719"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056146 s from the host service's receive time",
+      "record_ids": [
+        "r85740"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056140 s from the host service's receive time",
+      "record_ids": [
+        "r85761"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056132 s from the host service's receive time",
+      "record_ids": [
+        "r85783"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056218 s from the host service's receive time",
+      "record_ids": [
+        "r85803"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056147 s from the host service's receive time",
+      "record_ids": [
+        "r85824"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056136 s from the host service's receive time",
+      "record_ids": [
+        "r85847"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056128 s from the host service's receive time",
+      "record_ids": [
+        "r85867"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85889"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056130 s from the host service's receive time",
+      "record_ids": [
+        "r85910"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056143 s from the host service's receive time",
+      "record_ids": [
+        "r85931"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r85953"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056133 s from the host service's receive time",
+      "record_ids": [
+        "r85974"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056145 s from the host service's receive time",
+      "record_ids": [
+        "r85995"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056137 s from the host service's receive time",
+      "record_ids": [
+        "r86016"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056145 s from the host service's receive time",
+      "record_ids": [
+        "r86037"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056154 s from the host service's receive time",
+      "record_ids": [
+        "r86058"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056142 s from the host service's receive time",
+      "record_ids": [
+        "r86079"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056162 s from the host service's receive time",
+      "record_ids": [
+        "r86100"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056178 s from the host service's receive time",
+      "record_ids": [
+        "r86122"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056161 s from the host service's receive time",
+      "record_ids": [
+        "r86142"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056139 s from the host service's receive time",
+      "record_ids": [
+        "r86164"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056134 s from the host service's receive time",
+      "record_ids": [
+        "r86185"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056159 s from the host service's receive time",
+      "record_ids": [
+        "r86206"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056136 s from the host service's receive time",
+      "record_ids": [
+        "r86227"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056161 s from the host service's receive time",
+      "record_ids": [
+        "r86248"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056185 s from the host service's receive time",
+      "record_ids": [
+        "r86269"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056159 s from the host service's receive time",
+      "record_ids": [
+        "r86290"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056146 s from the host service's receive time",
+      "record_ids": [
+        "r86311"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056158 s from the host service's receive time",
+      "record_ids": [
+        "r86333"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056150 s from the host service's receive time",
+      "record_ids": [
+        "r86353"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056139 s from the host service's receive time",
+      "record_ids": [
+        "r86375"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056143 s from the host service's receive time",
+      "record_ids": [
+        "r86396"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056165 s from the host service's receive time",
+      "record_ids": [
+        "r86417"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056146 s from the host service's receive time",
+      "record_ids": [
+        "r86438"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056144 s from the host service's receive time",
+      "record_ids": [
+        "r86459"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056165 s from the host service's receive time",
+      "record_ids": [
+        "r86481"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056160 s from the host service's receive time",
+      "record_ids": [
+        "r86501"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056152 s from the host service's receive time",
+      "record_ids": [
+        "r86522"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056115 s from the host service's receive time",
+      "record_ids": [
+        "r86544"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056146 s from the host service's receive time",
+      "record_ids": [
+        "r86564"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056140 s from the host service's receive time",
+      "record_ids": [
+        "r86586"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056149 s from the host service's receive time",
+      "record_ids": [
+        "r86607"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056139 s from the host service's receive time",
+      "record_ids": [
+        "r86627"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056145 s from the host service's receive time",
+      "record_ids": [
+        "r86649"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056207 s from the host service's receive time",
+      "record_ids": [
+        "r86669"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056144 s from the host service's receive time",
+      "record_ids": [
+        "r86691"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056139 s from the host service's receive time",
+      "record_ids": [
+        "r86712"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056140 s from the host service's receive time",
+      "record_ids": [
+        "r86732"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056156 s from the host service's receive time",
+      "record_ids": [
+        "r86754"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056141 s from the host service's receive time",
+      "record_ids": [
+        "r86774"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056146 s from the host service's receive time",
+      "record_ids": [
+        "r86796"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056145 s from the host service's receive time",
+      "record_ids": [
+        "r86816"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056159 s from the host service's receive time",
+      "record_ids": [
+        "r86837"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056153 s from the host service's receive time",
+      "record_ids": [
+        "r86858"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056143 s from the host service's receive time",
+      "record_ids": [
+        "r86879"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056158 s from the host service's receive time",
+      "record_ids": [
+        "r86901"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056161 s from the host service's receive time",
+      "record_ids": [
+        "r86922"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056145 s from the host service's receive time",
+      "record_ids": [
+        "r86943"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056168 s from the host service's receive time",
+      "record_ids": [
+        "r86965"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056162 s from the host service's receive time",
+      "record_ids": [
+        "r86985"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056165 s from the host service's receive time",
+      "record_ids": [
+        "r87008"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056199 s from the host service's receive time",
+      "record_ids": [
+        "r87028"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056144 s from the host service's receive time",
+      "record_ids": [
+        "r87049"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056155 s from the host service's receive time",
+      "record_ids": [
+        "r87071"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056217 s from the host service's receive time",
+      "record_ids": [
+        "r87091"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056111 s from the host service's receive time",
+      "record_ids": [
+        "r87113"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056147 s from the host service's receive time",
+      "record_ids": [
+        "r87134"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056156 s from the host service's receive time",
+      "record_ids": [
+        "r87155"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056162 s from the host service's receive time",
+      "record_ids": [
+        "r87176"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056157 s from the host service's receive time",
+      "record_ids": [
+        "r87197"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056155 s from the host service's receive time",
+      "record_ids": [
+        "r87219"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056207 s from the host service's receive time",
+      "record_ids": [
+        "r87239"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056146 s from the host service's receive time",
+      "record_ids": [
+        "r87260"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.056156 s from the host service's receive time",
+      "record_ids": [
+        "r87282"
+      ]
+    }
+  ]
+}

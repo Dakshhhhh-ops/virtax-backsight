@@ -1,0 +1,19 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": [
+      {
+        "clause": "I6g",
+        "detail": "mch_cb5dd346850abf7e1e9c recorded at 256 MiB 35.0 s after a resize asked 256 MiB, while its guest has MemTotal 1213 MiB (10 size records over the record)",
+        "record_ids": [
+          "r43129",
+          "r45717"
+        ]
+      }
+    ]
+  },
+  "harness_error": null,
+  "violations": []
+}

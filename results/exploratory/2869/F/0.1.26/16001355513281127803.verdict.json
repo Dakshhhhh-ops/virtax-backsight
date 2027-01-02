@@ -1,0 +1,46 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050161 s from the host service's receive time",
+      "record_ids": [
+        "r92819"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050218 s from the host service's receive time",
+      "record_ids": [
+        "r95271"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050229 s from the host service's receive time",
+      "record_ids": [
+        "r96491"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050257 s from the host service's receive time",
+      "record_ids": [
+        "r97930"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050361 s from the host service's receive time",
+      "record_ids": [
+        "r100277"
+      ]
+    }
+  ]
+}
