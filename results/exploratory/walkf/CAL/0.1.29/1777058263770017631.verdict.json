@@ -1,0 +1,34 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (974592, 974592) outside window [963584, 512]",
+      "record_ids": [
+        "r11111",
+        "r11028"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1670144, 1670144) outside window [1636352, 512]",
+      "record_ids": [
+        "r95610",
+        "r95494"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r66548"
+      ]
+    }
+  ]
+}

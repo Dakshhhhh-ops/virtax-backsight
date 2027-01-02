@@ -73,4 +73,62 @@ rates; they are reported, not predicted.
 
 ## Results
 
-Not run.
+30 trials on 0.1.29, seed lines 0-29, all valid; every verdict reproduces from its history (`python3 -m store.history
+verify results/exploratory/walkf`). Histories: release `exploratory`, walkf-CAL.tar. Table:
+[walkf.md](../results/tables/walkf.md).
+
+**The prediction failed.** check_revised gave 552 hits of clauses other than I5, against a bound of 26: I1b 501 (one
+trial), I6a 35 (17 trials), I2b 14 (9 trials), I1d 1, I3d 1. The second part held: I3a, I6a' and I6b fired in no
+trial. As the prediction said, each hit was then read in its history. What follows was found after the failure, so it
+is a reading, not a tested claim.
+
+**I6a, 35 hits: ops that never end after a storage fault.** Every hit is an op not answered within B whose event never
+came either. It comes in three kinds:
+- 16 were asked under 5 s after a kill or restart of virtax-storage;
+- 6 were on a machine paused since before the last fault, asked 6 to 35 s after it;
+- 13 were later ops on a machine that already had one stuck.
+
+Timeouts by op, with the plain walk (no faults, same op mix) beside them. Ops on an already-stuck machine are left out:
+
+| op | asked under 5 s after a fault | 5-30 s after | later | plain walk |
+|---|---|---|---|---|
+| hibernate | 8/21 | 0/38 | 0/36 | 0/182 |
+| fork | 5/13 | 0/12 | 3/35 | 2/88 |
+| capture | 3/26 | 5/61 | 1/63 | 9/246 |
+| stop, start, start_from_point, pause, resume, wake | 0/60 | 1/117 | 0/147 | 0/661 |
+
+Asked 5 s or more after a fault by a machine not already stuck, the ops timed out:
+- on a machine paused since before the fault: 7 of 8;
+- on a running machine: 0 of 42.
+
+The stuck op does not finish late, it never finishes:
+- a capture's point is captured and never ready, and fails when the machine is finally stopped;
+- no hung hibernate reaches hibernated;
+- no fork's child is made.
+
+Meanwhile ops on the other machines run normally: a fork of another machine was answered in 3.39 s right after one
+such timeout. The machine comes back only when it is stopped (30 to 138 s after the hung op), or at the next storage
+restart. Two of the 35 were answered on their own, late (36 and 43 s). Three also fit the documented wait for a device
+the point does not name (the neighbour case in [revised-checker.md](revised-checker.md)); they are counted as unclear.
+
+virtax's storage page says each vmm "does exactly those [requests] again when the server is back", and it says nothing
+about machine ops blocking. Reading: a virtax fault on 0.1.29, not the cost of a 2 s outage. The server was back and
+serving other machines while these ops stayed stuck, most often on machines that were paused across the fault. No open
+or closed issue describes it; the nearest, [#2448](https://github.com/boxd-sh/virtax/issues/2448) and
+[#2164](https://github.com/boxd-sh/virtax/issues/2164), were fixed in 0.1.24 and 0.1.22. Its cause inside virtax cannot
+be seen from the probe; a worker or storage log from a runner would settle it. See
+[virtax-notes.md](virtax-notes.md) note 20.
+
+**I1b, 501 hits, one trial:** a fork made 0.79 s after a storage restart whose guest clock kept a steady offset of
+about -56 ms until cleanup. It shows no jump and no backward step. The storage fault is not the cause: 24 of the
+row's 77 copies lag more than 50 ms, and copies made near a fault lag less (median -26.8 ms against -37.8 ms). This is
+the known class of a copy's clock left behind ([virtax-notes.md](virtax-notes.md) note 1). This copy is simply the
+only one that lived through a settled window.
+
+**I2b, 14 hits:** the #246 class as in triage C (parent paused in 10, hibernated in 4); in 5 the window's top comes
+from lines tagged to a parent already removed (the host-service tagging limit in [limits.md](limits.md)).
+**I1d, 1:** a timer 6.6 ms late during an unplug 0.6 s into a cold boot; unclear, most likely legal. **I3d, 1:** the
+D3 early-cut class, its record never arriving because the copy was stuck by the I6a hang above.
+
+Without the I6a hang the other non-I5 hits are 517, 501 of them from one copy's steady clock offset; with that trial
+set aside, 16, inside the bound. That count is after the fact and is not offered as the prediction holding.

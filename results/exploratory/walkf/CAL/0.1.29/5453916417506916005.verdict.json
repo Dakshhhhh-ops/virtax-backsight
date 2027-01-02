@@ -1,0 +1,63 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (19456, 19456) outside window [1280, 1792]",
+      "record_ids": [
+        "r188",
+        "r49"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (24064, 24064) outside window [1280, 1792]",
+      "record_ids": [
+        "r6101",
+        "r49"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r373"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L3 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r6845"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_7e8595075a085c4f8833 and mch_c680a697b4630a09867f from point pnt_32e01ceb4647b8212f86 share their first getrandom draw",
+      "record_ids": [
+        "r92",
+        "r5962"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r131107"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "fork not acked within its bound (30 s)",
+      "record_ids": [
+        "r133264"
+      ]
+    }
+  ]
+}

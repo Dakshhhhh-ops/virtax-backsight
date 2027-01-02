@@ -1,0 +1,27 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1011712, 1011712) outside window [2241792, 1001728]",
+      "record_ids": [
+        "r40733",
+        "r20008"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (2082048, 2082048) outside window [2074112, 2074624]",
+      "record_ids": [
+        "r45834",
+        "r45792"
+      ]
+    }
+  ]
+}

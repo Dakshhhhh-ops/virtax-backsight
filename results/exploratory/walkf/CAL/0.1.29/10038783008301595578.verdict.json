@@ -1,0 +1,78 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (13312, 13312) outside window [0, 512]",
+      "record_ids": [
+        "r10544",
+        "r10468"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (24832, 24832) outside window [0, 512]",
+      "record_ids": [
+        "r10611",
+        "r10468"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (3098368, 3098368) outside window [3087360, 512]",
+      "record_ids": [
+        "r155205",
+        "r49761"
+      ]
+    },
+    {
+      "clause": "I2c",
+      "detail": "region after wake is older (809472) than reported g 3757312",
+      "record_ids": [
+        "r163413",
+        "r164050"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r4222"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L1 started from a point on a blank disk",
+      "record_ids": [
+        "r11286"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "fork not acked within its bound (30 s)",
+      "record_ids": [
+        "r83482"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r120048"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "hibernate not acked within its bound (30 s)",
+      "record_ids": [
+        "r151976"
+      ]
+    }
+  ]
+}

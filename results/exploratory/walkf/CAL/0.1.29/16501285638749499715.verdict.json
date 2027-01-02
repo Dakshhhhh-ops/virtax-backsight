@@ -1,0 +1,50 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (711424, 711424) outside window [697600, 512]",
+      "record_ids": [
+        "r21919",
+        "r21807"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (712704, 712704) outside window [697600, 512]",
+      "record_ids": [
+        "r22898",
+        "r21807"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1860352, 1860352) outside window [697600, 512]",
+      "record_ids": [
+        "r62210",
+        "r21807"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_35c36e9843b296b75d30 and mch_e83d3551c797f384400b from point pnt_d098809cea3927de4de8 share their first getrandom draw",
+      "record_ids": [
+        "r22810",
+        "r21839"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "hibernate not acked within its bound (30 s)",
+      "record_ids": [
+        "r142505"
+      ]
+    }
+  ]
+}

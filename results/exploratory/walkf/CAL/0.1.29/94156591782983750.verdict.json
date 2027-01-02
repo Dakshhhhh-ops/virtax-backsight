@@ -1,0 +1,61 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r3355"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L4 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r4377"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L5 of L3 started from a point on a blank disk",
+      "record_ids": [
+        "r7992"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_346e9d0e639360370665 and mch_97ce0cd13a53da70f924 from point pnt_18b0bf1c466c9d755adb share their first getrandom draw",
+      "record_ids": [
+        "r3003",
+        "r3109"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "hibernate not acked within its bound (30 s)",
+      "record_ids": [
+        "r10717"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "fork not acked within its bound (30 s)",
+      "record_ids": [
+        "r10723"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "hibernate not acked within its bound (30 s)",
+      "record_ids": [
+        "r45643"
+      ]
+    }
+  ]
+}

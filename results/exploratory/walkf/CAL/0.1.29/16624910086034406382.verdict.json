@@ -1,0 +1,48 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (22272, 22272) outside window [4352, 4864]",
+      "record_ids": [
+        "r1468",
+        "r57"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1039872, 1039872) outside window [1023232, 512]",
+      "record_ids": [
+        "r93546",
+        "r31514"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r1943"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L3 of L2 started from a point on a blank disk",
+      "record_ids": [
+        "r8631"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r141020"
+      ]
+    }
+  ]
+}

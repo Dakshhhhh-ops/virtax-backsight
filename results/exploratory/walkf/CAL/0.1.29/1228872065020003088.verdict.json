@@ -1,0 +1,64 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (137984, 137984) outside window [127488, 128000]",
+      "record_ids": [
+        "r704",
+        "r717"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (136960, 136960) outside window [127488, 128000]",
+      "record_ids": [
+        "r1890",
+        "r717"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (141568, 141568) outside window [127488, 128000]",
+      "record_ids": [
+        "r94771",
+        "r717"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_0ed313fa0f6932524a0c and mch_d59f3959971fbd15aec4 from point pnt_5346f4988d5de0e05f13 share their first getrandom draw",
+      "record_ids": [
+        "r642",
+        "r94689"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "hibernate not acked within its bound (30 s)",
+      "record_ids": [
+        "r94655"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "fork not acked within its bound (30 s)",
+      "record_ids": [
+        "r94668"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r94677"
+      ]
+    }
+  ]
+}

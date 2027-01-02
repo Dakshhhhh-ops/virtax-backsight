@@ -1,0 +1,42 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (793088, 793088) outside window [780544, 512]",
+      "record_ids": [
+        "r39486",
+        "r10357"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (795648, 795648) outside window [780544, 512]",
+      "record_ids": [
+        "r59773",
+        "r10357"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L5 of L3 started from a point on a blank disk",
+      "record_ids": [
+        "r83330"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_9564dc35b09c923537ab and mch_f2b1df60ca44fdcc3025 from point pnt_e0e7d74936bd3298ffa7 share their first getrandom draw",
+      "record_ids": [
+        "r39429",
+        "r59700"
+      ]
+    }
+  ]
+}

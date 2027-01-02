@@ -1,0 +1,56 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 6631047 ns from its deadline",
+      "record_ids": [
+        "r214542"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (20480, 20480) outside window [3499520, 512]",
+      "record_ids": [
+        "r33062",
+        "r32966"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1060864, 1060864) outside window [3499520, 512]",
+      "record_ids": [
+        "r43023",
+        "r42931"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (21760, 21760) outside window [3499520, 512]",
+      "record_ids": [
+        "r214945",
+        "r32966"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "resume not acked within its bound (30 s)",
+      "record_ids": [
+        "r156835"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "stop not acked within its bound (30 s)",
+      "record_ids": [
+        "r267244"
+      ]
+    }
+  ]
+}
