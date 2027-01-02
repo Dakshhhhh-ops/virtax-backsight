@@ -1,0 +1,26 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (3064576, 3064576) outside window [3051264, 512]",
+      "record_ids": [
+        "r40278",
+        "r28651"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r86108"
+      ]
+    }
+  ]
+}

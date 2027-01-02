@@ -1,0 +1,34 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (25856, 25856) outside window [11008, 512]",
+      "record_ids": [
+        "r3641",
+        "r3576"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1402624, 1402624) outside window [1393152, 1393664]",
+      "record_ids": [
+        "r42498",
+        "r42428"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r3932"
+      ]
+    }
+  ]
+}

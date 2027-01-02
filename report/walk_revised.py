@@ -63,8 +63,8 @@ def build(root=ROOT):
         return "\n".join(lines + ["Seed lines 30-59: not run."]) + "\n"
     other = sum(n for c, n in hits.items() if c != "I5")
     lines += table(valid, fired, hits)
-    lines += ["", f"Hits of clauses other than I5: {other} (predicted: at most {PREDICTED_OTHER_HITS}, with I5 "
-                  f"the only clause to fire otherwise; {'held' if other <= PREDICTED_OTHER_HITS else 'failed'})."]
+    lines += ["", f"Hits of clauses other than I5: {other} (predicted: at most {PREDICTED_OTHER_HITS}; "
+                  f"{'held' if other <= PREDICTED_OTHER_HITS else 'failed'}). What each hit is: docs/revised-checker.md."]
     return "\n".join(lines) + "\n"
 
 

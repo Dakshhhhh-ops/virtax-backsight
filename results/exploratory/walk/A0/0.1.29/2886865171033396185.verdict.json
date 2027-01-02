@@ -1,0 +1,65 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (28416, 28416) outside window [12544, 512]",
+      "record_ids": [
+        "r27994",
+        "r27896"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (32256, 32256) outside window [12544, 512]",
+      "record_ids": [
+        "r32268",
+        "r27896"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (3625984, 3625984) outside window [3617280, 512]",
+      "record_ids": [
+        "r66891",
+        "r66838"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (182016, 182016) outside window [3767040, 868096]",
+      "record_ids": [
+        "r82470",
+        "r82389"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L5 of L4 started from a point on a blank disk",
+      "record_ids": [
+        "r28061"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L6 of L4 started from a point on a blank disk",
+      "record_ids": [
+        "r32368"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_30a3ba25b2397ae0f4c6 and mch_9b53bdcee7fb2fd555e0 from point pnt_47c784ded5f9e9c6497f share their first getrandom draw",
+      "record_ids": [
+        "r32177",
+        "r27912"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (246784, 246784) outside window [235520, 512]",
+      "record_ids": [
+        "r4916",
+        "r4642"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1028352, 1028352) outside window [1020672, 512]",
+      "record_ids": [
+        "r16210",
+        "r16142"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (435968, 435968) outside window [6480640, 1209344]",
+      "record_ids": [
+        "r63289",
+        "r63213"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (1222656, 1222656) outside window [1020672, 512]",
+      "record_ids": [
+        "r86413",
+        "r16142"
+      ]
+    },
+    {
+      "clause": "I2c",
+      "detail": "region after wake is older (1241600) than reported g 6480640",
+      "record_ids": [
+        "r86416",
+        "r86710"
+      ]
+    }
+  ]
+}

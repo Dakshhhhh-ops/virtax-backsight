@@ -1,0 +1,48 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 8722345 ns from its deadline",
+      "record_ids": [
+        "r14711"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (17152, 17152) outside window [3072, 3584]",
+      "record_ids": [
+        "r134",
+        "r48"
+      ]
+    },
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (22016, 22016) outside window [3072, 3584]",
+      "record_ids": [
+        "r15112",
+        "r6505"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r338"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L5 of L2 started from a point on a blank disk",
+      "record_ids": [
+        "r15623"
+      ]
+    }
+  ]
+}

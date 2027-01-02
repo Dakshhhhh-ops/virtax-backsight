@@ -1,0 +1,33 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r3746"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r6093"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_87af88f9fce6c52c1859 and mch_8b671063e457508194e6 from point pnt_b51797e8c5c162143a9f share their first getrandom draw",
+      "record_ids": [
+        "r5591",
+        "r3500"
+      ]
+    }
+  ]
+}

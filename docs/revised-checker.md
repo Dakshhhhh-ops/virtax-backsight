@@ -186,3 +186,20 @@ remains is the I2b suspended-parent class (8) and I1d (2). That rate, over up to
 hits. The number 20 leaves room for the clustering seen (one trial gave 3 I2b hits). The other hits are expected to
 be I2b on paused or hibernated parents and I1d. A hit from I1b, I3d, I6a or I2c of a kind the deviations cover would
 mean a deviation is wrong. `report/walk_revised.py` prints the count against this bound.
+
+## Result on seed lines 30-59
+
+Run after the prediction above was committed (runs 53286471655, 53286476520, 53286481660; all 30 trials valid;
+histories in release `exploratory`, walk-A0-30-59.tar). Table: [walk_revised.md](../results/tables/walk_revised.md).
+
+- **The bound held: 18 hits of clauses other than I5, against at most 20.** The same 30 trials under
+  `checker.check` carry I2b in 20, I3d in 16, I1b in 6, I6a in 4, I1d in 3, I2c in 1 and I5 in 4.
+- **The sentence after the bound did not hold in full.** It said a hit of I3d or I6a of a kind the deviations cover
+  would mean a deviation is wrong. I6a fired 4 times in 2 trials (4964482603928186180, 13532472891047644653). None is
+  the case D5 excuses; that case did occur in these trials and was excused. All 4 are one neighbouring case D5 does
+  not cover: a plug asked while the machine runs, a pause within 10 ms of it, then a capture or fork of the paused
+  machine that waits. It is most likely the same documented wait, with the plug not yet made when the pause landed,
+  but D5 was not widened: that would be tuning on the trials that test it. I3d fired once (17567801631903900460,
+  "started from a point on a blank disk"); it was not read further.
+- I2b (11 hits, 8 trials) and I1d (2) are the classes the prediction expected; each hit was not read one by one.
+- I5 fired in 5 of 30 trials: copies sharing their first random draw, as on seed lines 0-29.
