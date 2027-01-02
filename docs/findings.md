@@ -55,7 +55,7 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Issue: [boxd-sh/virtax#3052](https://github.com/boxd-sh/virtax/issues/3052). P 0.1.26, F 0.1.27 (`prereg/exploratory.yaml`).
 - Workload: `driver/workloads/r3052.py`. A guest `dd` fills a small pool until its disk waits for room. A capture is asked without waiting for it, and its point is removed after 60 s.
 - Clause: I6d. A machine in phase `running` that is not held by design must not go more than `tau_frozen` (5 s) without a heartbeat.
-- Counts: 9/9 on 0.1.26 and 0/9 on 0.1.27. The trial-level p is 2.1e-05, and the block-level p can be no smaller than 0.5. No Stage 1 clause fired ([exploratory.md](../results/tables/exploratory.md)).
+- Counts: 29/29 valid trials on 0.1.26 and 0/28 on 0.1.27, three blocks of 10 per arm (9/9, 10/10, 10/10 against 0/9, 0/10, 0/9). Trial-level p 6.7e-17; block-level p 0.05, the smallest three blocks per arm allow. No Stage 1 clause fired ([exploratory.md](../results/tables/exploratory.md)). The number of blocks was committed after the first block had run.
 - Detail (`results/exploratory/3052/CAL/0.1.26/11812570524597564807.verdict.json`): `mch_f6f9dccba17cc1b958ab silent 30.033 s of running, unheld time between two heartbeats 30.033 s apart`.
 - API alone: not measured, because `baseline.md` covers only ground-truth rows.
 - Caveats: each arm is one block on one runner, so the trial-level p is nominal. The committed `n_per_arm` is 30, and more blocks are needed. `tau_frozen` was chosen after seeing data. I6d reads arrival times, so a lost heartbeat or a dead probe looks like a frozen guest ([limits.md](limits.md)).
@@ -75,7 +75,9 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - Issue: [boxd-sh/virtax#2869](https://github.com/boxd-sh/virtax/issues/2869). P 0.1.25, F 0.1.26, and the same 0.1.26 line also fixes #2849 (`prereg/exploratory.yaml`).
 - Workload: `driver/workloads/r2869.py`. Create 1,280 MiB with no `most`, fill `/dev/shm`, resize to 256 MiB, and read the record 35 s after the answer.
 - Clause: I6g. After a settled resize, the guest's `MemTotal` must be at most the memory the API records.
-- Counts: not run on either arm ([exploratory.md](../results/tables/exploratory.md)), so there is no detail and no API comparison.
+- Counts: 28/28 valid trials on 0.1.25 and 0/29 on 0.1.26, three blocks of 10 per arm, the number committed before any trial. Trial-level p 6.7e-17; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)). I1b also fired in one block on each arm (9 of 9 on P, 9 of 9 on F), which points at the runner's clock, not the row.
+- Detail (`results/exploratory/2869/P/0.1.25/10038783008301595578.verdict.json`): `mch_b3b1146505cb7b0257e6 recorded at 256 MiB 35.0 s after a resize asked 256 MiB, while its guest has MemTotal 1213 MiB (8 size records over the record)`.
+- API alone: every op on both arms was answered ok (counted from the histories on release `exploratory`), so only the guest's view shows it.
 - Caveats: the clause and the 35 s read were written with the issue's figures in view, and I6g can only see a record that is too small ([limits.md](limits.md)).
 
 ## Beyond the rows: behaviour left after the fixes
