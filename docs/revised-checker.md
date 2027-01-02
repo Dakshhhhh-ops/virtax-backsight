@@ -200,6 +200,16 @@ histories in release `exploratory`, walk-A0-30-59.tar). Table: [walk_revised.md]
   not cover: a plug asked while the machine runs, a pause within 10 ms of it, then a capture or fork of the paused
   machine that waits. It is most likely the same documented wait, with the plug not yet made when the pause landed,
   but D5 was not widened: that would be tuning on the trials that test it. I3d fired once (17567801631903900460,
-  "started from a point on a blank disk"); it was not read further.
-- I2b (11 hits, 8 trials) and I1d (2) are the classes the prediction expected; each hit was not read one by one.
+  "started from a point on a blank disk"): the copy's first disk record came from its own cold boot after a
+  hibernation and a forced stop, on a disk that was blank at the cut, which D3 does not excuse (it excuses only an
+  ancestor's boot). Most likely legal; that the first boot wrote a header which was then lost was not ruled out.
+- Every I2b and I1d hit was then read in its history. I2b, 11 hits in 8 trials: all the #246 class, the parent paused
+  (6) or hibernated (5) at the cut, so the copy's first read sits above a window whose top comes from the parent's
+  report after it resumed or woke. In 4 of them that top came from lines tagged as a parent already removed, most
+  likely a copy that took over its address and connection (below). I1d, 2 hits: both a copy's timer tagged as its
+  removed parent; under the copy's own name each falls inside its start hold.
+- So of the 18: none is a virtax fault; 11 are the #246 class, 4 the neighbouring I6a case, 1 I3d most likely legal,
+  and 2 (plus the tops of 4 I2b windows) come from the host service tagging a copy's lines as the removed machine
+  whose address it reused. That tagging fault is the harness's: the host service asks virtax who owns an address
+  once per connection ([limits.md](limits.md)).
 - I5 fired in 5 of 30 trials: copies sharing their first random draw, as on seed lines 0-29.

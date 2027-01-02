@@ -61,6 +61,8 @@ Every weakness we know of, in the checker, the statistics, the harness and the s
 - **Faults need sudo on the runner.** `nemesis/faults.py` kills and restarts virtax units with sudo on the same host. Rig mode over ssh exists in the code but has not run.
 - **Images go through ttl.sh.** The virtax worker refuses local and private registries, so `trial.yml` pushes the probe and host service images to ttl.sh, a public anonymous registry that keeps them for a few hours. If ttl.sh is down, the trial job fails at the push or the pull; rerunning the job is the only remedy, and a private registry the worker accepts would remove the dependency.
 
+- **The host service tags lines by address, asked once per connection.** A copy that reuses the address of a removed machine, or takes over its connection, has its first lines tagged as that machine. The blind walks show it 3 times as I1d (a copy's timer judged against the removed parent's hold) and as the top of 4 I2b windows ([revised-checker.md](revised-checker.md)). Guest addresses are not in the history, so this is inferred from timing; asking again when an address changes hands would fix it.
+
 ## 5. virtax and the single-node setup
 
 - **#2017/#2057 is not run.** The release-level row (a capture accepted while virtax-storage restarts, I3a) has no workload in `driver/workloads/`: its trigger needs a storage restart timed between a capture request and its point becoming ready. It is preregistered as reported in its own column and never counted, so no S1 or S2 number depends on it.
