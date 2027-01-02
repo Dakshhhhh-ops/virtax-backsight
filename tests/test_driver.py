@@ -3,6 +3,7 @@ machine from a point, the probe's disk, and the child's lineage handed to its gu
 import sys
 import threading
 import time
+import types
 
 import pytest
 
@@ -201,3 +202,53 @@ def test_cleanup_removes_a_disk_whose_making_was_given_up():
     d.cleanup()
     assert orphan in fake.disks_removed and orphan not in fake.disk_labels
     assert len(fake.disks_removed) == len(set(fake.disks_removed))  # a symbol's disk is not removed twice
+
+
+class Resizing(FakeCluster):
+    """resize as the 0.1.25 and 0.1.26 SDKs have it (machine.resize(m, *, cpus=None, memory=None) -> Placed): the answer
+    is the record as the change left it, the size asked; machine.get later gives `kept`, the record once the worker
+    amended it (0.1.26), or raises `get_error`."""
+
+    def __init__(self, clock, kept, get_error=None):
+        super().__init__(clock)
+        self.kept, self.get_error, self.resized = kept, get_error, []
+        self.machine.resize = self._resize
+        self.machine.get = self._get
+
+    def _resize(self, m, *, cpus=None, memory=None):
+        self._tick()
+        self.resized.append((m, cpus, memory))
+        return types.SimpleNamespace(id=m, shape=types.SimpleNamespace(cpus=cpus or 1, memory=memory))
+
+    def _get(self, m):
+        self._tick()
+        if self.get_error:
+            raise self.get_error
+        return types.SimpleNamespace(id=m, shape=types.SimpleNamespace(cpus=1, memory=self.kept))
+
+
+def _resize_schedule():
+    pm = PhaseModel(1)
+    pm.apply("create", cpus=1, memory=1280 << 20)
+    pm.apply("resize", "m0", memory=256 << 20, read_after_s=35)
+    return pm.ops
+
+
+def test_a_resize_records_the_size_asked_the_answer_and_the_record_read_later():
+    fake = Resizing([0.0], kept=1280 << 20)
+    d, rec = driver(fake)
+    d.run({"ops": _resize_schedule()})
+    r = ops_of(rec)["o1"]
+    assert fake.resized == [("mch_0", None, 256 << 20)]  # memory only: cpus is not sent when not asked
+    assert r["status"] == "ok" and r["machine"] == "mch_0"
+    a = r["args"]
+    assert (a["memory"], a["answered_memory"], a["read_memory"]) == (256 << 20, 256 << 20, 1280 << 20)
+    assert a["t_read"] - r["t_ack"] >= 35 and r["t_ack"] - r["t_req"] < 1  # the read is not part of the op
+
+
+def test_a_failed_read_after_a_resize_is_an_outcome():
+    fake = Resizing([0.0], kept=None, get_error=FAKE_SDK.VirtaxError("gone"))
+    d, rec = driver(fake)
+    d.run({"ops": _resize_schedule()})
+    a = ops_of(rec)["o1"]["args"]
+    assert a["read_status"] == "error:VirtaxError" and "read_memory" not in a and "t_read" not in a

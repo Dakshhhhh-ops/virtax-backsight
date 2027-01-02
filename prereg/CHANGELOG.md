@@ -32,6 +32,12 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
     three): the probe reports none of them, so nothing recorded can check them (docs/limits.md).
   - On the 26 committed samples I6e and I6f report nothing; `python -m store.history verify results/samples`
     reproduces every committed verdict (none has an `exploratory` field).
+- Later the same day, `checker/i6g_memory.py` (new): I6g, after a settled resize the guest's `MemTotal` is at most
+  the memory the API records, written from virtax #2869 after the committed samples had been seen, run only through
+  `checker.check_exploratory`. No threshold of its own (the bound is exact; the settle is `B` from `prereg.yaml`,
+  unchanged). Row #2869 (P 0.1.25, F 0.1.26) in `exploratory.yaml` (`driver/workloads/r2869.py`), with a new driver op
+  `resize` that the random walk never picks (`driver/phase_model.py` `WALK_EXCLUDED`), so every generic and row
+  schedule, and its hash, is as before; no committed sample has a resize, so I6g judges none of them.
 
 ## 2027-01-02: after Stage 1, changes outside `prereg/` that touch no counted result
 

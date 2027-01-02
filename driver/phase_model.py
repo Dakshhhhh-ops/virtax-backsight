@@ -10,6 +10,10 @@ https://github.com/boxd-sh/virtax/tree/main/sdk/python) and https://docs.virtax.
   - remove: "a stopped or a hibernated machine"
   - plug/unplug: not while hibernated ("A hibernated machine can't be plugged or unplugged", issue #2051)
   - grow: a disk that exists, to a larger size
+  - resize: "Gives a running machine this many processors and this much memory from now on, more or fewer than
+    before, and never more than the limit it was given (OverMost)" (machine.py at v0.1.25 and v0.1.26 alike); past
+    its limit is virtax's answer (OverMost, NoRoom), an outcome, so only the phase is modelled. Rows ask it
+    (driver/workloads/r2869.py); the random walk never does (WALK_EXCLUDED)
 Machines, points and disks are symbolic here (m0, p0, d0); driver.py maps them to real ids.
 """
 
@@ -21,7 +25,7 @@ from driver.driver import PROBE_DISK, PROBE_DISK_BYTES
 
 # Contract ops (docs/history-schema.md) plus plug/unplug, which rows #2058 and #2051 need.
 OPS = ("create", "capture", "start_from_point", "fork", "move", "back", "hibernate", "wake", "stop", "start",
-       "remove", "pause", "resume", "grow", "plug", "unplug")
+       "remove", "pause", "resume", "grow", "plug", "unplug", "resize")
 
 LEGAL_FROM = {
     "capture": {"running", "paused", "hibernated"},
@@ -37,7 +41,10 @@ LEGAL_FROM = {
     "remove": {"stopped", "hibernated"},
     "plug": {"running", "paused", "stopped"},
     "unplug": {"running", "paused", "stopped"},
+    "resize": {"running"},
 }
+# Legal ops the random walk never picks: added after Stage 1, so generic schedules and their hashes stay as they were.
+WALK_EXCLUDED = ("resize",)
 AFTER = {"pause": "paused", "resume": "running", "hibernate": "hibernated", "wake": "running", "stop": "stopped",
          "start": "running", "remove": "removed"}
 
@@ -96,7 +103,7 @@ class PhaseModel:
             out.append(("grow", None))
         for m in sorted(self.machines):
             for op in LEGAL_FROM:
-                if self.legal(op, m):
+                if op not in WALK_EXCLUDED and self.legal(op, m):
                     out.append((op, m))
         return out
 
@@ -156,6 +163,8 @@ class PhaseModel:
         if not self.legal(op, machine):
             state = self.machines.get(machine, {}).get("phase", "absent")
             raise Illegal(f"{op} is not legal on {machine} ({state}, workers={self.workers})")
+        if op == "resize" and not ({"cpus", "memory"} & set(args)):
+            raise Illegal("resize asks for cpus, memory or both")
         st = self.machines[machine]
         probe = self.probe_disks[self.probe_disk(machine)]
         if op == "capture":

@@ -454,8 +454,8 @@ def test_i6d_excuses_faults_but_not_pool_fill():
 
 def test_exploratory_clauses_are_never_in_check():
     from checker import CLAUSES, EXPLORATORY
-    from checker import i6d_frozen, i6e_hibernated, i6f_addresses
-    assert EXPLORATORY == [i6d_frozen.i6d, i6e_hibernated.i6e, i6f_addresses.i6f]
+    from checker import i6d_frozen, i6e_hibernated, i6f_addresses, i6g_memory
+    assert EXPLORATORY == [i6d_frozen.i6d, i6e_hibernated.i6e, i6f_addresses.i6f, i6g_memory.i6g]
     assert not set(EXPLORATORY) & set(CLAUSES)
 
 
@@ -572,3 +572,62 @@ def test_i6f_any_two_live_machines_but_not_a_freed_address():
     machines(h, ("create", "m1", 0.0, "10.64.0.2", {}))
     h.op("create", "m2", 5.0, 35.0, status="error:timeout", args={"addr": "10.64.0.2"})
     assert i6f_only(h.recs) == []
+
+
+# ---------------------------------------------------------------- I6g (exploratory): memory after a settled resize
+MiB = 1 << 20
+
+
+def shrunk_m1(h, read_memory, read_after=35.0, guest=1213, status="ok", read=True):
+    """#2869's machine: made with 1,280 MiB, asked at 10 s to shrink to 256 MiB, the record read read_after s after
+    the answer (10.1 s); the guest reports MemTotal `guest` MiB every 5 s to 80 s."""
+    h.op("create", "m1", 0.0, 1.0, args={"memory": 1280 * MiB}); h.ev("m1", "running", 0.9)
+    a = {"memory": 256 * MiB, "read_after_s": read_after, "answered_memory": 256 * MiB}
+    if read:
+        a.update(read_memory=read_memory, t_read=10.1 + read_after)
+    h.op("resize", "m1", 10.0, 10.1, status=status, args=a)
+    for k in range(16):
+        h.pr("size", 1.0 + 5 * k, mem_bytes=guest * MiB, disk_bytes=0)
+
+
+def i6g_only(recs):
+    from checker import check_exploratory
+    return [x for x in check_exploratory(recs, {}, P, X) if x["clause"] == "I6g"]
+
+
+def test_i6g_the_size_asked_recorded_while_the_guest_keeps_its_memory():
+    h = H()
+    shrunk_m1(h, 256 * MiB)  # 0.1.25: the record says the size asked
+    v = i6g_only(h.recs)
+    assert len(v) == 1 and "recorded at 256 MiB" in v[0]["detail"] and "MemTotal 1213 MiB" in v[0]["detail"]
+    assert check(h.recs, {}, P) == []  # never a Stage 1 clause
+
+
+def test_i6g_the_record_at_what_the_machine_keeps_or_a_shrink_made_pass():
+    h = H()
+    shrunk_m1(h, 1280 * MiB)  # 0.1.26: recorded at what the machine keeps
+    assert i6g_only(h.recs) == []
+    h = H()
+    shrunk_m1(h, 256 * MiB, guest=240)  # the guest gave the memory up
+    assert i6g_only(h.recs) == []
+
+
+def test_i6g_judges_only_a_settled_read_and_only_until_the_next_op():
+    h = H()
+    shrunk_m1(h, 256 * MiB, read_after=29.0)  # read less than B after the answer: the worker may still amend it
+    assert i6g_only(h.recs) == []
+    for kw in ({"read": False}, {"status": "error:OverMost"}):
+        h = H()
+        shrunk_m1(h, 256 * MiB, **kw)
+        assert i6g_only(h.recs) == []
+    h = H()
+    shrunk_m1(h, 256 * MiB)
+    h.op("stop", "m1", 45.2, 46.0, args={"force": True})  # before the first size record after the read (46 s)
+    assert i6g_only(h.recs) == []
+
+
+def test_i6g_excuses_a_faults_window():
+    h = H()
+    shrunk_m1(h, 256 * MiB)
+    h.add("nemesis", 46.0, fault="kill", target="virtax-worker", t_send=46.0, pid_map={}, trigger={})
+    assert i6g_only(h.recs) == []  # every size record after the read (46 s to 76 s) is within B of the fault

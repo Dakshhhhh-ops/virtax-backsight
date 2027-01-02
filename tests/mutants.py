@@ -716,13 +716,50 @@ def m23(h, env, p, rng):
     return _replace(h, o, dict(o, args=dict(o["args"], addr=a))), env
 
 
+def _shrunk_machine(h, p, tag, read_memory):
+    """After the history's last record, a machine made with 1,280 MiB and no `most` whose guest holds 1,213 MiB of
+    MemTotal (#2869's figures) is asked to shrink to 256 MiB; the driver reads the record B + 1 s after the answer,
+    as `read_memory`, and the guest's size records before and after that read keep 1,213 MiB."""
+    MiB, B = 1 << 20, float(p["B"])
+    t = max(r["rt"] for r in h) + 0.01
+    m, lin = _fresh_id(h, f"{tag}-m"), _fresh_id(h, f"{tag}-L")
+    t_read = t + 0.012 + B + 1.0
+    size = {"src": "probe", "kind": "size", "machine": m, "worker": "w0", "lineage": lin, "boot": f"{tag}-boot",
+            "mem_bytes": 1213 * MiB, "disk_bytes": 0}
+    return [{"src": "driver", "rt": t + 0.004, "id": _fresh_id(h, f"{tag}-op0"), "op": "create", "op_id": f"mut-{tag}0",
+             "args": {"lineage": lin, "cpus": 1, "memory": 1280 * MiB}, "t_req": t, "t_ack": t + 0.004,
+             "status": "ok", "machine": m, "point": None},
+            {"src": "event", "rt": t + 0.003, "id": _fresh_id(h, f"{tag}-ev"), "at": round(t + 0.003, 6),
+             "event_id": f"mut-{tag}-ev", "kind": "machine", "machine": m, "state": "running", "raw": {}},
+            {**size, "rt": t + 0.011, "id": _fresh_id(h, f"{tag}-s0"), "seq": 1},
+            {"src": "driver", "rt": t_read + 0.001, "id": _fresh_id(h, f"{tag}-op1"), "op": "resize",
+             "op_id": f"mut-{tag}1", "args": {"memory": 256 * MiB, "read_after_s": B + 1.0,
+                                              "answered_memory": 256 * MiB, "read_memory": read_memory,
+                                              "t_read": t_read},
+             "t_req": t + 0.01, "t_ack": t + 0.012, "status": "ok", "machine": m, "point": None},
+            {**size, "rt": t + 0.5, "id": _fresh_id(h, f"{tag}-s1"), "seq": 2},  # unsettled: before the read
+            {**size, "rt": t_read + 0.5, "id": _fresh_id(h, f"{tag}-s2"), "seq": 3}]
+
+
+def m24(h, env, p, rng):
+    """I6g (#2869 on 0.1.25): the record read B + 1 s after the shrink says the size asked, 256 MiB, while the guest
+    keeps all of its memory."""
+    return h + _shrunk_machine(h, p, "m24", 256 << 20), env
+
+
+def e_shrink_recorded_kept(h, env, p, rng):
+    """A shrink the machine could not make is recorded at what the machine keeps, 1,280 MiB, above the guest's
+    MemTotal (0.1.26); the reading before the settled read is above the size asked and not judged (I6g)."""
+    return h + _shrunk_machine(h, p, "esk", 1280 << 20), env
+
+
 KILLING = {
     "M1": (m1, "I1a"), "M2": (m2, "I2a"), "M3": (m3, "I2b"), "M4": (m4, "I2c"), "M5": (m5, "I3a"),
     "M6": (m6, "I3c"), "M7": (m7, "I3b"), "M8": (m8, "I4a"), "M9": (m9, "I4c"), "M10": (m10, "I5"),
     "M11": (m11, "I6a"), "M12": (m12, "I6a'"), "M13": (m13, "I6b"), "M14": (m14, "I6b"), "M15": (m15, "I6c"),
     "M16": (m16, "I1b"), "M17": (m17, "I1c"), "M18": (m18, "I1d"), "M19": (m19, "I4b"), "M20": (m20, "I5"),
     "M21": (m21, "I6d"),  # exploratory clauses (checker.check_exploratory) from here on
-    "M22": (m22, "I6e"), "M23": (m23, "I6f"),
+    "M22": (m22, "I6e"), "M23": (m23, "I6f"), "M24": (m24, "I6g"),
 }
 EQUIVALENT = {
     "drop_unflushed": e_drop_unflushed, "reorder_same_at": e_reorder_same_at,
@@ -734,7 +771,9 @@ EQUIVALENT = {
     "echo_replies_later": e_echo_replies_later,
     "frozen_in_hold": e_frozen_in_hold,  # judged by I6d too
     "capture_hibernated": e_capture_hibernated, "address_after_remove": e_address_after_remove,  # I6e, I6f
+    "shrink_recorded_kept": e_shrink_recorded_kept,  # I6g
 }
 # Mutants aimed at the exploratory clauses: a history is judged by checker.check plus checker.check_exploratory
-# (prereg/exploratory.yaml) for these, as tests/test_mutation.py does; checker.check alone cannot catch M21 to M23.
-EXPLORATORY_MUTANTS = ("M21", "M22", "M23", "frozen_in_hold", "capture_hibernated", "address_after_remove")
+# (prereg/exploratory.yaml) for these, as tests/test_mutation.py does; checker.check alone cannot catch M21 to M24.
+EXPLORATORY_MUTANTS = ("M21", "M22", "M23", "M24", "frozen_in_hold", "capture_hibernated", "address_after_remove",
+                       "shrink_recorded_kept")

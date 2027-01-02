@@ -2,7 +2,8 @@
 # prereg/prereg.yaml, prereg/ground_truth.yaml and prereg/s1.yaml are frozen and untouched by this file. Nothing here
 # enters checker.check, a Stage 1 verdict, or any table report/tables.py builds.
 #
-# Clauses: I6d (checker/i6d_frozen.py), I6e (checker/i6e_hibernated.py) and I6f (checker/i6f_addresses.py), run by
+# Clauses: I6d (checker/i6d_frozen.py), I6e (checker/i6e_hibernated.py), I6f (checker/i6f_addresses.py) and I6g
+# (checker/i6g_memory.py), run by
 # checker.check_exploratory with prereg/prereg.yaml's thresholds plus the ones below. A verdict keeps their violations in its own `exploratory` field; `python -m store.history verify`
 # recomputes that field only for a verdict that has one, so every Stage 1 verdict (none has one) is judged as before.
 #
@@ -19,6 +20,13 @@ tau_frozen: 5.0  # seconds of running, unheld time with no heartbeat of the mach
 # written on 2027-01-02 from virtax's docs, after the committed samples had been seen; on them (`python -m
 # store.history explore results/samples`) I6e judges 3 real hibernations (#2051 P 0.1.20, #2447 P 0.1.24; 1.4 s to
 # 14.8 s each, no heartbeat in any) and I6f 23 real machines (no two with one address), and neither flags anything.
+#
+# I6g (after a settled resize, the guest's MemTotal is at most the memory the API records) has no threshold of its own
+# either: the bound is exact and the settle is B from prereg/prereg.yaml. It was written on 2027-01-02 from virtax
+# #2869 and its fix, after the committed samples had been seen; no committed sample has a resize, so it judges none.
+# The one choice made after seeing data is the workload's, not the clause's: driver/workloads/r2869.py reads the
+# record 35 s after the resize's answer (more than B), from the issue's figures (the record amended within 2 to 3 s
+# on a machine with `most`, still wrong 87 s on).
 
 # Exploratory rows: each has a workload in driver/workloads/r<row>.py (matrix/runner.py `trial` runs it like any
 # row). They are not ground-truth rows: they are in no candidate list, no calibration or S1 table, and no count.
@@ -31,6 +39,9 @@ rows:
     clause: I6d
     P: 0.1.26
     F: 0.1.27
+    # committed 2027-01-02 before any trial past seed line 9: 3 blocks of 10 per arm (lines 0-29), counted in seed order;
+    # the first block of each arm (lines 0-9) had already run when this was set
+    n_per_arm: 30
     fixed_in_notes: [0.1.27]
     P_evidence: "issue opened 2026-12-29T17:40Z, after 0.1.26 (2026-12-29T05:04Z), and reports it on 0.1.26 (one node, pool of 8 GiB in a file); 0.1.27 notes: 'A capture or a hibernation asked while a disk of the machine waits for room in the pool waits with the machine running ... Before, the machine was held still for 30 s at each try, again and again. (#3052)'"
     trigger: "guest dd fills a small pool until its disk waits for room, capture not waited for, point removed after 60 s"
@@ -50,4 +61,20 @@ rows:
       - "https://docs.virtax.dev/concepts/networks.md: 'A machine started from a point ... gets new addresses unless you give the old ones.' (I6f)"
     trigger: "hibernate, capture, start from that point, capture again, wake 20 s after the last capture"
     signature: "heartbeats or a running event of the machine between its hibernation and its wake (I6e); the copy given the hibernated machine's address (I6f)"
+    where: single_node
+  - row: "#2869"
+    issues: [2869]
+    url: https://github.com/boxd-sh/virtax/issues/2869
+    title: "A machine made without `most` that is asked to shrink is recorded at the size asked, while its guest keeps all its memory"
+    closed_at: 2026-12-29T05:08:08Z
+    clause: I6g
+    P: 0.1.25
+    F: 0.1.26
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 per arm (seed lines 0-29), in seed order
+    n_per_arm: 30
+    fixed_in_notes: [0.1.26]
+    P_evidence: "issue opened 2026-12-28T16:41Z, after 0.1.25 (2026-12-28T08:26Z), and reports it on 0.1.25 (cluster build 14b855de77d891b0, SDK 0.1.25, one host, nested KVM): record 256 MiB for 87 s, guest MemTotal 1,213 MiB; maintainer 2026-12-28: 'confirmed ... From the next release such a shrink is answered with what the machine keeps'; closed 'Fixed in 0.1.26'; 0.1.26 notes: 'A shrink a machine did not wholly make is recorded at what the machine keeps, each time it is asked, with or without `most`. (#2849, #2869)'"
+    F_caveat: "the same 0.1.26 line fixes #2849 (a second shrink to the same size); r2869 asks one shrink only, so #2849 is not triggered, but the P/F difference is the line's, not only #2869's"
+    trigger: "create 1 CPU, 1,280 MiB, no most; 500 MiB of /dev/urandom into /dev/shm; resize to 256 MiB; read the record 35 s after the answer"
+    signature: "record read >= B after the resize below the guest's MemTotal (P: 256 MiB against about 1,213 MiB); no fault"
     where: single_node

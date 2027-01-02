@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r246, r2051, r2726, r3052
+from driver.workloads import r246, r2051, r2726, r2869, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -198,6 +198,37 @@ def test_3052_is_an_exploratory_row_not_a_ground_truth_one():
     assert (x["#3052"]["P"], x["#3052"]["F"], x["#3052"]["clause"]) == (r3052.P, r3052.F, r3052.CLAUSE) == ("0.1.26", "0.1.27", "I6d")
 
 
+@pytest.mark.parametrize("seed", SEEDS)
+def test_2869_a_machine_without_most_holding_500_mib_is_shrunk_once_and_its_record_read_after_B(seed):
+    import yaml
+    s = generate(seed, "2869")
+    create, resize = s["ops"]
+    assert create["op"] == "create" and "most" not in create["args"]  # the driver never gives `most` either
+    assert (create["args"]["cpus"], create["args"]["memory"]) == (1, 1280 << 20)
+    assert resize["op"] == "resize" and resize["machine"] == "m0" and resize["args"]["memory"] == 256 << 20
+    assert resize["args"]["exec_before"] == [r2869.HELD] and "/dev/shm" in r2869.HELD and "count=500" in r2869.HELD
+    B = yaml.safe_load(open(os.path.join(PREREG, "prereg.yaml"), encoding="utf-8"))["B"]
+    assert resize["args"]["read_after_s"] > B  # I6g judges only a read at least B after the answer
+
+
+def test_2869_is_an_exploratory_row_not_a_ground_truth_one():
+    import yaml
+    from matrix import runner
+    x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
+    gt = {r["row"] for r in yaml.safe_load(open(os.path.join(PREREG, "ground_truth.yaml"), encoding="utf-8"))["rows"]}
+    assert "#2869" in x and "#2869" not in gt
+    assert (x["#2869"]["P"], x["#2869"]["F"], x["#2869"]["clause"]) == (r2869.P, r2869.F, r2869.CLAUSE) == ("0.1.25", "0.1.26", "I6g")
+    assert runner.releases_of({}, "2869") == {"P": "0.1.25", "F": "0.1.26"}
+
+
+def test_the_random_walk_never_resizes():
+    from driver.phase_model import WALK_EXCLUDED, PhaseModel
+    assert WALK_EXCLUDED == ("resize",)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    assert ("resize", "m0") not in pm.legal_ops() and pm.legal("resize", "m0")
+
+
 # virtax's signal names (cluster/src/apply.rs SIGNALS and a_signal, v0.1.28): no SIG prefix; RTMIN+n / RTMAX-n too
 VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FPE", "KILL", "USR1", "SEGV", "USR2",
                   "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN", "TTOU", "URG", "XCPU",
@@ -205,7 +236,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
-                                 "246"])
+                                 "246", "2869"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re

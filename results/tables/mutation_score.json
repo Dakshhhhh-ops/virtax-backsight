@@ -1,7 +1,7 @@
 {
   "base_histories": 60,
   "equivalent": {
-    "applied": 867,
+    "applied": 927,
     "flagged": 0,
     "per_mutant": {
       "add_k_inflight_heartbeats": {
@@ -64,6 +64,11 @@
         "clauses": {},
         "flagged": 0
       },
+      "shrink_recorded_kept": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
       "suspend_slack": {
         "applied": 60,
         "clauses": {},
@@ -84,11 +89,12 @@
   "exploratory_clauses": [
     "I6d",
     "I6e",
-    "I6f"
+    "I6f",
+    "I6g"
   ],
   "killing": {
-    "applied": 1380,
-    "caught_right_clause": 1380,
+    "applied": 1440,
+    "caught_right_clause": 1440,
     "per_mutant": {
       "M1": {
         "applied": 60,
@@ -188,6 +194,12 @@
         "expected_clause": "I6f",
         "other_clauses_seen": {}
       },
+      "M24": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6g",
+        "other_clauses_seen": {}
+      },
       "M3": {
         "applied": 60,
         "caught_right_clause": 60,
@@ -242,6 +254,6 @@
     },
     "score": 1.0
   },
-  "mutated_histories": 2247,
+  "mutated_histories": 2367,
   "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)"
 }

@@ -5,12 +5,12 @@
 
 Pure: no I/O, no clock, no randomness. One function per clause, in
 i1_clocks .. i6_settle; each module docstring gives the formal statement.
-Clause ids: I1a-d, I2a-d, I3a-d, I4a-c, I5, I6a, I6a', I6b, I6c; exploratory: I6d, I6e, I6f.
+Clause ids: I1a-d, I2a-d, I3a-d, I4a-c, I5, I6a, I6a', I6b, I6c; exploratory: I6d, I6e, I6f, I6g.
 Params (seconds unless noted) come from prereg/prereg.yaml.
 
     check_exploratory(history, env, params, xparams) -> list[Violation]
 runs the exploratory clauses (I6d checker/i6d_frozen.py, I6e checker/i6e_hibernated.py, I6f
-checker/i6f_addresses.py), added after Stage 1 and never part of check(): their own thresholds come from
+checker/i6f_addresses.py, I6g checker/i6g_memory.py), added after Stage 1 and never part of check(): their own thresholds come from
 prereg/exploratory.yaml (xparams), and a verdict keeps their violations under its own
 `exploratory` field, so no Stage 1 verdict depends on them.
 
@@ -35,13 +35,13 @@ Reading of the schema (docs/history-schema.md), where it leaves a choice open:
 """
 from ._history import Index
 from . import i1_clocks, i2_memory, i3_disk, i4_one_running, i5_entropy, i6_settle
-from . import i6d_frozen, i6e_hibernated, i6f_addresses
+from . import i6d_frozen, i6e_hibernated, i6f_addresses, i6g_memory
 
 CLAUSES = (i1_clocks.CLAUSES + i2_memory.CLAUSES + i3_disk.CLAUSES
            + i4_one_running.CLAUSES + i5_entropy.CLAUSES + i6_settle.CLAUSES)
 # Clauses with no predicate of their own: I2d is covered by I2a-I2c over every lineage (docs/limits.md section 2).
 EMPTY = ("I2d",)
-EXPLORATORY = i6d_frozen.CLAUSES + i6e_hibernated.CLAUSES + i6f_addresses.CLAUSES
+EXPLORATORY = i6d_frozen.CLAUSES + i6e_hibernated.CLAUSES + i6f_addresses.CLAUSES + i6g_memory.CLAUSES
 
 
 def check(history, env, params):

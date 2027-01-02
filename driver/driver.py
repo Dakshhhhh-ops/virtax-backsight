@@ -15,6 +15,10 @@ own deadline (Driver._bounded):
   client.machine.add_service(m, UsesService(service=, config=)): a running machine's guest service is handed the new
       config (Configure); client.machine.remove(m, disks="all"); client.point.remove(p); client.disk.grow(d, size)
   client.machine.plug(m, BlockDevice(...)); client.machine.unplug(m, name); client.machine.list()
+  client.machine.resize(m, cpus=, memory=) -> Placed (the same at v0.1.25 and v0.1.26); its shape.memory is the record
+      as the change left it, the size asked, on both (control/bin/src/machine.rs `resized` answers what it proposed);
+      the worker amends the record to what the machine keeps only after its vmm answered (0.1.26, #2869), so a
+      resize reads the record again later (args.read_after_s)
   client.machine.get(m).waiting / .on / .shape.devices; client.cluster.totals().memory
   client.inside.exec(m, argv, timeout=) as command: command.end(); iterate until Exited
   client.network.create(name=) -> Network(id)
@@ -219,6 +223,8 @@ class Driver:
         point = point or self.ids.get(o["point"])
         if o["op"] == "grow" and args["disk"].endswith("." + PROBE_DISK) and status == "ok":
             extra["disk_bytes"] = args["size"]  # the probe's `size` record reads this disk (I6b size, row #2821)
+        elif o["op"] == "resize" and status == "ok":
+            extra.update(self._resized(client, o, result))
         elif o["op"] == "create" and status == "ok":
             # the probe disk's size as created (_devices), so I6b's size check judges every trial, not only after a
             # grow; before 2027-01-02 only grow recorded it, and real histories without a grow had no API size
@@ -235,6 +241,27 @@ class Driver:
         return self.rec.emit({"src": "driver", "op": o["op"], "op_id": o["op_id"],
                               "args": {**args, **extra, "sym": {"machine": o["machine"], "point": o["point"]}},
                               "t_req": t_req, "t_ack": t_ack, "status": status, "machine": machine, "point": point})
+
+    def _resized(self, client, o: dict, placed) -> dict:
+        """What the API says of a resize: `answered_memory`, the answer's shape.memory, and, with args.read_after_s,
+        `read_memory` (shape.memory of machine.get that long after the answer) at `t_read`, the get's answer, or
+        `read_status` when the get failed. The read is not the op: t_ack stays the resize's answer (I6g)."""
+        out = {"answered_memory": placed.shape.memory}
+        wait = o["args"].get("read_after_s")
+        if not wait:
+            return out
+        self.sleep(wait)
+        mid = self.ids[o["machine"]]
+        try:
+            got = self._bounded(client, self.bound_s, lambda c: c.machine.get(mid))
+        except Exception as e:  # noqa: BLE001 - virtax answers are outcomes; anything else is a harness error
+            if isinstance(e, TimeoutError):
+                self._renew(client)
+            status = error_status(e)
+            if status is None:
+                raise
+            return {**out, "read_status": status}
+        return {**out, "read_memory": got.shape.memory, "t_read": self.rec.now()}
 
     def _is_unmade(self, sym: str) -> bool:
         """sym, or the machine whose disk it is (d<m>.<name>, phase_model.probe_disk), was never made."""
@@ -506,6 +533,10 @@ class Driver:
 
     def _unplug(self, client, o):
         return client.machine.unplug(self.ids[o["machine"]], o["args"]["name"]), None, None
+
+    def _resize(self, client, o):
+        kw = {k: o["args"][k] for k in ("cpus", "memory") if k in o["args"]}
+        return client.machine.resize(self.ids[o["machine"]], **kw), None, None
 
     # --- end of trial ---------------------------------------------------------------------------------------------
     def cleanup(self) -> None:
