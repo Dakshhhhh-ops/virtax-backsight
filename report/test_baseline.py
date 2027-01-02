@@ -57,3 +57,16 @@ def test_a_row_whose_fixed_release_fires_too_is_also_left_out_of_the_silent_coun
         shutil.copytree(src, os.path.join(root, "results", "raw", "2980", *d.split("/")))
     last = baseline.build(root).splitlines()[-1]
     assert "Without #2980, whose fixed release fires too: 0 of 0 flagged trials silent." in last
+
+
+def test_a_bug_is_silent_only_if_every_flagged_trial_on_all_its_bug_arms_was_silent(root):
+    _trial(root, 1, ["ok"], True)  # calibration: all silent
+    _trial(root, 2, ["ok"], True)
+    with open(os.path.join(root, "prereg", "s1.yaml"), "w") as f:
+        f.write("rows: ['#2980']\nn: 50\n")
+    p = os.path.join(root, "results", "raw", "2980", "P", "0.1.26")
+    shutil.copytree(os.path.join(root, "results", "raw", "2980", "CAL", "0.1.26"), p)
+    _trial(root, 3, ["ok", "error:timeout"], True)  # lands in CAL: one flagged trial the API saw
+    assert "for 0 of the 1 bugs flagged, every flagged trial was silent." in baseline.build(root)
+    os.remove(os.path.join(root, "results", "raw", "2980", "CAL", "0.1.26", "3.verdict.json"))
+    assert "for 1 of the 1 bugs flagged, every flagged trial was silent." in baseline.build(root)

@@ -79,11 +79,12 @@ def build(root: str = ROOT) -> str:
             flagged, silent = flagged + c["ours"], silent + c["silent"]
             f0, s0 = per_row.get(row, (0, 0))
             per_row[row] = (f0 + c["ours"], s0 + c["silent"])
-            bugs |= {row} if c["ours"] else set()
-            silent_bugs |= {row} if c["ours"] and c["silent"] == c["ours"] else set()
         if c["n"]:
             lines.append(f"| {row} | {gt[row]['clause']} | {arm} | {rel} | {c['n']} | {c['api']} | {c['ours']} | "
                          f"{c['silent']} |")
+    # per bug, over all its arms that have the bug (calibration and Stage 1 P together), not per arm
+    bugs = {r for r, (f, _) in per_row.items() if f}
+    silent_bugs = {r for r, (f, s_) in per_row.items() if f and s_ == f}
     if missing:
         raise SystemExit(f"{len(missing)} valid trials have no history here (first: {missing[0]}); "
                          "download the campaign release assets first")
