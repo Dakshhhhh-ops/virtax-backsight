@@ -94,7 +94,10 @@ def seeds_of(cfg: dict) -> list[int]:
 def releases_of(cfg: dict, row: str) -> dict:
     given = (cfg.get("rows") or {}).get(row) or {}
     w = workload(row)
-    return {"P": str(given.get("P", w.P)), "F": str(given.get("F", w.F))}
+    rel = {"P": given.get("P", w.P), "F": given.get("F", w.F)}
+    if None in rel.values():  # a promise row (driver/workloads/r246.py) has no P or F: run it with `trial --release`
+        raise ValueError(f"row {row} has no P/F release; run it with `trial --release`")
+    return {k: str(v) for k, v in rel.items()}
 
 
 def release_for(cfg: dict, row: str, arm: str) -> str:

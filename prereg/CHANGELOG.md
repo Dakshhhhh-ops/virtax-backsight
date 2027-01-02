@@ -17,12 +17,33 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
 - Row #3052 (P 0.1.26, F 0.1.27) is in `exploratory.yaml`, not `ground_truth.yaml`, whose every row enters
   `results/tables/rows.md`; `driver/workloads/r3052.py` runs it. Verdicts of trials run from now on carry an
   `exploratory` field; the tables never read it.
+- Later the same day, two more exploratory clauses for promises virtax documents and no clause checked, both written
+  from the docs after the committed samples had been seen, both run only through `checker.check_exploratory`:
+  - `checker/i6e_hibernated.py` (new): I6e, a hibernated machine stays still and capturing it does not wake it
+    ("Capturing a hibernated machine doesn't wake it", docs.virtax.dev/concepts/points.md). No threshold of its own:
+    it reuses `pi` (I6b's 2*pi in-flight allowance) and `B` (fault windows) from `prereg.yaml`, unchanged.
+  - `checker/i6f_addresses.py` (new): I6f, no two machines hold one address and a machine from a point gets a new one
+    ("Every net device gets an address that no other net device in the cluster has", concepts/networks.md). No
+    threshold.
+  - Row #246 in `exploratory.yaml` (`driver/workloads/r246.py`): boxd-sh/virtax PR #246, the change that made a
+    capture of a hibernated machine answer the hibernation's point without waking it. A promise, not a bug: no P, no
+    F (`matrix/runner.py` refuses to queue such a row in a campaign), run as arm A0.
+  - Rejected: a fork's new hardware addresses and generation id, and its new host name (points.md promises all
+    three): the probe reports none of them, so nothing recorded can check them (docs/limits.md).
+  - On the 26 committed samples I6e and I6f report nothing; `python -m store.history verify results/samples`
+    reproduces every committed verdict (none has an `exploratory` field).
 
 ## 2027-01-02: after Stage 1, changes outside `prereg/` that touch no counted result
 
 What changed in `prereg/`: nothing; this entry records code changed after the Stage 1 trials, so none of it is read as
 tuning. The preregistered checker (`checker.check`) is unchanged since before calibration. The thresholds in `prereg.yaml` are the
 preregistered values, kept by the calibration review below; no run confirmed them on a clean install.
+- `driver/driver.py`: every disk the driver makes carries the label `backsight-disk`, and cleanup also removes a
+  labelled disk that never got a symbol. A boot disk whose create was given up at B (still pulling its image) was
+  left behind, became ready in the next trial and moved that trial's pool use off its baseline: the one I6c hit of
+  the held-out runs (#1987 on 0.1.23, [docs/heldout.md](../docs/heldout.md)). No counted result changes: I6c is no
+  Stage 1 row's clause, so its two Stage 1 hits (#1987 P on 0.1.19) count for nothing; whether the same cause
+  explains them is not checked.
 - `driver/driver.py`: an op placed `on: same_as:<m>` is recorded `not_sent` when m was never made. Only #3073 and
   #3140 (calibration, never counted) place that way; no Stage 1 row does.
 - `driver/driver.py`: an ok create records the probe disk's size (`args.disk_bytes`), so I6b's size check judges every trial; before, only a grow recorded it, and Stage 1 histories (no grow) gave I6b's size check nothing to compare. Found by running the mutators on real Stage 1 histories (`report/mutation_real.py`): M13 was never caught there. Stage 1 verdicts are unchanged (their histories have no such field); trials recorded after this change are judged on it.

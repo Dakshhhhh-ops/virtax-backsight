@@ -21,7 +21,7 @@ def _src(*paths):
 
 
 THRESHOLD_READ = r'(?:ix\.p|params|self\.p)(?:\[|\.get\()"(\w+)"'
-EXPLORATORY_MODULES = ("i6d_frozen.py",)  # checker.EXPLORATORY: thresholds from prereg/exploratory.yaml only
+EXPLORATORY_MODULES = ("i6d_frozen.py", "i6e_hibernated.py", "i6f_addresses.py")  # checker.EXPLORATORY: thresholds from prereg/exploratory.yaml only
 
 
 def test_every_threshold_the_checker_reads_is_preregistered():

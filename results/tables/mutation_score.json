@@ -1,10 +1,20 @@
 {
   "base_histories": 60,
   "equivalent": {
-    "applied": 747,
+    "applied": 867,
     "flagged": 0,
     "per_mutant": {
       "add_k_inflight_heartbeats": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "address_after_remove": {
+        "applied": 60,
+        "clauses": {},
+        "flagged": 0
+      },
+      "capture_hibernated": {
         "applied": 60,
         "clauses": {},
         "flagged": 0
@@ -72,11 +82,13 @@
     }
   },
   "exploratory_clauses": [
-    "I6d"
+    "I6d",
+    "I6e",
+    "I6f"
   ],
   "killing": {
-    "applied": 1260,
-    "caught_right_clause": 1260,
+    "applied": 1380,
+    "caught_right_clause": 1380,
     "per_mutant": {
       "M1": {
         "applied": 60,
@@ -164,6 +176,18 @@
         "expected_clause": "I6d",
         "other_clauses_seen": {}
       },
+      "M22": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6e",
+        "other_clauses_seen": {}
+      },
+      "M23": {
+        "applied": 60,
+        "caught_right_clause": 60,
+        "expected_clause": "I6f",
+        "other_clauses_seen": {}
+      },
       "M3": {
         "applied": 60,
         "caught_right_clause": 60,
@@ -211,12 +235,13 @@
         "caught_right_clause": 60,
         "expected_clause": "I4c",
         "other_clauses_seen": {
-          "I6b": 60
+          "I6b": 60,
+          "I6e": 25
         }
       }
     },
     "score": 1.0
   },
-  "mutated_histories": 2007,
+  "mutated_histories": 2247,
   "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)"
 }

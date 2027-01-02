@@ -9,7 +9,7 @@ import pytest
 
 from driver.driver import PROBE_DISK_BYTES, Driver
 from driver.generator import generate
-from driver.workloads import r2051, r2726, r3052
+from driver.workloads import r246, r2051, r2726, r3052
 from nemesis.triggers import Triggers
 from store.recorder import Recorder
 from test_contract_e2e import FAKE_SDK, FakeCluster
@@ -166,6 +166,30 @@ def test_3052_a_capture_not_waited_for_once_the_disk_waits_for_room_then_the_poi
     assert remove["args"]["after_s"] - B > 2 * exploratory_params()["tau_frozen"]
 
 
+@pytest.mark.parametrize("seed", SEEDS)
+def test_246_a_hibernated_machine_captured_twice_copied_then_woken_late(seed):
+    s = generate(seed, "246")
+    assert [(o["op"], o["machine"]) for o in s["ops"]] == [
+        ("create", "m0"), ("hibernate", "m0"), ("capture", "m0"), ("start_from_point", "m1"), ("capture", "m0"),
+        ("wake", "m0")] and s["faults"] == []
+    create, hib, cap1, sfp, cap2, wake = s["ops"]
+    assert all(o["args"].get("wait", True) is not False for o in s["ops"])  # I6e judges a waited hibernate from its ack
+    assert cap1["args"]["after_s"] >= r246.CAPTURE_AFTER_S[0]  # past "a worker has not let the disk go yet"
+    assert sfp["point"] == cap1["point"] != cap2["point"]
+    assert wake["args"]["after_s"] == r246.HOLD_S >= 10  # hundreds of heartbeats if a capture woke it (pi = 20 ms)
+
+
+def test_246_is_a_promise_row_with_no_release_to_compare():
+    import yaml
+    from matrix import runner
+    x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
+    gt = {r["row"] for r in yaml.safe_load(open(os.path.join(PREREG, "ground_truth.yaml"), encoding="utf-8"))["rows"]}
+    assert "#246" in x and "#246" not in gt
+    assert (x["#246"]["P"], x["#246"]["F"], x["#246"]["arm"], x["#246"]["clause"]) == (r246.P, r246.F, "A0", r246.CLAUSE)
+    with pytest.raises(ValueError, match="no P/F release"):
+        runner.releases_of({}, "246")
+
+
 def test_3052_is_an_exploratory_row_not_a_ground_truth_one():
     import yaml
     x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
@@ -180,7 +204,8 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
                   "XFSZ", "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS"}
 
 
-@pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052"])
+@pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
+                                 "246"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re

@@ -637,12 +637,92 @@ def e_frozen_in_hold(h, env, p, rng):
     return None
 
 
+def e_capture_hibernated(h, env, p, rng):
+    """A hibernated machine is captured, twice, and stays hibernated: no heartbeat, no running event (I6e)."""
+    cands = _hibernations(h, p)
+    if not cands:
+        return None
+    o, t0, nxt = rng.choice(cands)
+    t1 = rng.uniform(t0, (t0 + nxt) / 2 - 0.003)
+    t2 = rng.uniform((t0 + nxt) / 2, nxt - 0.003)
+    return h + [_capture_of(h, o, t1, "ech1"), _capture_of(h, o, t2, "ech2")], env
+
+
+def e_address_after_remove(h, env, p, rng):
+    """A machine created once another is removed gets the removed machine's address: no net device has it any more
+    ("Every net device gets an address that no other net device in the cluster has", networks.md; #2979's reuse)."""
+    addr = {o["machine"]: o["args"]["addr"] for o in _ops(h, "create", "fork", "start_from_point")
+            if (o.get("args") or {}).get("addr")}
+    gone = [o for o in _ops(h, "remove") if o.get("machine") in addr]
+    if not gone:
+        return None
+    rm = rng.choice(gone)
+    t, m, lin = rm["t_ack"] + 0.0005, _fresh_id(h, "ear-m"), _fresh_id(h, "ear-L")
+    new = [{"src": "driver", "rt": t + 0.004, "id": _fresh_id(h, "ear-op"), "op": "create", "op_id": "mut-ear",
+            "args": {"lineage": lin, "addr": addr[rm["machine"]]}, "t_req": t, "t_ack": t + 0.004, "status": "ok",
+            "machine": m, "point": None},
+           {"src": "event", "rt": t + 0.003, "id": _fresh_id(h, "ear-ev"), "at": round(t + 0.003, 6),
+            "event_id": "mut-ear-ev", "kind": "machine", "machine": m, "state": "running", "raw": {}}]
+    return h + new, env
+
+
+def _hibernations(h, p):
+    """(hibernate op, t0, next op t) for each ok hibernate with room for a capture: t0 its settle (checker/
+    i6e_hibernated.py), the next op on its machine at least 3*pi after it."""
+    pi = float(p["pi"])
+    out = []
+    for o in _ops(h, "hibernate"):
+        t0 = _settle(h, o, "hibernated")
+        if t0 is not None and t0 + 3 * pi < _next_op_t(h, o) < float("inf"):
+            out.append((o, t0, _next_op_t(h, o)))
+    return out
+
+
+def _capture_of(h, o, t, tag):
+    return {"src": "driver", "rt": t + 0.002, "id": _fresh_id(h, tag), "op": "capture", "op_id": f"mut-{tag}",
+            "args": {}, "t_req": t, "t_ack": t + 0.002, "status": "ok", "machine": o["machine"],
+            "point": f"mut-{tag}-point"}
+
+
+def m22(h, env, p, rng):
+    """I6e: a capture of a hibernated machine wakes it. The capture is asked mid-hibernation and the guest heartbeats
+    from then on until the next op on it; the capture ends the settled time, so I6b does not see these heartbeats."""
+    pi = float(p["pi"])
+    cands = _hibernations(h, p)
+    if not cands:
+        return None
+    o, t0, nxt = rng.choice(cands)
+    t = rng.uniform(t0 + 2 * pi, nxt - pi)
+    rts = [t + 0.003 + k * pi for k in range(1 + int((nxt - t - 0.004) / pi))]
+    hb = _more_heartbeats(h, o["machine"], rts, "m22")
+    return None if not hb else (h + [_capture_of(h, o, t, "m22c")] + hb, env)
+
+
+def m23(h, env, p, rng):
+    """I6f: a copy from a point is given the address its point's machine still has."""
+    addr = {o["machine"]: o["args"]["addr"] for o in _ops(h, "create", "fork", "start_from_point")
+            if (o.get("args") or {}).get("addr")}
+    point_of = {o["point"]: (o["args"].get("parent") if o["op"] == "fork" else o["machine"])
+                for o in _ops(h, "capture", "fork") if o.get("point")}
+    removed_at = {o["machine"]: o["t_req"] for o in reversed(_ops(h, "remove")) if o.get("machine")}
+    cands = []
+    for o in _ops(h, "fork", "start_from_point"):
+        src = o["args"].get("parent") if o["op"] == "fork" else point_of.get(o.get("point"))
+        if src in addr and removed_at.get(src, float("inf")) > o["t_ack"] and o["args"].get("addr"):
+            cands.append((o, addr[src]))
+    if not cands:
+        return None
+    o, a = rng.choice(cands)
+    return _replace(h, o, dict(o, args=dict(o["args"], addr=a))), env
+
+
 KILLING = {
     "M1": (m1, "I1a"), "M2": (m2, "I2a"), "M3": (m3, "I2b"), "M4": (m4, "I2c"), "M5": (m5, "I3a"),
     "M6": (m6, "I3c"), "M7": (m7, "I3b"), "M8": (m8, "I4a"), "M9": (m9, "I4c"), "M10": (m10, "I5"),
     "M11": (m11, "I6a"), "M12": (m12, "I6a'"), "M13": (m13, "I6b"), "M14": (m14, "I6b"), "M15": (m15, "I6c"),
     "M16": (m16, "I1b"), "M17": (m17, "I1c"), "M18": (m18, "I1d"), "M19": (m19, "I4b"), "M20": (m20, "I5"),
-    "M21": (m21, "I6d"),  # exploratory clause (checker.check_exploratory)
+    "M21": (m21, "I6d"),  # exploratory clauses (checker.check_exploratory) from here on
+    "M22": (m22, "I6e"), "M23": (m23, "I6f"),
 }
 EQUIVALENT = {
     "drop_unflushed": e_drop_unflushed, "reorder_same_at": e_reorder_same_at,
@@ -653,7 +733,8 @@ EQUIVALENT = {
     "failed_move_stays": e_failed_move_stays, "resent_parent_draws": e_resent_parent_draws,
     "echo_replies_later": e_echo_replies_later,
     "frozen_in_hold": e_frozen_in_hold,  # judged by I6d too
+    "capture_hibernated": e_capture_hibernated, "address_after_remove": e_address_after_remove,  # I6e, I6f
 }
 # Mutants aimed at the exploratory clauses: a history is judged by checker.check plus checker.check_exploratory
-# (prereg/exploratory.yaml) for these, as tests/test_mutation.py does; checker.check alone cannot catch M21.
-EXPLORATORY_MUTANTS = ("M21", "frozen_in_hold")
+# (prereg/exploratory.yaml) for these, as tests/test_mutation.py does; checker.check alone cannot catch M21 to M23.
+EXPLORATORY_MUTANTS = ("M21", "M22", "M23", "frozen_in_hold", "capture_hibernated", "address_after_remove")

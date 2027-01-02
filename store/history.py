@@ -8,7 +8,7 @@ env.json carries the trial's environment stamp and the `lineage_parent` map {chi
 
     python -m store.history finalize PATH...   compact + gzip plain histories (a directory: every history under it)
     python -m store.history verify PATH...     every history gives its committed <seed>.verdict.json again
-    python -m store.history explore PATH...    the exploratory clauses (I6d) on each history, with
+    python -m store.history explore PATH...    the exploratory clauses (I6d-I6f) on each history, with
                                                prereg/exploratory.yaml; prints, writes nothing, counts nothing
 """
 

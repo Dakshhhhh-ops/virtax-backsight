@@ -452,7 +452,123 @@ def test_i6d_excuses_faults_but_not_pool_fill():
         assert bool(xflags(h)) is flagged, fault
 
 
-def test_i6d_is_exploratory_only():
+def test_exploratory_clauses_are_never_in_check():
     from checker import CLAUSES, EXPLORATORY
-    from checker import i6d_frozen
-    assert EXPLORATORY == [i6d_frozen.i6d] and i6d_frozen.i6d not in CLAUSES
+    from checker import i6d_frozen, i6e_hibernated, i6f_addresses
+    assert EXPLORATORY == [i6d_frozen.i6d, i6e_hibernated.i6e, i6f_addresses.i6f]
+    assert not set(EXPLORATORY) & set(CLAUSES)
+
+
+# ---------------------------------------------------------------- I6e (exploratory): a hibernated machine stays still
+def hibernated_m1(h, wait=True, event=True):
+    """m1 runs with heartbeats, is hibernated at 10 s (acked 10.5 s) and woken at 40 s."""
+    running_m1(h)
+    h.op("hibernate", "m1", 10.0, 10.5, args={} if wait else {"wait": False})
+    if event:
+        h.ev("m1", "hibernated", 10.4)
+    h.op("wake", "m1", 40.0, 41.0); h.ev("m1", "running", 40.9)
+    beating(h, 1.1, 10.0); beating(h, 41.0, 50.0)
+
+
+def i6e_only(h):
+    return [x for x in xflags(h) if x["clause"] == "I6e"]
+
+
+def test_i6e_a_hibernated_machine_captured_and_still_passes():
+    h = H(); hibernated_m1(h)
+    h.op("capture", "m1", 15.0, 15.1, point="p1"); h.op("capture", "m1", 20.0, 20.1, point="p1")
+    h.pr("heartbeat", 10.5 + 0.03)  # sent before the pause, in flight within 2*pi of the settle
+    assert i6e_only(h) == [] and check(h.recs, {}, P) == []
+
+
+def test_i6e_a_capture_that_wakes_the_machine():
+    h = H(); hibernated_m1(h)
+    h.op("capture", "m1", 15.0, 15.1, point="p1")
+    beating(h, 15.2, 20.0)  # heartbeats after the capture, no wake asked
+    v = i6e_only(h)
+    assert len(v) == 1 and "1 capture(s) of it asked before" in v[0]["detail"]
+    assert "I6e" not in flags(h)  # never part of the preregistered check
+    h = H(); hibernated_m1(h)
+    h.op("capture", "m1", 15.0, 15.1, point="p1"); h.ev("m1", "running", 15.2)
+    v = i6e_only(h)
+    assert len(v) == 1 and "reported running" in v[0]["detail"]
+
+
+def test_i6e_a_hibernated_machine_that_runs_with_no_op():
+    h = H(); hibernated_m1(h); h.pr("heartbeat", 12.0)
+    assert len(i6e_only(h)) == 1
+    h = H(); hibernated_m1(h); h.pr("heartbeat", 12.0, host_rt=10.5 + 0.03)  # host service got it in flight
+    assert i6e_only(h) == []
+
+
+def test_i6e_span_ends_at_the_next_op_that_is_not_a_capture():
+    h = H(); hibernated_m1(h); h.pr("heartbeat", 40.5)  # after the wake was asked
+    assert i6e_only(h) == []
+    h = H(); running_m1(h)
+    h.op("hibernate", "m1", 10.0, 10.5); h.ev("m1", "hibernated", 10.4)
+    h.op("stop", "m1", 20.0, 20.5); h.ev("m1", "stopped", 20.4)
+    h.op("start", "m1", 30.0, 31.0); h.ev("m1", "running", 30.9)
+    beating(h, 31.0, 40.0, boot="b2")
+    assert i6e_only(h) == []
+
+
+def test_i6e_excuses_faults_and_needs_the_hibernation_known():
+    h = H(); hibernated_m1(h)
+    h.add("nemesis", 11.0, fault="stop", target="virtax-worker", t_send=11.0, pid_map={}, trigger={})
+    h.pr("heartbeat", 12.0)
+    assert i6e_only(h) == []
+    h = H(); hibernated_m1(h, wait=False, event=False); h.pr("heartbeat", 12.0)  # never seen hibernated: not judged
+    assert i6e_only(h) == []
+    h = H(); hibernated_m1(h, wait=False); h.pr("heartbeat", 12.0)  # not waited for, but its event came
+    assert len(i6e_only(h)) == 1
+    h = H(); hibernated_m1(h); h.pr("heartbeat", 12.0, m="m2")  # another machine
+    assert i6e_only(h) == []
+
+
+# ---------------------------------------------------------------- I6f (exploratory): one address per machine
+def i6f_only(recs):
+    from checker import check_exploratory
+    return [x for x in check_exploratory(recs, {}, P, X) if x["clause"] == "I6f"]
+
+
+def machines(h, *specs):
+    for op, m, t, addr, kw in specs:
+        h.op(op, m, t, t + 1.0, args={"addr": addr, **kw.get("args", {})}, point=kw.get("point"))
+        h.ev(m, "running", t + 0.9)
+
+
+def test_i6f_new_addresses_pass():
+    h = H()
+    machines(h, ("create", "m1", 0.0, "10.64.0.2", {}), ("capture", "m1", 5.0, None, {"point": "p1"}),
+             ("start_from_point", "m2", 10.0, "10.64.0.3", {"point": "p1"}),
+             ("fork", "m3", 20.0, "10.64.0.4", {"args": {"parent": "m1"}, "point": "p2"}))
+    assert i6f_only(h.recs) == []
+
+
+def test_i6f_a_copy_given_its_point_machines_address():
+    h = H()
+    machines(h, ("create", "m1", 0.0, "10.64.0.2", {}))
+    h.op("capture", "m1", 5.0, 5.1, point="p1")
+    h.op("hibernate", "m1", 6.0, 6.5); h.ev("m1", "hibernated", 6.4)  # keeps its address through hibernation
+    machines(h, ("start_from_point", "m2", 10.0, "10.64.0.2", {"point": "p1"}))
+    v = i6f_only(h.recs)
+    assert len(v) == 1 and "the machine its point was captured of" in v[0]["detail"]
+    h = H()
+    machines(h, ("create", "m1", 0.0, "10.64.0.2", {}),
+             ("fork", "m3", 20.0, "10.64.0.2", {"args": {"parent": "m1"}, "point": "p2"}))
+    assert len(i6f_only(h.recs)) == 1
+
+
+def test_i6f_any_two_live_machines_but_not_a_freed_address():
+    h = H()
+    machines(h, ("create", "m1", 0.0, "10.64.0.2", {}), ("create", "m2", 5.0, "10.64.0.2", {}))
+    assert len(i6f_only(h.recs)) == 1
+    h = H()  # m1 removed (asked) before m2 arrived: the address is free again (#2979 gives it on purpose)
+    machines(h, ("create", "m1", 0.0, "10.64.0.2", {}))
+    h.op("remove", "m1", 3.0, 3.5); h.ev("m1", "removed", 3.4)
+    machines(h, ("create", "m2", 5.0, "10.64.0.2", {"args": {"address_of": "m1"}}))
+    assert i6f_only(h.recs) == []
+    h = H()  # a create that failed holds nothing
+    machines(h, ("create", "m1", 0.0, "10.64.0.2", {}))
+    h.op("create", "m2", 5.0, 35.0, status="error:timeout", args={"addr": "10.64.0.2"})
+    assert i6f_only(h.recs) == []

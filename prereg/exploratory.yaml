@@ -2,8 +2,8 @@
 # prereg/prereg.yaml, prereg/ground_truth.yaml and prereg/s1.yaml are frozen and untouched by this file. Nothing here
 # enters checker.check, a Stage 1 verdict, or any table report/tables.py builds.
 #
-# Clauses: I6d (checker/i6d_frozen.py), run by checker.check_exploratory with prereg/prereg.yaml's thresholds plus
-# the ones below. A verdict keeps I6d's violations in its own `exploratory` field; `python -m store.history verify`
+# Clauses: I6d (checker/i6d_frozen.py), I6e (checker/i6e_hibernated.py) and I6f (checker/i6f_addresses.py), run by
+# checker.check_exploratory with prereg/prereg.yaml's thresholds plus the ones below. A verdict keeps their violations in its own `exploratory` field; `python -m store.history verify`
 # recomputes that field only for a verdict that has one, so every Stage 1 verdict (none has one) is judged as before.
 #
 # tau_frozen was chosen after looking at Stage 1 and calibration data, which is why it is exploratory: over the
@@ -12,6 +12,13 @@
 # on the loopback liar runs (the last heartbeat to the end of a history with no remove). 5 s is 75 times the real
 # maximum, and a sixth of the 30 s that virtax #3052 holds a machine at each try.
 tau_frozen: 5.0  # seconds of running, unheld time with no heartbeat of the machine (I6d)
+#
+# I6e (a hibernated machine stays still; capturing it does not wake it) and I6f (no two machines hold one address; a
+# machine from a point gets a new one) have no threshold of their own: I6e reads pi and B from prereg/prereg.yaml (the
+# 2*pi in-flight allowance I6b gives after every leave state, and a fault's B-long window), I6f reads none. Both were
+# written on 2027-01-02 from virtax's docs, after the committed samples had been seen; on them (`python -m
+# store.history explore results/samples`) I6e judges 3 real hibernations (#2051 P 0.1.20, #2447 P 0.1.24; 1.4 s to
+# 14.8 s each, no heartbeat in any) and I6f 23 real machines (no two with one address), and neither flags anything.
 
 # Exploratory rows: each has a workload in driver/workloads/r<row>.py (matrix/runner.py `trial` runs it like any
 # row). They are not ground-truth rows: they are in no candidate list, no calibration or S1 table, and no count.
@@ -28,4 +35,19 @@ rows:
     P_evidence: "issue opened 2026-12-29T17:40Z, after 0.1.26 (2026-12-29T05:04Z), and reports it on 0.1.26 (one node, pool of 8 GiB in a file); 0.1.27 notes: 'A capture or a hibernation asked while a disk of the machine waits for room in the pool waits with the machine running ... Before, the machine was held still for 30 s at each try, again and again. (#3052)'"
     trigger: "guest dd fills a small pool until its disk waits for room, capture not waited for, point removed after 60 s"
     signature: "capture while the disk waits for room; no fault; I6d silent running guest (I1d may fire too: a timer armed before the freeze fires late by the part of it past B)"
+    where: single_node
+  - row: "#246"
+    kind: promise  # a documented promise with no known bug: no P, no F, nothing to compare; arm A0 on any release
+    url: https://github.com/boxd-sh/virtax/pull/246
+    title: "A point of a hibernated machine is what the hibernation kept (merged 2026-12-01): capturing a hibernated machine doesn't wake it"
+    clause: I6e
+    P: null
+    F: null
+    arm: A0
+    docs:
+      - "https://docs.virtax.dev/concepts/points.md: 'Capturing a hibernated machine doesn't wake it.'"
+      - "https://docs.virtax.dev/build/hibernate.md: 'The point is ready at once, and the machine stays hibernated.'"
+      - "https://docs.virtax.dev/concepts/networks.md: 'A machine started from a point ... gets new addresses unless you give the old ones.' (I6f)"
+    trigger: "hibernate, capture, start from that point, capture again, wake 20 s after the last capture"
+    signature: "heartbeats or a running event of the machine between its hibernation and its wake (I6e); the copy given the hibernated machine's address (I6f)"
     where: single_node
