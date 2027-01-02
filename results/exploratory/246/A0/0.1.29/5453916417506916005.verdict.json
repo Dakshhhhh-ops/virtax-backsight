@@ -1,0 +1,19 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I2b",
+      "detail": "cut g* in (631808, 631808) outside window [623104, 623616]",
+      "record_ids": [
+        "r2980",
+        "r2919"
+      ]
+    }
+  ]
+}
