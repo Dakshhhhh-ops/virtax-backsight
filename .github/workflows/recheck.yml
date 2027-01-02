@@ -1,7 +1,8 @@
 # Recheck every published result from the public releases, with nothing but this repository:
 #   1. download the full histories of releases campaign-cal and campaign-s1 and check them against SHA256SUMS;
 #   2. every history must give the verdict committed in results/raw again (python3 -m store.history verify);
-#   3. the API baseline (report/baseline.py): per row, how many flagged trials had every virtax answer ok.
+#   3. the API baseline (report/baseline.py): per row, how many flagged trials had every virtax answer ok;
+#   4. the mutators of tests/mutants.py on clean real Stage 1 F-arm histories (report/mutation_real.py).
 # Uploads `recheck-<run id>` with results/tables/baseline.md and the verify log. Runs from a fork with no secrets:
 # the releases are public. It needs no KVM: it only reads the histories.
 name: recheck
@@ -55,10 +56,16 @@ jobs:
         run: |
           python3 -m report.baseline
           cat results/tables/baseline.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Mutants on real recordings
+        run: |
+          python3 -m report.mutation_real --per-arm 10 --draws 3
+          cat results/tables/mutation_real.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: recheck-${{ github.run_id }}
           path: |
             results/tables/baseline.md
+            results/tables/mutation_real.md
+            results/tables/mutation_real.json
             verify.log
           if-no-files-found: error
