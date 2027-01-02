@@ -45,6 +45,7 @@ Exploratory rows, after Stage 1 and never counted in it, three blocks of 10 per 
 - #2869, a shrink recorded at the size asked while the guest keeps its memory: I6g flags 28/28 on 0.1.25 and 0/29 on 0.1.26.
 - #2099, a hibernation after pause and plug hangs: I6a, 20/20 on 0.1.21 and 0/21 on 0.1.22.
 - #1935, the 64th capture of a machine keeping only its newest point hangs: 29/29 against 0/24, but 20 of the 0.1.19 hits are creates that never came up. The 9 trials that reached the captures all hung at exactly the 64th.
+- #2398, a line of copies each started from a point of the one before sticks: I6a, 29/29 on 0.1.22, where every trial's 64th capture hung, and 0/28 on 0.1.23.
 - #1992 does not separate: the forced stop of a machine whose write waits for pool room hangs in 25/25 on 0.1.19 and 26/26 on 0.1.20, the release whose notes say it ends. #2726 later reported the same; the fix that holds is in 0.1.26.
 - A blind walk of random legal ops on 0.1.29, prediction committed first ([walk](docs/walk.md)): the checker is too tight off its rows, with false alarms in 24 of 26 trials from six clauses, each traced to legal behaviour or a harness fault. Its one virtax finding: copies sharing their first random draw, still there on 0.1.29.
 

@@ -1,0 +1,116 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050388 s from the host service's receive time",
+      "record_ids": [
+        "r232668"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050359 s from the host service's receive time",
+      "record_ids": [
+        "r232872"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050435 s from the host service's receive time",
+      "record_ids": [
+        "r233850"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.051091 s from the host service's receive time",
+      "record_ids": [
+        "r234689"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050370 s from the host service's receive time",
+      "record_ids": [
+        "r236807"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050390 s from the host service's receive time",
+      "record_ids": [
+        "r236910"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050374 s from the host service's receive time",
+      "record_ids": [
+        "r237901"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050364 s from the host service's receive time",
+      "record_ids": [
+        "r238004"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050408 s from the host service's receive time",
+      "record_ids": [
+        "r238107"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050365 s from the host service's receive time",
+      "record_ids": [
+        "r238887"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050369 s from the host service's receive time",
+      "record_ids": [
+        "r238991"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050460 s from the host service's receive time",
+      "record_ids": [
+        "r241125"
+      ]
+    },
+    {
+      "clause": "I1b",
+      "detail": "realtime off by 0.050389 s from the host service's receive time",
+      "record_ids": [
+        "r241167"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r3524"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L1 started from a point on a blank disk",
+      "record_ids": [
+        "r6799"
+      ]
+    }
+  ]
+}

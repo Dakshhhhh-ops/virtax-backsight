@@ -155,7 +155,7 @@ jobs:
       - name: Trials
         # also after a failed probe check: the histories then show what the runner sees without probe records
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 45
+        timeout-minutes: 160  # #2398's 10 trials outlast 45 min; the job allows 180
         env:
           ROW: ${{ inputs.row }}
           ARM: ${{ inputs.arm }}

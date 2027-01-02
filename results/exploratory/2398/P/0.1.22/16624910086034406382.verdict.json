@@ -1,0 +1,32 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3d",
+      "detail": "copy L1 of L0 started from a point on a blank disk",
+      "record_ids": [
+        "r3466"
+      ]
+    },
+    {
+      "clause": "I3d",
+      "detail": "copy L2 of L1 started from a point on a blank disk",
+      "record_ids": [
+        "r6737"
+      ]
+    },
+    {
+      "clause": "I6a",
+      "detail": "capture not acked within its bound (30 s)",
+      "record_ids": [
+        "r248477"
+      ]
+    }
+  ]
+}

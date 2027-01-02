@@ -111,6 +111,16 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - I6c, 6 of the 29 P trials: a harness fault. In each, the driver gave up the hung 64th capture at B, its point became ready later, and cleanup had no id for it, so the point's 2 disks stayed in the pool (read from the pool records and `disk_removed` events in the histories). These trials ran before the driver fix that removes such points ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)). The creates that never came up left nothing behind: every disk and machine of those trials was removed.
 - Caveats: 7 of 60 trials were harness errors (the preparation bound, since fixed). The clean comparison is 9 of 9 against 0 of 24, smaller than the table's row.
 
+### #2398: a line of copies, each started from a point of the one before, sticks at the 64th capture
+
+- Issue: [boxd-sh/virtax#2398](https://github.com/boxd-sh/virtax/issues/2398). P 0.1.22, F 0.1.23 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r2398.py`, the issue's script: capture the newest machine (waited), start the next from that point, stop and remove the old machine, remove the point before; 65 generations.
+- Clause: I6a.
+- Counts: 29/29 valid trials on 0.1.22 and 0/28 on 0.1.23, three blocks of 10 per arm, the number committed before any trial (10/10, 9/9, 10/10 against 0/10, 0/10, 0/8). Trial-level p 6.7e-17; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)).
+- Detail: on 0.1.22, in every valid trial, 63 captures went through and the 64th timed out, the depth the issue names. On 0.1.23 all 65 went through in every trial.
+- Other clauses: I3d fired on almost every trial of both arms. That is the walk's false-alarm class, a point cut before the parent's probe first opened its disk ([walk.md](walk.md)); the revised checker ([revised-checker.md](revised-checker.md)) drops it and keeps I6a at 29/29 against 0/28. I1d fired in 4 trials on each arm, and I1b in 2 on 0.1.23.
+- Caveats: 3 trials are missing, cut by the 45-minute limit on the trial step (raised since). One P trial finished but its history was left uncompressed by the timeout; it was compressed afterwards and gives its verdict again.
+
 ## Beyond the rows: behaviour left after the fixes
 
 ### Shared first draws on 0.1.27 and 0.1.29 (I5)
