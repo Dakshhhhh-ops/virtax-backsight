@@ -810,6 +810,20 @@ def found_html(res, samples_meta=()) -> str:
     if os.path.exists(base):  # written by report/baseline.py from the histories (recheck.yml), so not by T.build
         summary = md_lines(open(base, encoding="utf-8").read())[-1]
         rest = rest + [f"Against the API's own word: {summary[0].lower() + summary[1:]} [Baseline table]({blob('results/tables/baseline.md')})."]
+    cores = []
+    for f in sorted(glob.glob(os.path.join(ROOT, "results", "shrink", "*", "report.json"))):
+        d = json.load(open(f, encoding="utf-8"))
+        if d.get("status") == "shrunk":
+            a, b = d["original"]["len"], d["core"]["len"]
+            cores.append(f'#{d["row"]} ({d["clause"]}) ' + (f"{a} ops, already minimal" if a == b else f"{a} ops to {b}")
+                         + f', fired in {d["score"]["k"]} of {d["score"]["n"]} fresh trials')
+    if cores:
+        rest = rest + ["Shrunk on real virtax, replaying each candidate schedule: " + "; ".join(cores)
+                       + f". [Cores]({blob('results/shrink')})."]
+    seq = os.path.join(ROOT, "results", "tables", "sequential.md")
+    if os.path.exists(seq):  # written and checked by report.sh
+        rest = rest + [f"Read as a group-sequential test (retrospective): {md_lines(open(seq, encoding='utf-8').read())[-1].split(': ', 1)[-1]} "
+                       f"[Looks]({blob('results/tables/sequential.md')})."]
     return (f'<p class="lede">{md_inline(intro, "")}</p>{table}'
             + "".join(f'<p class="found-cal">{md_inline(l, "")}</p>' for l in rest)
             + '<p class="found-more"><a href="results.html">Every table, interval and trial →</a></p>')
