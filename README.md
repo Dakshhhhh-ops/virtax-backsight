@@ -158,4 +158,4 @@ Checker self-test, not a campaign result: 1440/1440 killing-mutant histories fla
 
 Every ground-truth row and why it has or has not run: [`results/tables/rows.md`](results/tables/rows.md).
 <!-- results:end -->
-What was seen, bug by bug, with a violation quoted from each verdict: [`docs/findings.md`](docs/findings.md). Which of virtax's documented promises a clause checks, and which it cannot: [`docs/promises.md`](docs/promises.md).
+What was seen, bug by bug, with a violation quoted from each verdict: [`docs/findings.md`](docs/findings.md). Which of virtax's documented promises a clause checks, and which it cannot: [`docs/promises.md`](docs/promises.md). What we saw of virtax while building this, for its maintainers: [`docs/virtax-notes.md`](docs/virtax-notes.md).
