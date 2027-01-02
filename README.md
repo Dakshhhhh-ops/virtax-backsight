@@ -25,7 +25,7 @@ Against the API's own word ([results/tables/baseline.md](results/tables/baseline
 
 Smallest schedules that still show the bug, each replayed as real virtax trials by `shrink.yml` and firing in 10 of 10 fresh ones ([results/shrink/](results/shrink)): **#2051**: create with a data disk, unplug it while a file on it is open, hibernate, wake (4 ops, already minimal); **#2447**: create, pause 14.5 s, resume (9 ops cut to 3). #1987's 120-capture schedule did not shrink inside GitHub's job limit ([method.md](docs/method.md)).
 
-Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and a restored guest's wall clock left up to 0.3 s behind for good (I1b). Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
+Beyond the rows: calibration showed two virtax bugs still present after their fixes, on 0.1.27: copies started from one point sharing their first random draws (I5), and the wall clock of a guest started from a point left up to 0.3 s behind for good (I1b), though virtax documents that it sets the clock there. Evidence and numbers: [prereg/CHANGELOG.md](prereg/CHANGELOG.md), histories in release [campaign-cal](https://github.com/Dakshhhhh-ops/virtax-backsight/releases/tag/campaign-cal).
 
 ## Verify in a few minutes
 
