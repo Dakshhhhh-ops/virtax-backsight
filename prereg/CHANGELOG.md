@@ -17,6 +17,11 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
   `docs/walk.md`, committed before any trial of it.
 - The walk under faults (row `walkf`, arm CAL so its storage kills and restarts run, 0.1.29,
   `driver/workloads/rwalkf.py`): its plan and prediction are in `docs/walkf.md`, committed before any trial of it.
+- Ops around storage restarts (row `storehang`, arm CAL, 0.1.29, `driver/workloads/rstorehang.py`): one fixed
+  schedule that tests what walkf's hits showed only after the fact (virtax-notes.md note 20): a hibernate ~1 s after a
+  restart of virtax-storage by a machine paused across it, against one ~40 s after a restart by a machine running at
+  it, and a capture of a machine paused across one. Its plan and prediction
+  (timeout counts, in `docs/storehang.md` and the row's `predicted` entry) were committed before any trial of it.
 - `checker/i6d_frozen.py` (new): I6d, "the API says running but the guest is frozen", with `tau_frozen` (5 s) from
   `exploratory.yaml`, chosen after measuring the committed samples (docs/limits.md). It runs only through
   `checker.check_exploratory`; `checker.check`, and so every Stage 1 verdict, is unchanged.

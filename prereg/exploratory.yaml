@@ -215,3 +215,22 @@ rows:
     n_per_arm: 30
     prediction: docs/walkf.md
     where: single_node
+  - row: "storehang"
+    kind: probe  # not a bug row: no issue, no P or F, no clause of its own (driver/workloads/rstorehang.py, docs/storehang.md)
+    title: "Ops asked around restarts of virtax-storage: hibernate of a machine paused across one ~1 s after it (E), hibernate ~40 s after one of a machine running at it (L), capture of a machine paused across one ~15 s after it (Pz)"
+    clause: null
+    P: null
+    F: null
+    arm: CAL  # not A0: generator.nemesis_plan gives arm A0 no faults; CAL runs the row's fault plan on the given release
+    release: 0.1.29
+    # committed 2027-01-02 before any trial of this row ran: 3 blocks of 10 (seed lines 0-29), in seed order
+    n_per_arm: 30
+    # docs/storehang.md "Prediction"; an op times out = driver status error:timeout (no answer within B); over the
+    # valid trials (no harness_error) of seed lines 0-29; an op never asked counts as not timed out
+    prediction: docs/storehang.md
+    predicted:
+      E_timeouts_at_least: 13
+      L_timeouts_at_most: 1
+      fisher_E_over_L_p_below: 0.05
+      Pz_timeouts_at_least: 13
+    where: single_node

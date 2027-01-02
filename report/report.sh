@@ -35,7 +35,7 @@ for f in "$tmp"/*.md; do
 done
 for f in results/tables/*.md; do
   [ -e "$f" ] || continue
-  case $(basename "$f") in baseline.md|linearizability.md|mutation_real.md|reach.md|margins.md|walk_revised.md|walkf.md) continue;; esac  # made from the full histories (recheck.yml, report.walk_revised, report.walkf), not from results/
+  case $(basename "$f") in baseline.md|linearizability.md|mutation_real.md|reach.md|margins.md|walk_revised.md|walkf.md|storehang.md) continue;; esac  # made from the full histories (recheck.yml, report.walk_revised, report.walkf, report.storehang), not from results/
   [ -e "$tmp/$(basename "$f")" ] || { echo "$f is committed but no longer generated" >&2; status=1; }
 done
 [ $status -eq 0 ] && echo "tables match results/"

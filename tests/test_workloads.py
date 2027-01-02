@@ -278,7 +278,7 @@ VIRTAX_SIGNALS = {"HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "IOT", "BUS", "FP
 
 @pytest.mark.parametrize("row", ["2058", "2051", "2980", "2447", "1987", "2726", "2821", "2979", "3073", "3140", "3052",
                                  "246", "2869", "1992", "2099", "1935", "2398", "2847", "2088", "2027", "walk",
-                                 "walkf"])
+                                 "walkf", "storehang"])
 def test_every_stop_signal_a_workload_asks_is_one_virtax_names(row):
     """#3140 asked SIGWINCH, which virtax refuses as NotASignal: all ten calibration trials died at their first create."""
     import re
@@ -295,8 +295,8 @@ def test_every_row_with_a_workload_has_a_reach_predicate():
     wl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "driver", "workloads")
     files = {f[1:-3] for f in os.listdir(wl) if f.startswith("r") and f.endswith(".py")}
     from driver.workloads import workload
-    with_clause = {r for r in ROWS if workload(r).CLAUSE}  # the blind walks (rwalk.py, rwalkf.py) have no clause, so no precondition
-    assert files == set(ROWS) and with_clause == set(ROWS) - {"walk", "walkf"} and {f"#{r}" for r in with_clause} <= set(reach.ROWS)
+    with_clause = {r for r in ROWS if workload(r).CLAUSE}  # the blind walks (rwalk.py, rwalkf.py) and storehang have no clause, so no precondition
+    assert files == set(ROWS) and with_clause == set(ROWS) - {"walk", "walkf", "storehang"} and {f"#{r}" for r in with_clause} <= set(reach.ROWS)
 
 
 def test_the_blind_walk_is_40_legal_ops_with_no_faults_and_a_stable_hash():
@@ -337,12 +337,12 @@ def test_the_faulted_walk_draws_both_kinds_and_every_count():
 
 def test_adding_the_faulted_walk_changes_no_other_rows_schedule():
     """tests/fixtures/schedule_hashes.json: every row's hash at seeds 0, 1 and 7, taken before rwalkf.py existed; rows
-    added since (walkf, 2847, 2088, 2027) are not in it, so adding them changed no earlier row's schedule."""
+    added since (walkf, 2847, 2088, 2027, storehang) are not in it, so adding them changed no earlier row's schedule."""
     import json
     from driver.workloads import ROWS
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "schedule_hashes.json"), encoding="utf-8") as f:
         before = json.load(f)
-    assert set(before) == set(ROWS) - {"walkf", "2847", "2088", "2027"}
+    assert set(before) == set(ROWS) - {"walkf", "2847", "2088", "2027", "storehang"}
     assert {r: [generate(s, r)["schedule_hash"] for s in (0, 1, 7)] for r in before} == before
 
 
@@ -353,6 +353,76 @@ def test_walkf_is_an_exploratory_walk_row_run_with_its_faults():
     assert (w["kind"], w["arm"], w["release"], w["n_per_arm"], w["clause"], w["P"], w["F"]) == \
            ("walk", "CAL", "0.1.29", 30, None, None, None)
     assert w["prediction"] == "docs/walkf.md" and w["where"] == "single_node"
+
+
+def test_storehang_is_one_schedule_of_three_probes_each_with_a_restart_of_its_own():
+    from driver.generator import nemesis_plan
+    from driver.workloads import rstorehang as R
+    s = generate(0, "storehang")
+    assert [(o["op_id"], o["op"], o["machine"], o["args"].get("after_s")) for o in s["ops"]] == [
+        ("o0", "create", "m0", None), ("o1", "create", "m1", None), ("o2", "create", "m2", None),
+        ("o3", "pause", "m1", 44), ("o4", "hibernate", "m1", 5), ("o5", "pause", "m2", 5), ("o6", "capture", "m2", 20),
+        ("o7", "pause", "m0", 5), ("o8", "hibernate", "m0", 5)]
+    assert {o["args"]["disks"] == {} for o in s["ops"][:3]} == {True}  # the three probes are made alike
+    keyed = [(f["fault"], f["target"], f["trigger"]["on"], f["trigger"]["op_id"], f["trigger"]["delay_s"]) for f in s["faults"]]
+    assert keyed == [("restart", "virtax-storage", "op_start", op, d)
+                     for op, d in (("o2", 10), ("o5", 5), ("o8", 0), (r2726.CLEANUP_FIRST_OP, 0))]
+    assert all(generate(seed, "storehang") == {**s, "seed": seed} for seed in SEEDS)  # the seed changes nothing
+    assert nemesis_plan(s, "CAL", 90) == s["faults"] and nemesis_plan(s, "A0", 90) == []  # why it runs as CAL
+    assert (R.E, R.L, R.PZ) == ("m0", "m1", "m2")
+
+
+class Pausing(FakeCluster):
+    """FakeCluster with pause and hibernate; creates take create_s each."""
+
+    def __init__(self, clock, create_s):
+        super().__init__(clock)
+        create = self.machine.create
+        self.machine.create = lambda *a, **kw: (self.T.__setitem__(0, self.T[0] + create_s), create(*a, **kw))[1]
+        for op, to in (("pause", "paused"), ("hibernate", "hibernated")):
+            setattr(self.machine, op, lambda m, *, wait=False, to=to: (self._tick(), self._phase(m, to))[1])
+
+
+@pytest.mark.parametrize("create_s", [0.01, 1.1, 2.5])  # walkf's creates: 1.1 s median, 2.5 s at most
+def test_storehang_asks_each_probe_at_its_gap_from_its_own_restart(create_s):
+    """The restarts fire where the plan keys them (their op's op_start plus delay_s, nemesis/triggers.py), against
+    the driver's own waits: E ~0 s after its restart (plus systemctl's ~1 s on a runner), L paused ~35 s and hibernated
+    ~40 s after its restart, Pz ~15 s, E and Pz paused before theirs, and every probe asked before the next one fires."""
+    from report import storehang
+    fake = Pausing([0.0], create_s)
+    rec = Recorder(clock=lambda: fake.T[0])
+    s = generate(0, "storehang")
+    fires = []
+    rec.subscribe(lambda m: fires.extend(
+        (m["op_id"], m["t"] + f["trigger"]["delay_s"]) for f in s["faults"]
+        if m.get("signal") == "op_start" and f["trigger"]["op_id"] == m["op_id"]))
+    d = Driver(lambda: fake, rec, image="img", bound_s=30.0, sleep=lambda x: fake.T.__setitem__(0, fake.T[0] + x))
+    d.run(s)
+    at = dict(fires)
+    o = {r["op_id"]: r for r in rec.records if r["src"] == "driver"}
+    assert all(r["status"] == "ok" for r in o.values())
+    gap = {p: o[op]["t_req"] - at[key] for p, (op, key) in storehang.PROBES.items()}
+    assert gap["E"] == 0 and 39 <= gap["L"] <= 42 and 14.9 <= gap["Pz"] <= 15.5
+    assert 34 <= o["o3"]["t_req"] - at["o2"] <= 37  # L paused ~35 s after R_L: running at it, never paused across it
+    assert o["o5"]["t_ack"] < at["o5"] < o["o6"]["t_req"]  # Pz paused before R_P, captured after it
+    assert o["o7"]["t_ack"] < at["o8"] and o["o7"]["t_req"] > o["o6"]["t_ack"]  # E paused after Pz's capture, before R_E
+    assert o["o4"]["t_ack"] < at["o5"] and o["o6"]["t_ack"] < at["o8"]  # each probe answered before the next restart
+    assert o["o2"]["t_ack"] < at["o2"]  # all three made before R_L
+
+
+def test_storehang_is_an_exploratory_row_run_with_its_faults_and_its_committed_prediction():
+    import yaml
+    from report import storehang
+    x = {r["row"]: r for r in yaml.safe_load(open(os.path.join(PREREG, "exploratory.yaml"), encoding="utf-8"))["rows"]}
+    w = x["storehang"]
+    assert (w["kind"], w["arm"], w["release"], w["n_per_arm"], w["clause"], w["P"], w["F"]) == \
+           ("probe", "CAL", "0.1.29", 30, None, None, None)
+    assert w["prediction"] == "docs/storehang.md" and w["where"] == "single_node"
+    assert w["predicted"] == {"E_timeouts_at_least": storehang.E_AT_LEAST, "L_timeouts_at_most": storehang.L_AT_MOST,
+                              "fisher_E_over_L_p_below": storehang.P_BELOW, "Pz_timeouts_at_least": storehang.PZ_AT_LEAST}
+    doc = open(os.path.join(os.path.dirname(PREREG), "docs", "storehang.md"), encoding="utf-8").read()
+    assert ("E's hibernate times out in at least 13 of the valid trials, L's in at most 1" in doc
+            and "Pz's capture times out in at least 13 of the valid trials" in doc)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

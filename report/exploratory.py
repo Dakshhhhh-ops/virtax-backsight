@@ -63,8 +63,13 @@ def arm(root, row, arm_, release, clause, n=None, blocks=None):
 WALK_NOT_FALSE_ALARM = {"I5": "a virtax finding", "I6c": "a harness fault"}
 
 
+# rows with no clause of their own (kind walk or probe), named in the table's line
+WHAT = {"walk": "blind walk", "walkf": "blind walk with storage faults",  # docs/walk.md, docs/walkf.md
+        "storehang": "ops asked around storage restarts"}  # docs/storehang.md
+
+
 def walk_row(root, r):
-    """The blind random walk (docs/walk.md): no clause of its own, so every clause that fired, per trial."""
+    """A row with no clause of its own (the blind walks, docs/walk.md; storehang): every clause that fired, per trial."""
     n, tot, fired, false_alarm = r.get("n_per_arm"), 0, {}, 0
     line = {sd: i for i, sd in enumerate(read_seeds(os.path.join(root, "prereg", "seeds.txt")))}
     d = trial_dir(os.path.join(root, "results", "exploratory"), r["row"], r["arm"], r["release"])
@@ -81,7 +86,7 @@ def walk_row(root, r):
         for c in cs:
             fired[c] = fired.get(c, 0) + 1
         false_alarm += bool(cs - set(WALK_NOT_FALSE_ALARM))
-    what = "blind walk" if r["row"] == "walk" else "blind walk with storage faults"  # walkf: docs/walkf.md
+    what = WHAT[r["row"]]
     if not tot:
         return f"| {r['row']} | any | {what} on {r['release']}: not run | - | - | - | - |"
     per = ", ".join(f"`{c}` {k}/{tot}" for c, k in sorted(fired.items())) or "none"
@@ -110,7 +115,7 @@ def build(root: str = ROOT) -> str:
              "|---|---|---|---|---|---|---|"]
     for r in rows:
         row, cl = r["row"], r["clause"]
-        if r.get("kind") == "walk":
+        if r.get("kind") in ("walk", "probe"):
             lines.append(walk_row(root, r))
             continue
         if r.get("P") and r.get("F"):
