@@ -81,6 +81,25 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - API alone: every op on both arms was answered ok (counted from the histories on release `exploratory`), so only the guest's view shows it.
 - Caveats: the clause and the 35 s read were written with the issue's figures in view, and I6g can only see a record that is too small ([limits.md](limits.md)).
 
+### #2099: pause, plug, hibernate leaves the hibernation hanging
+
+- Issue: [boxd-sh/virtax#2099](https://github.com/boxd-sh/virtax/issues/2099). P 0.1.21, F 0.1.22 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r2099.py`. Create 1 CPU and 256 MiB, pause, plug a 1 GiB block device, hibernate, wake.
+- Clause: I6a. Every op reaches a terminal state within B (30 s).
+- Counts: 20/20 valid trials on 0.1.21 and 0/21 on 0.1.22, three blocks of 10 per arm, the number committed before any trial (7/7, 7/7, 6/6 against 0/7, 0/8, 0/6). Trial-level p 3.7e-12; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)).
+- Detail: on 0.1.21, in all 20 valid trials, the hibernate timed out and the wake after it was refused with `Conflict.WrongPhase`. On 0.1.22, in all 21, every op from create to remove was answered ok, so the wake was reached and judged.
+- API alone: the hang shows as an op timeout, so a client that bounds its calls sees it too. Backsight adds the bound from the preregistration and the block design.
+- Caveats: 19 of 60 trials stopped as harness errors before their first op: the boot image's pull outlasted the 30 s the driver then allowed for preparation. That bound is now separate from B (`PREP_BOUND_S`, 300 s, in `driver/driver.py`); these trials ran before the change.
+
+### #1992: the forced stop still hangs on the release that fixed it
+
+- Issue: [boxd-sh/virtax#1992](https://github.com/boxd-sh/virtax/issues/1992). P 0.1.19, F 0.1.20, whose notes say "--force always ends them" (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r1992.py`, the same build as Stage 1 row #2726. A 12 GiB data disk on a 14 GiB pool, a guest `dd` with `oflag=direct` until the disk waits for room, then `stop --force`.
+- Clause: I6a.
+- Counts: 25/25 valid trials on 0.1.19 and 26/26 on 0.1.20. The row does not separate (trial-level p 1). In every valid trial on both arms the disk was seen waiting for room before the stop, and the forced stop timed out.
+- What it means: the prediction written before the trials ("on 0.1.20 the issue's trigger is expected to end") failed. #1996, the 0.1.20 fix, gives the waiting write up when the session ends, but the session does not end. [#2726](https://github.com/boxd-sh/virtax/issues/2726) reports this on 0.1.24 and says it also hangs on 0.1.20 to 0.1.23; the fix came in 0.1.26. This row measures that on 0.1.20 directly: on these runners the 0.1.20 fix does not end a forced stop under the issue's own trigger.
+- Caveats: 9 of 60 trials were harness errors from the same preparation bound as #2099. #2726 says the stop does end when the worker's own disk has less than its 20 GiB reserve free, because the write then waits for that room instead. Here the driver saw the machine waiting for room in the pool before every stop.
+
 ## Beyond the rows: behaviour left after the fixes
 
 ### Shared first draws on 0.1.27 (I5)

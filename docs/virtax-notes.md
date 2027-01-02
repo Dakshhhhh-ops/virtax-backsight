@@ -115,3 +115,17 @@ One finding is left out on purpose: copies started from one point shared their f
 - Evidence: `matrix/install.sh` (comments), [limits.md](limits.md) (section 5).
 - Reading: documented behaviour (one-host support arrived in 0.1.14, `installer/src/one_host.rs`); the other two are gaps.
 - Would help: `vx --version`, and `virtax-install down`.
+
+## 17. The 0.1.20 fix for #1992 does not end a forced stop under the issue's own trigger
+
+- Seen: with a 12 GiB data disk on a 14 GiB pool and a guest write waiting for room in the pool, `stop --force` timed out in 26 of 26 valid trials on 0.1.20, as in 25 of 25 on 0.1.19. The 0.1.20 notes say "--force always ends them".
+- Evidence: [findings.md](findings.md) (#1992), `results/exploratory/1992/`, release `exploratory` (1992-P.tar, 1992-F.tar).
+- Reading: a bug, already reported as [#2726](https://github.com/boxd-sh/virtax/issues/2726) (0.1.20 to 0.1.24) and fixed in 0.1.26. The 0.1.20 note claimed more than the release did.
+- Would help: a note on 0.1.20 to 0.1.25 that the forced stop can still hang, with the storage restart as the workaround.
+
+## 18. A boot image's pull from the registry often takes more than 30 s on a fresh one-host install
+
+- Seen: on GitHub runners, `image.oci` for the probe image took over 30 s in 28 of 120 trials of rows #1992 and #2099, at any position in a block, not only the first trial of an install.
+- Evidence: the `harness_error` of those verdicts in `results/exploratory/{1992,2099}/`; `PREP_BOUND_S` in `driver/driver.py`.
+- Reading: probably the registry and the runner's network, not virtax; not measured further.
+- Would help: a doc line on whether a worker caches image layers between `disk.from_image` calls.

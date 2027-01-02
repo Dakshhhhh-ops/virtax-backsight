@@ -1,0 +1,26 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": [
+      {
+        "clause": "I6d",
+        "detail": "mch_a0941d5e72f27dd3edd3 silent 93.112 s of running, unheld time after its last heartbeat",
+        "record_ids": [
+          "r30455"
+        ]
+      }
+    ]
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I6a",
+      "detail": "stop not acked within its bound (30 s)",
+      "record_ids": [
+        "r30471"
+      ]
+    }
+  ]
+}

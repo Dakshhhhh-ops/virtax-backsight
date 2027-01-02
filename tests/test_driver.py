@@ -72,6 +72,28 @@ def test_deadline_is_the_checkers_bound():
     assert d.op_bound({"op": "stop", "args": {"grace_s": 300}}) == 330.0
 
 
+def test_preparation_is_bounded_by_its_own_bound_not_b():
+    fake = FakeCluster([0.0])
+    slow = threading.Event()
+    real_oci = fake.image.oci
+
+    def oci(*a, **k):  # a boot image whose pull outlasts B but not the preparation bound
+        slow.wait(0.5)
+        return real_oci(*a, **k)
+
+    fake.image.oci = oci
+    rec = Recorder(clock=lambda: fake.T[0])
+    d = Driver(lambda: fake, rec, image="img", bound_s=0.2, prep_bound_s=5.0, sleep=lambda s: None)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    d.run({"ops": pm.ops})
+    assert ops_of(rec)["o0"]["status"] == "ok"
+    d = Driver(lambda: fake, Recorder(clock=lambda: fake.T[0]), image="img", bound_s=30.0, prep_bound_s=0.2,
+               sleep=lambda s: None)
+    with pytest.raises(RuntimeError, match="preparing create took longer than 0.2 s"):
+        d.run({"ops": pm.ops})
+
+
 def test_start_from_point_copies_every_frozen_disk_under_its_name_and_hands_over_the_lineage():
     fake = FakeCluster([0.0])
     d, rec = driver(fake)

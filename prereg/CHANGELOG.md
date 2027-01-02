@@ -56,6 +56,11 @@ preregistered values, kept by the calibration review below; no run confirmed the
   the held-out runs (#1987 on 0.1.23, [docs/heldout.md](../docs/heldout.md)). No counted result changes: I6c is no
   Stage 1 row's clause, so its two Stage 1 hits (#1987 P on 0.1.19) count for nothing; whether the same cause
   explains them is not checked.
+- `driver/driver.py`: making a trial's disks and pulling its boot image is bounded by `PREP_BOUND_S` (300 s), no
+  longer by B. It is no op under test, and the boot image's pull outlasted 30 s in 28 of 120 trials of exploratory
+  rows #1992 and #2099, each stopped as a harness error before its first op. No verdict changes: a trial that timed
+  out there has no op, and the op bounds (B, plus the grace of a stop) are unchanged. Trials after this change may
+  take their first op later than they would have, never earlier.
 - `driver/driver.py`: an op placed `on: same_as:<m>` is recorded `not_sent` when m was never made. Only #3073 and
   #3140 (calibration, never counted) place that way; no Stage 1 row does.
 - `driver/driver.py`: an ok create records the probe disk's size (`args.disk_bytes`), so I6b's size check judges every trial; before, only a grow recorded it, and Stage 1 histories (no grow) gave I6b's size check nothing to compare. Found by running the mutators on real Stage 1 histories (`report/mutation_real.py`): M13 was never caught there. Stage 1 verdicts are unchanged (their histories have no such field); trials recorded after this change are judged on it.

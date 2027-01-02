@@ -67,6 +67,9 @@ PROBE_DISK = "backsight"         # block name the probe looks for (image/Dockerf
 PROBE_DISK_BYTES = 256 << 20     # the probe's disk log: raw, unmounted
 NET_NAME = "eth0"
 TRIAL_NET = "nt"                 # symbolic network of a trial's machines when the row names none
+# Making a trial's disks and pulling its boot image is not an op under test, so B does not bound it: on GitHub
+# runners the boot image's pull took over 30 s in about 1 trial in 4 of rows #1992 and #2099 (2 January 2027)
+PREP_BOUND_S = 300.0
 CANCEL_WAIT_S = 10.0             # how long a cancelled call may take to end after its client is closed
 MAKES_MACHINE = ("create", "start_from_point", "fork")
 
@@ -129,12 +132,14 @@ def error_status(e: BaseException) -> str | None:
 
 class Driver:
     def __init__(self, client_factory, recorder, *, image: str, bound_s: float = 120.0, workers: int = 1,
-                 probe_env: dict | None = None, echo_at: str | None = None, sleep=time.sleep):
+                 prep_bound_s: float = PREP_BOUND_S, probe_env: dict | None = None, echo_at: str | None = None,
+                 sleep=time.sleep):
         self.new_client = client_factory
         self.client = client_factory()
         self.rec = recorder
         self.image = image
         self.bound_s = float(bound_s)  # B: the checker's liveness bound (prereg/prereg.yaml), kept by the driver
+        self.prep_bound_s = float(prep_bound_s)
         self.workers = workers
         self.probe_env = dict(probe_env or {})
         self.echo_at = echo_at  # host:port of the echo peer as guests reach it
@@ -154,7 +159,7 @@ class Driver:
         for o in ops:
             if o["op"] == "plug":
                 a = o["args"]
-                self._bounded(self.client, self.bound_s, lambda c, a=a: self._disk(
+                self._bounded(self.client, self.prep_bound_s, lambda c, a=a: self._disk(
                     c, a.get("disk_size", 1 << 30), a["disk"], f"backsight-{a['disk']}"))
         i = 0
         while i < len(ops):
@@ -198,10 +203,10 @@ class Driver:
         prep = getattr(self, "_prep_" + o["op"], None)
         if prep is not None:  # making disks and the boot disk is not the op under test, but must not hang the trial
             try:
-                o = {**o, "_prep": self._bounded(client, self.bound_s, lambda c: prep(c, o))}
+                o = {**o, "_prep": self._bounded(client, self.prep_bound_s, lambda c: prep(c, o))}
             except TimeoutError:
                 client = self._renew(client)
-                raise RuntimeError(f"{o['op_id']}: preparing {o['op']} took longer than B ({self.bound_s:g} s)") from None
+                raise RuntimeError(f"{o['op_id']}: preparing {o['op']} took longer than {self.prep_bound_s:g} s") from None
         if barrier is not None:
             barrier.wait()
         self.rec.notify({"signal": "op_start", "op_id": o["op_id"], "op": o["op"],
