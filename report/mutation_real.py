@@ -112,6 +112,13 @@ def run(root: str, per_arm: int, draws: int, only=None) -> dict:
             "misses": misses, "raised": raised, "exploratory_hits_on_bases": flagged}
 
 
+# why a mutator misses on these bases, where that is known; a miss not named here is unexplained
+MISS_REASON = {
+    "M13": "the Stage 1 recordings carry no API size for the probe disk, which I6b's size check compares the guest's "
+           "against: the driver records it at create only since 2 January (driver/driver.py, `disk_bytes`)",
+}
+
+
 def markdown(r: dict) -> str:
     k_app = sum(x["applied"] for x in r["killing"].values())
     k_hit = sum(x["caught"] for x in r["killing"].values())
@@ -127,17 +134,23 @@ def markdown(r: dict) -> str:
              f"Killing mutants caught under their own clause: **{k_hit}/{k_app}**. Equivalent mutants flagged: **{e_flag}/{e_app}**.", "",
              "| mutator | clause | applied | caught under its clause | other clauses seen | raised on real data |",
              "|---|---|---|---|---|---|"]
-    for n, x in r["killing"].items():
+    # by number (M1, M2, ... M24): the JSON sorts its keys as text
+    for n, x in sorted(r["killing"].items(), key=lambda kv: (len(kv[0]), kv[0])):
         other = ", ".join(f"{c} {k}" for c, k in sorted(x["other"].items())) or "-"
         lines.append(f"| {n} | {x['clause']} | {x['applied']} | {x['caught']} | {other} | {x['raised']} |")
     lines += ["", "| equivalent mutator | applied | flagged | clauses | raised on real data |", "|---|---|---|---|---|"]
-    for n, x in r["equivalent"].items():
+    for n, x in sorted(r["equivalent"].items()):
         cl = ", ".join(f"{c} {k}" for c, k in sorted(x["clauses"].items())) or "-"
         lines.append(f"| {n} | {x['applied']} | {x['flagged']} | {cl} | {x['raised']} |")
     none = [n for n, x in {**r["killing"], **r["equivalent"]}.items() if not x["applied"]]
     if none:
         lines += ["", f"No target in any base (the workloads do not exercise it): {', '.join(none)}."]
     if r["misses"]:
+        per = {}
+        for m in r["misses"]:
+            per[m["mutator"]] = per.get(m["mutator"], 0) + 1
+        lines += ["", "Why each mutator misses:"]
+        lines += [f"- {n} ({k} misses): {MISS_REASON.get(n, 'not explained')}" for n, k in sorted(per.items())]
         lines += ["", f"Misses ({len(r['misses'])}; first 20, full list in mutation_real.json):"]
         lines += [f"- {m['mutator']} on {m['row']} seed {m['seed']} draw {m['draw']}: expected "
                   f"{m['clause'] or 'nothing'}, got {', '.join(m['got']) or 'nothing'}" for m in r["misses"][:20]]

@@ -33,24 +33,28 @@ Killing mutants caught under their own clause: **1245/1347**. Equivalent mutants
 
 | equivalent mutator | applied | flagged | clauses | raised on real data |
 |---|---|---|---|---|
-| drop_unflushed | 0 | 0 | - | 0 |
-| reorder_same_at | 39 | 0 | - | 0 |
-| duplicate_events | 99 | 0 | - | 0 |
 | add_k_inflight_heartbeats | 60 | 0 | - | 0 |
+| address_after_remove | 99 | 0 | - | 0 |
+| capture_hibernated | 60 | 0 | - | 0 |
 | delay_within_epsilon | 99 | 0 | - | 0 |
+| drop_unflushed | 0 | 0 | - | 0 |
+| duplicate_events | 99 | 0 | - | 0 |
+| echo_replies_later | 0 | 0 | - | 0 |
+| failed_move_stays | 0 | 0 | - | 0 |
+| frozen_in_hold | 39 | 0 | - | 0 |
 | realtime_within_rtt | 99 | 0 | - | 0 |
+| reorder_same_at | 39 | 0 | - | 0 |
+| resent_parent_draws | 9 | 0 | - | 0 |
+| shrink_recorded_kept | 99 | 0 | - | 0 |
 | suspend_slack | 60 | 0 | - | 0 |
 | timer_edges | 99 | 0 | - | 0 |
 | timer_through_hold | 60 | 0 | - | 0 |
-| failed_move_stays | 0 | 0 | - | 0 |
-| resent_parent_draws | 9 | 0 | - | 0 |
-| echo_replies_later | 0 | 0 | - | 0 |
-| frozen_in_hold | 39 | 0 | - | 0 |
-| capture_hibernated | 60 | 0 | - | 0 |
-| address_after_remove | 99 | 0 | - | 0 |
-| shrink_recorded_kept | 99 | 0 | - | 0 |
 
-No target in any base (the workloads do not exercise it): M4, M5, M14, M19, drop_unflushed, failed_move_stays, echo_replies_later.
+No target in any base (the workloads do not exercise it): M14, M19, M4, M5, drop_unflushed, echo_replies_later, failed_move_stays.
+
+Why each mutator misses:
+- M13 (99 misses): the Stage 1 recordings carry no API size for the probe disk, which I6b's size check compares the guest's against: the driver records it at create only since 2 January (driver/driver.py, `disk_bytes`)
+- M20 (3 misses): not explained
 
 Misses (102; first 20, full list in mutation_real.json):
 - M13 on #2051 seed 94156591782983750 draw 0: expected I6b, got nothing
