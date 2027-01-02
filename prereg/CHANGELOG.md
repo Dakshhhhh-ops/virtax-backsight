@@ -38,6 +38,10 @@ What changed in `prereg/`: one new file, `exploratory.yaml`, marked exploratory 
 What changed in `prereg/`: nothing; this entry records code changed after the Stage 1 trials, so none of it is read as
 tuning. The preregistered checker (`checker.check`) is unchanged since before calibration. The thresholds in `prereg.yaml` are the
 preregistered values, kept by the calibration review below; no run confirmed them on a clean install.
+- `store/recorder.py`: a reopened event stream resumes at `after=<last at> - 1`, not `<last at>`, so events sharing
+  the last position are all asked again (virtax #2176, fixed in 0.1.22, could skip the rest of a position on
+  releases before it); the dedupe drops what was already held. Reconnects are not recorded, so whether one happened
+  in a Stage 1 trial cannot be read from its history; no Stage 1 row's workload restarts the control plane.
 - `driver/driver.py`: every disk the driver makes carries the label `backsight-disk`, and cleanup also removes a
   labelled disk that never got a symbol. A boot disk whose create was given up at B (still pulling its image) was
   left behind, became ready in the next trial and moved that trial's pool use off its baseline: the one I6c hit of

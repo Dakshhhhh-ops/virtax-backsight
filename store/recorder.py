@@ -10,7 +10,8 @@ virtax.Client has the same names):
   client.machine.moving(machine) -> stream of MoveProgress(machine, from_, to, step, round, remaining, held_still, why)
       with step in "preparing" | "copying-memory" | "switching-over" | "done" | "failed" (_types/machine.py)
 Events carry no id of their own, so event_id is built from kind + subject (+ phase change); a reconnect resumes
-with after=<last at>, and the overlap is removed by the (at, event_id) dedupe.
+with after=<last at> - 1 (events can share one `at`, virtax #2176), and the overlap is removed by the (at, event_id)
+dedupe.
 
 Event `state` (the checker's vocabulary, docs/history-schema.md): machine_phase -> its `to` phase (running, paused,
 hibernated, stopped: the SDK's Phase; a phase this SDK does not know comes as its number in text);
@@ -205,8 +206,15 @@ class Recorder:
         t.start()
         self._threads.append(t)
 
+    def resume_after(self):
+        """Where a (re)opened event stream starts: one position before the last one received. Several events can
+        share one `at` (virtax #2176, fixed in 0.1.22: after=<last at> could skip the rest of that position), so the
+        whole last position is asked again and the (at, event_id) dedupe drops what was already held."""
+        return None if self.last_at is None else self.last_at - 1
+
     def follow_events(self, client) -> None:
-        self._follow("recorder-events", lambda: client.cluster.events(after=self.last_at, follow=True), event_record)
+        self._follow("recorder-events", lambda: client.cluster.events(after=self.resume_after(), follow=True),
+                     event_record)
 
     def follow_moving(self, client, machine_id: str) -> None:
         """Moving ends after done/failed, so this stream is not reopened once it has ended by itself."""

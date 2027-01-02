@@ -171,3 +171,15 @@ def test_close_cuts_live_connections_so_next_recorder_gets_records(tmp_path):
     second.close()
     assert [r["seq"] for r in first.records] == [1]
     assert [r["seq"] for r in second.records] == [2]
+
+
+def test_a_reopened_event_stream_asks_the_last_position_again():
+    """virtax #2176: two events at one `at`, the stream breaks after the first; after=<last at> would skip the second."""
+    r = Recorder(clock=lambda: 0.0)
+    assert r.resume_after() is None
+    r.emit(ev(48, "disk_created:d1"))
+    assert r.resume_after() == 47
+    for e in (ev(48, "disk_created:d1"), ev(48, "point_captured:p1")):  # what after=47 sends again
+        r.emit(e)
+    assert [(x["at"], x["event_id"]) for x in r.records if x["src"] == "event"] == \
+        [(48, "disk_created:d1"), (48, "point_captured:p1")]
