@@ -4,21 +4,21 @@ import { C, F, FPS, MONO, SANS, at, enter, ramp } from "../lib";
 import { Capture, Chip, Paper, Sight } from "../parts";
 import ev from "../data/S6.events.json";
 
-/** S6: the public repository (Fork), its Actions (campaign), then the end card held on the sight line. */
+/** S6: the public repository (Fork), the recheck workflow's runs, then the end card held on the sight line. */
 export const S6: React.FC<{ dur: number }> = ({ dur }) => {
   const f = useCurrentFrame();
-  const a = at("s6a"), b = at("s6b");
+  const a = at("s6a"), r = at("s6r"), b = at("s6b");
   const E = (ev as any).events;
   const fork = E.find((x: any) => x.type === "zoom").box;
-  const actionsV = E.filter((x: any) => x.type === "eval")[1].t + 0.6;   // the Actions page is loaded
-  const toActions = b.start + 0.2;                                        // scene time of the cut to Actions
-  const endAt = b.end + 0.5;
+  const actionsV = E.filter((x: any) => x.type === "eval")[1].t + 0.6;   // the recheck workflow page is loaded
+  const toActions = r.start - 0.15;                                       // scene time of the cut to it
+  const endAt = b.start - 0.1;
   const cams = [
     { t: 0, s: 1.0, x: 960, y: 540 },
     { t: a.start + 1.2, s: 1.0, x: 960, y: 540 },
     { t: toActions - 0.2, s: 1.5, x: fork.x + fork.w / 2 - 250, y: fork.y + 120 },
-    { t: toActions, s: 1.6, x: 420, y: 300 },        // Actions: the workflow list, campaign first
-    { t: endAt, s: 1.75, x: 380, y: 280 },
+    { t: toActions, s: 1.45, x: 760, y: 380 },       // recheck: its runs; #1 is the one CHANGELOG cites
+    { t: endAt, s: 1.7, x: 700, y: 420 },
   ];
   const k = ramp(f, endAt, 0.6);
   return (
@@ -28,10 +28,18 @@ export const S6: React.FC<{ dur: number }> = ({ dur }) => {
           {/* highlight boxes sit in page coordinates, inside the camera */}
           <div style={{ position: "absolute", left: fork.x - 8, top: fork.y - 8, width: fork.w + 16, height: fork.h + 16,
             border: `3px solid ${C.accent}`, opacity: f / FPS < toActions ? ramp(f, a.start + 2.4, 0.3) : 0 }} />
-          <div style={{ position: "absolute", left: 18, top: 212, width: 150, height: 34, border: `3px solid ${C.accent}`,
-            opacity: f / FPS >= toActions ? ramp(f, toActions + 0.5, 0.3) : 0 }} />
+          <div style={{ position: "absolute", left: 440, top: 408, width: 1440, height: 72, border: `3px solid ${C.accent}`,
+            opacity: f / FPS >= toActions ? ramp(f, toActions + 0.9, 0.3) : 0 }} />
         </Capture>
-        <Chip x={80} y={980} at={0.3}>github.com · public repository · no sign-in</Chip>
+        {f / FPS < toActions
+          ? <Chip x={80} y={980} at={0.3}>github.com · public repository · no sign-in</Chip>
+          : <Chip x={80} y={980} at={toActions + 0.2}>recheck workflow · run {F.changelog.recheck_run} · no KVM, no secrets</Chip>}
+        {f / FPS >= toActions && (
+          <div style={{ position: "absolute", left: 80, top: 730, padding: "26px 34px", background: C.ink, color: C.paper, ...enter(f, r.start + 0.8, 0.3) }}>
+            <div style={{ font: `600 84px ${MONO}`, lineHeight: 1 }}>{F.changelog.recheck_histories}</div>
+            <div style={{ font: `400 26px ${MONO}`, color: C.dInk2, marginTop: 10 }}>published histories · each gave its committed verdict again</div>
+          </div>
+        )}
       </Sequence>
       {f / FPS >= endAt && (
         <AbsoluteFill style={{ clipPath: `inset(${(1 - k) * 540}px 0 ${(1 - k) * 540}px 0)` }}>

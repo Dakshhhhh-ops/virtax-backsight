@@ -1,7 +1,8 @@
 import React from "react";
-import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
 import { C, F, FPS, INOUT, MONO, SANS, at, enter, lerp, ramp, short } from "../lib";
-import { Chip, Kinetic, Paper } from "../parts";
+import { Capture, Chip, Drift, Kinetic, Paper } from "../parts";
+import ev from "../data/S5b.events.json";
 
 /** S5 (a): nine lanes of real entropy_draw records, the source and its copies from the opening trial. Each lane
  *  starts at its own place in its own sequence; on "the same random numbers" the lanes slide until the one value
@@ -12,11 +13,19 @@ export const S5: React.FC<{ dur: number }> = ({ dur }) => {
   const R = F.replay, L = F.changelog;
   const a = at("s5a"), b = at("s5b"), c = at("s5c"), d = at("s5d");
   const hot = R.i5_shared_samples[0];
-  const alignAt = a.start + (a.end - a.start) * 0.35;
+  const alignAt = a.start + (a.end - a.start) * 0.6;   // on "the same random numbers"
   const k = ramp(f, alignAt, 1.1, INOUT);
   const ledgerAt = b.start + 0.2;
   const out = ramp(f, ledgerAt, 0.6);       // the lanes give way to the ledger
   const colX = 900;
+  const V = F.viewer.S5b;
+  const card = (ev as any).events.find((x: any) => x.type === "zoom");   // the I5 line in the verdict list
+  const v0 = card.t - 2.5;                                               // the page has settled on the violation
+  const viewCams = [                                                      // times relative to ledgerAt
+    { t: 0, s: 1.0, x: 980, y: 440 },                                    // the two copies' circled first draws
+    { t: c.start - ledgerAt, s: 1.0, x: 990, y: 440 },
+    { t: c.start - ledgerAt + 1.4, s: 1.55, x: card.box.x + card.box.w / 2, y: card.box.y + card.box.h / 2 },
+  ];
   const lanes = R.i5_lanes.map((l: any, i: number) => {
     const y = 160 + i * 84;
     const kHot = l.draws.findIndex((x: any) => x.sample === hot);
@@ -54,7 +63,7 @@ export const S5: React.FC<{ dur: number }> = ({ dur }) => {
     return s.replace(/^\d+/, String(n));
   };
   return (
-    <Paper>
+    <Paper><Drift>
       <AbsoluteFill style={{ opacity: 1 - out, transform: `translateX(${-out * 80}px)` }}>
         <Chip x={100} y={60} at={0.2}>run {R.run} · entropy_draw records · the source and its copies</Chip>
         <div style={{ position: "absolute", left: colX + 60, top: 130, width: 1, height: 790 * ramp(f, alignAt + 0.6, 0.6), background: C.accent }} />
@@ -71,14 +80,18 @@ export const S5: React.FC<{ dur: number }> = ({ dur }) => {
             </div>
           ))}
           <div style={{ position: "absolute", left: 1000, top: 110, width: 1, height: 860 * ramp(f, ledgerAt + 0.3, 0.8), background: C.rule2 }} />
-          {/* the viewer's table view of one shared pair goes here once the #3073 sample is on the live site */}
-          <div style={{ position: "absolute", left: 1070, top: 250, width: 740, padding: 40, border: `2px dashed ${C.crit}`, ...enter(f, ledgerAt + 0.8) }}>
-            <div style={{ font: `500 22px ${MONO}`, color: C.crit, letterSpacing: ".08em" }}>PLACEHOLDER</div>
-            <div style={{ font: `600 34px/1.3 ${SANS}`, marginTop: 14 }}>History viewer, table view: the copy's draw beside the source's, same sample, own seq.</div>
-            <div style={{ font: `400 22px/1.5 ${MONO}`, color: C.ink2, marginTop: 18 }}>Captured once the #3073 calibration sample is on the live viewer.</div>
-          </div>
+          {/* the live viewer on the I5 violation of a #3073 calibration trial on the same release (capture S5b) */}
+          <AbsoluteFill style={{ clipPath: "inset(110px 40px 110px 1040px)", opacity: ramp(f, ledgerAt + 0.6, 0.4) }}>
+            <Sequence from={Math.round(ledgerAt * FPS)} layout="none">
+              <AbsoluteFill style={{ transform: "translateX(500px)" }}>
+                <Capture src="captures/S5b.mp4" cams={viewCams} segs={[[0, v0]]} dur={dur - ledgerAt} />
+              </AbsoluteFill>
+            </Sequence>
+          </AbsoluteFill>
+          <div style={{ position: "absolute", left: 1040, top: 110, width: 840, height: 860, border: `1px solid ${C.rule2}`, pointerEvents: "none" }} />
+          <Chip x={1060} y={990} at={ledgerAt + 0.9}>live viewer · {V.row} {V.arm} · {V.release} · {V.clause}</Chip>
         </AbsoluteFill>
       )}
-    </Paper>
+    </Drift></Paper>
   );
 };

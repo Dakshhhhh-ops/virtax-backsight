@@ -76,7 +76,7 @@ def worst_clock_trial():
               for r in recs[i0 - 20:i0 + 60]]
     return {"i5_lanes": lanes, "stream": stream, "i5_shared_samples": shared,
             "seed": seed, "run": RUN, "release": "0.1.27", "row": "3073",
-            "point": next(r["point"] for r in ops if r["op"] == "capture"),"seed": seed, "run": RUN, "release": "0.1.27", "row": "3073",
+            "point": next(r["point"] for r in ops if r["op"] == "capture"),
             "worst_offset_s": off, "worst_record": rid, "machine": bad["machine"], "lineage": bad["lineage"],
             "clock_after_settle": [[round(t - settled, 3), round(d, 6)] for t, d in clock[::50]],
             "ops": [{"op": r["op"], "machine": r["machine"], "lineage": r["args"].get("lineage"),
@@ -88,7 +88,8 @@ def worst_clock_trial():
 def changelog():
     """The two incomplete fixes, as the calibration review states them (numbers only)."""
     t = (ROOT / "prereg/CHANGELOG.md").read_text()
-    top = " ".join(t.split("\n## ", 2)[1].split())  # unwrap lines
+    secs = t.split("\n## ")
+    top = " ".join(next(x for x in secs if "calibration review of I5" in x.splitlines()[0]).split())  # unwrap lines
     g = lambda pat: re.search(pat, top).group(1)
     return {"i5_copies_shared": g(r"On 0\.1\.27, (\d+) of \d+ copies"),
             "i5_copies_total": g(r"On 0\.1\.27, \d+ of (\d+) copies"),
@@ -100,7 +101,9 @@ def changelog():
             "i1b_created_ms": g(r"created machines lag (\d+ to \d+) ms"),
             "i1b_jitter_ms": g(r"more than ([\d.]+) ms from"),
             "i1b_corr": g(r"correlation ([\d.]+) over (?:\d+) copies"),
-            "verdicts_reproduce": g(r"all (\d+) calibration\s+verdicts reproduce")}
+            "verdicts_reproduce": g(r"all (\d+) calibration\s+verdicts reproduce"),
+            "recheck_histories": re.search(r"verified all (\d+) published histories", " ".join(t.split())).group(1),
+            "recheck_run": re.search(r"recheck workflow \(run (\d+)\) verified", " ".join(t.split())).group(1)}
 
 
 def baseline():
@@ -115,9 +118,12 @@ def baseline():
     flat = " ".join(t.split())
     m = re.search(r"(\d+) trials flagged, (\d+) of them while every API answer was ok; for (\d+) of the (\d+) bugs flagged", flat)
     total, silent, bugs_silent, bugs = map(int, m.groups())
-    flagged = [r for r in rows if r["flagged"]]
+    flagged = [r for r in rows if r["flagged"] and r["arm"] != "F"]  # the releases that have the bug
     assert sum(r["flagged"] for r in flagged) == total and sum(r["silent"] for r in flagged) == silent
-    return {"rows": flagged, "flagged": total, "silent": silent, "bugs_all_silent": bugs_silent, "bugs_flagged": bugs}
+    m2 = re.search(r"Without (#\d+), whose fixed release fires too: (\d+) of (\d+) flagged trials silent", flat)
+    # the bug the baseline names: the detected Stage 1 row where the API reported no error at all
+    hero = next(r for r in rows if r["arm"] == "P" and r["flagged"] == r["valid"] and r["api_error"] == 0)
+    return {"rows": flagged, "hero": hero, "flagged": total, "wo_row": m2.group(1), "wo_silent": int(m2.group(2)), "wo_flagged": int(m2.group(3)), "silent": silent, "bugs_all_silent": bugs_silent, "bugs_flagged": bugs}
 
 
 def s1_sentence(s1t):
@@ -131,9 +137,25 @@ def s1_sentence(s1t):
     return {"final": True, "k": k, "n": n, "caption": f"Stage 1: {k} of {n} bugs detected, after Holm."}
 
 
+def viewer_samples():
+    """The live viewer samples the captures open (shots.json): row, arm, release, seed, violation index."""
+    out = {}
+    for sh in json.loads((ROOT / "video/shots.json").read_text())["shots"]:
+        for st in sh["steps"]:
+            m = re.search(r"viewer\.html#s=real-(\d+)-(\w+)-([\d.]+)-(\d+)(?:&x=(\d+))?", st.get("goto", ""))
+            if m:
+                row, arm, rel, seed, x = m.groups()
+                assert (ROOT / f"results/samples/{row}-{arm}-{rel}-{seed}.jsonl.gz").exists() or \
+                    (ROOT / f"results/raw/{row}/{arm}/{rel}/{seed}.jsonl.gz").exists(), "no such sample " + m.group(0)
+                v = json.loads((ROOT / f"results/samples/{row}-{arm}-{rel}-{seed}.verdict.json").read_text())["violations"]
+                out[sh["id"]] = {"row": "#" + row, "arm": arm, "release": rel, "seed": seed, "x": int(x or 0),
+                                 "clause": v[int(x or 0)]["clause"]}
+    return out
+
+
 if __name__ == "__main__":
     facts = {"mutation": mutation(), "s1": s1(), "changelog": changelog(), "replay": worst_clock_trial(),
-             "baseline": baseline()}
+             "baseline": baseline(), "viewer": viewer_samples()}
     facts["s1_sentence"] = s1_sentence(facts["s1"])
     # self-check: the film's two headline claims still match the repo
     assert facts["mutation"]["killing_caught"] == facts["mutation"]["killing_applied"]

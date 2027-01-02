@@ -23,7 +23,7 @@ export const S3: React.FC<{ dur: number }> = ({ dur }) => {
     { t: cutAt - 0.01, s: 1.42, x: 820, y: 500 },               // a slow drift while it runs
     { t: cutAt, s: 1.3, x: 820, y: 520 },
     { t: cutAt + 0.6, s: 1.3, x: 820, y: 520 },
-    { t: cutAt + 1.2, s: 1.75, x: 760, y: 540 },                // punch-in on the result line
+    { t: cutAt + 1.2, s: 1.75, x: 760, y: 480 },                // punch-in on the result line, heading clear of the chip
   ];
   const countK = ramp(f, e.start + 0.2, 1.2);
   return (

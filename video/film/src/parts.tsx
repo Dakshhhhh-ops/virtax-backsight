@@ -65,6 +65,12 @@ export const Kinetic: React.FC<{ text: string; x: number; y: number; at: number;
     );
   };
 
+/** the film's texture of life: content drifts 0.25 %/s toward the viewer, so a held frame is never frozen */
+export const Drift: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const f = useCurrentFrame();
+  return <AbsoluteFill style={{ transform: `scale(${1 + 0.0025 * (f / FPS)})`, transformOrigin: "50% 50%" }}>{children}</AbsoluteFill>;
+};
+
 export type Cam = { t: number; s: number; x: number; y: number };
 /** interpolate a camera (scale s, focus x,y in source px) through keyframes, INOUT between them */
 export const camAt = (cams: Cam[], t: number) => {
@@ -88,8 +94,9 @@ export const camStyle = (c: Cam): React.CSSProperties => ({
 export const Capture: React.FC<{ src: string; cams: Cam[]; segs: [number, number][]; dur: number; children?: React.ReactNode }> =
   ({ src, cams, segs, dur, children }) => {
     const f = useCurrentFrame();
-    const c = camAt(cams, f / FPS);
-    const blur = Math.min(2.5, Math.abs(camAt(cams, (f + 1) / FPS).s - c.s) * 50);
+    const c0 = camAt(cams, f / FPS);
+    const c = { ...c0, s: c0.s * (1 + 0.0025 * (f / FPS)) };   // the same slow drift as <Drift>
+    const blur = Math.min(2.5, Math.abs(camAt(cams, (f + 1) / FPS).s - c0.s) * 50);
     return (
       <AbsoluteFill style={{ overflow: "hidden", background: C.paper }}>
         <div style={{ ...camStyle(c), filter: blur > 0.3 ? `blur(${blur}px)` : undefined }}>

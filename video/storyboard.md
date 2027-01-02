@@ -41,10 +41,10 @@ never speed the voice more than 5 %.
 |---|---|---|---|---|
 | S1 | Terminal replay of recorded records (dark) | Locked-off slow push, type-on, gauge | Sight line #1 | 8 copies, −0.302748 s, the `−0.2999…` clock readings, run 53165732850, release 0.1.27 |
 | S2 | Site FIG. 2 pipeline; record stream; dark text panel | Lateral track; vertical scroll | Cut on action | none |
-| S3 | Live run page, the mutation test running | Static cursor-led, then punch-in crop | Sight line #2 | 20 classes, 12 classes, 1200/1200, 0/687, run seconds (page value) |
-| S4 | Live results table (Stage 1); live viewer on one violation | Pull-back reveal; cursor-led follow | Match cut (lane) | 4 bugs, 50 + 50 trials, 10-trial blocks, S1 result (build time) |
-| S5 | Bespoke lane visual of real draws; ledger; viewer table view | Horizontal lane slide/align; still camera with count-ups | Sight line #3 | #2980, 30 of 58, 8 of 10, 2 to 6, 108 of 111 |
-| S6 | Live GitHub repo page; end card | Settle | end | none (URLs only) |
+| S3 | Live run page, the mutation test running | Static cursor-led, then punch-in crop | Sight line #2 | killing / equivalent classes and counts from results/tables/mutation_score.json (1440/1440, 0/927 on 2 Jan), run seconds (page value) |
+| S4 | Live results table (Stage 1); API-baseline tiles; live viewer on a Stage 1 violation (#2051 I6a) | Pull-back reveal; tiles fill (camera still); cursor-led follow | Match cut (lane) | 4 bugs, 50 + 50 trials, Stage 1 result 3 of 4 (s1.md), 167 of 244 silent, 110 of 187 without #2980, #2447 50/50 with 0 API errors |
+| S5 | Bespoke lane visual of real draws; ledger beside the live viewer on a #3073 I5 violation | Horizontal lane slide/align; still ledger with count-ups while the viewer panel pans then punches in | Sight line #3 | #2980, 30 of 58, 8 of 10, 2 to 6, 108 of 111 |
+| S6 | Live GitHub repo page; recheck workflow runs; end card | Push to Fork, cut to recheck, settle | end | 500 published histories rechecked (CHANGELOG) |
 
 Checks: no screen appears twice (run page, results page, viewer, FIG. 2, repo page each once); no number appears in
 two scenes (the 0.3 s clock is S1 only, S5 names it in words with no number; the copy count appears in S1 only, S5's
@@ -55,7 +55,9 @@ evidence list (S5), instruction (S6).
 ## Proof and trust beats used
 - The refusal: S1, a "fixed" release caught by the guest's own clock.
 - One artefact carried through: the opening trial (seed 17599992050975176093) is also S5's nine lanes.
-- Provenance on every take: replay chip (S1), "real time" (S3), placeholder chips (S4, S5) until replaced.
+- Provenance on every take: replay chip (S1), "real time" and the labelled cut (S3), live-site / live-viewer chips naming
+  the sample (S4, S5), the recheck run id (S6). No placeholders remain (2 Jan: Stage 1 complete, real samples live).
+- "Why not just check the API?": S4's baseline tiles (results/tables/baseline.md).
 - Misses in the same layout as wins: S4 keeps non-separating rows in the table with their reason.
 - "Why not just ask the model?" does not apply (no model in the product).
 

@@ -56,14 +56,14 @@
  {
   "scene": "S3",
   "id": "s3b",
-  "caption": "Twenty kinds of corrupted history, where it must name the right clause.",
-  "spoken": "Twenty kinds of corrupted history, where it must name the right clause."
+  "caption": "{MUT_B}",
+  "spoken": "{MUT_B}"
  },
  {
   "scene": "S3",
   "id": "s3c",
-  "caption": "Twelve kinds of behaviour that look wrong but are legal, where it must stay quiet.",
-  "spoken": "Twelve kinds of behaviour that look wrong but are legal, where it must stay quiet."
+  "caption": "{MUT_C}",
+  "spoken": "{MUT_C}"
  },
  {
   "scene": "S3",
@@ -74,8 +74,8 @@
  {
   "scene": "S3",
   "id": "s3e",
-  "caption": "Every killing mutant caught: 1200 of 1200. Not one false alarm in 687.",
-  "spoken": "Every killing mutant caught: twelve hundred of twelve hundred. Not one false alarm in six hundred and eighty-seven."
+  "caption": "{MUT_E}",
+  "spoken": "{MUT_E}"
  },
  {
   "scene": "S4",
@@ -98,8 +98,8 @@
  {
   "scene": "S4",
   "id": "s4d",
-  "caption": "Its own clause has to fire more often before the fix: one-sided Fisher exact, Holm-corrected.",
-  "spoken": "Its own clause has to fire more often before the fix: one-sided Fisher exact, Holm corrected."
+  "caption": "Its clause must fire more often before the fix: one-sided Fisher exact, Holm-corrected.",
+  "spoken": "Its clause must fire more often before the fix: one-sided Fisher exact, Holm corrected."
  },
  {
   "scene": "S4",
@@ -128,27 +128,21 @@
  {
   "scene": "S4",
   "id": "s4i",
-  "caption": "Every verdict points at its records. Open one, and the viewer lands on the operation that broke the rule.",
-  "spoken": "Every verdict points at its records. Open one, and the viewer lands on the operation that broke the rule."
- },
- {
-  "scene": "S4",
-  "id": "s4j",
-  "caption": "One row was expected not to separate. Its fix was incomplete.",
-  "spoken": "One row was expected not to separate. Its fix was incomplete."
+  "caption": "Every verdict points at its records: the viewer opens on the operation that broke the rule.",
+  "spoken": "Every verdict points at its records: the viewer opens on the operation that broke the rule."
  },
  {
   "scene": "S5",
   "id": "s5a",
-  "caption": "That row is #2980: copies started from one point drawing the same random numbers.",
-  "spoken": "That row is twenty-nine eighty: copies started from one point, drawing the same random numbers."
+  "caption": "One row was expected not to separate: #2980, copies from one point drawing the same random numbers.",
+  "spoken": "One row was expected not to separate: twenty-nine eighty, copies from one point, drawing the same random numbers."
  },
  {
   "scene": "S5",
   "id": "s5b",
   "caption": "On the fixing release, 30 of 58 copies still did, in 8 of 10 trials.",
   "spoken": "On the fixing release, thirty of fifty-eight copies still did, in eight of ten trials.",
-  "pauseBefore": 1.4
+  "pauseBefore": 0.9
  },
  {
   "scene": "S5",
@@ -171,8 +165,14 @@
  {
   "scene": "S6",
   "id": "s6a",
-  "caption": "None of this needs a lab. It runs on free GitHub runners with nested KVM.",
-  "spoken": "None of this needs a lab. It runs on free GitHub runners, with nested K V M."
+  "caption": "It all runs on free GitHub runners with nested KVM.",
+  "spoken": "It all runs on free GitHub runners, with nested K V M."
+ },
+ {
+  "scene": "S6",
+  "id": "s6r",
+  "caption": "{RECHECK}",
+  "spoken": "{RECHECK}"
  },
  {
   "scene": "S6",

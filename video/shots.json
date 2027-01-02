@@ -70,7 +70,7 @@
    "id": "S4b",
    "steps": [
     {
-     "goto": "viewer.html#s=real-2058-P-0.1.20-13275012211763023420-r53160528295"
+     "goto": "viewer.html#s=real-2051-P-0.1.20-8951486411584636539"
     },
     {
      "waitFor": ".vlist li button",
@@ -97,6 +97,36 @@
    ]
   },
   {
+   "id": "S5b",
+   "steps": [
+    {
+     "goto": "viewer.html#s=real-3073-CAL-0.1.27-9970033189291836885&x=1502"
+    },
+    {
+     "waitFor": ".vlist li",
+     "timeout": 180000
+    },
+    {
+     "eval": "window.__cursor && window.__cursor.move(1880,1060,0)"
+    },
+    {
+     "hold": 2500
+    },
+    {
+     "eval": "[...document.querySelectorAll('.vlist li')].find(li => /share their first getrandom/.test(li.textContent))?.scrollIntoView({block:'start'})"
+    },
+    {
+     "hold": 1500
+    },
+    {
+     "zoom": ".vlist li:has-text('share their first getrandom') >> nth=0"
+    },
+    {
+     "hold": 8000
+    }
+   ]
+  },
+  {
    "id": "S6",
    "steps": [
     {
@@ -115,7 +145,7 @@
      "hold": 1000
     },
     {
-     "goto": "https://github.com/Dakshhhhh-ops/virtax-backsight/actions"
+     "goto": "https://github.com/Dakshhhhh-ops/virtax-backsight/actions/workflows/recheck.yml"
     },
     {
      "eval": "window.__cursor && window.__cursor.move(1880,1060,0)"
