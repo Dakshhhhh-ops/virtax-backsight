@@ -1,0 +1,98 @@
+# Findings, bug by bug
+
+This page covers each virtax bug Backsight ran: what it saw and why the checker flagged it. The design and clauses are in [README.md](../README.md) and [method.md](method.md), and the known weaknesses are in [limits.md](limits.md). Every count below comes from the file cited with it.
+
+## Stage 1 rows
+
+### #2051: a machine hibernated right after an in-use disk was unplugged never wakes
+
+- Issue: [boxd-sh/virtax#2051](https://github.com/boxd-sh/virtax/issues/2051). P 0.1.20, F 0.1.22. The 0.1.21 notes say the issue stays open for waking (`prereg/ground_truth.yaml`).
+- Workload: `driver/workloads/r2051.py`. Unplug a disk while a file on it is open, hibernate, then wake.
+- Clause: I6a. Every operation must be answered within its bound and, once accepted, must reach its terminal state.
+- Counts: 50/50 flagged on P and 0/50 on F, Holm p 3.965e-29 ([s1.md](../results/tables/s1.md)). The block-level Holm p is 0.016 ([blocks.md](../results/tables/blocks.md)).
+- Detail (`results/raw/2051/P/0.1.20/11564172973757642915.verdict.json`): `wake not acked within its bound (30 s)`.
+- API alone: the API reported an error in 50 of 50 P trials and 0 of 50 F trials ([baseline.md](../results/tables/baseline.md)), so an API-only harness would also tell these releases apart.
+- Shrunk core: create with a data disk, unplug it while a file on it is open, hibernate, wake. Those 4 ops were already minimal, and the core fired in 10 of 10 fresh trials (`results/shrink/shrink-2051-P-0.1.20-11564172973757642915/report.json`).
+- Caveats: the driver's own deadline is what detects this bug. The driver gives up at the wake's bound and records `error:timeout`, and I6a fails on that record ([method.md](method.md), I6a). The guest adds nothing here that the timeout does not already show. The clean F arm is partly by construction, because the checker's false-alarm fixes were tuned on this F release ([limits.md](limits.md), section 1). On held-out fixed releases, I6a fired 0 of 20 times on 0.1.23 and 0 of 20 on 0.1.29 ([heldout.md](../results/tables/heldout.md)).
+
+### #2447: the guest's monotonic clock runs on during a pause, but not during a hibernation
+
+- Issue: [boxd-sh/virtax#2447](https://github.com/boxd-sh/virtax/issues/2447). P 0.1.24, F 0.1.25. The 0.1.24 release notes list this bug under "Known limits", and 0.1.25 fixes it (`prereg/ground_truth.yaml`, `P_evidence`).
+- Workload: `driver/workloads/r2447.py`. Pause and hibernate one probe machine, then compare how far its monotonic clock advanced.
+- Clause: I1c. Across a suspension, the guest's monotonic clock may advance by at most one sample period plus `epsilon_t`. It may also advance by the time the guest could run after the resume or wake was asked.
+- Counts: 50/50 on P and 0/50 on F, Holm p 3.965e-29 ([s1.md](../results/tables/s1.md)). The block-level Holm p is 0.016 ([blocks.md](../results/tables/blocks.md)).
+- Detail (`results/raw/2447/P/0.1.24/10038783008301595578.verdict.json`): `guest clock ran 16.718131 s across a suspension (allowed 0.033182 s)`.
+- API alone: no API errors in any of the 50 P trials, so every detection came from the guest alone ([baseline.md](../results/tables/baseline.md)).
+- Shrunk core: create, pause (14.5 s), resume. The schedule shrank from 9 ops to 3, and the core fired in 10 of 10 fresh trials (`results/shrink/shrink-2447-P-0.1.24-13993297089882725878/`).
+- Caveats: P's own release notes already name this bug, so the row shows that Backsight sees a documented fault, not an unknown one. On the #2051 wakes the allowance was about 0.4 s, so a clock that runs on through only part of a short suspension could hide under it ([limits.md](limits.md), I1c). The F-arm tuning caveat of #2051 applies here too. On held-out 0.1.29, I1c fired 0 of 20 times ([heldout.md](../results/tables/heldout.md)).
+
+### #1987: a capture can become ready with memory newer than its disk
+
+- Issue: [boxd-sh/virtax#1987](https://github.com/boxd-sh/virtax/issues/1987). P 0.1.19, F 0.1.20.
+- Workload: `driver/workloads/r1987.py`. Capture a running writer with capture retry, force-stop it, then start a machine from the point.
+- Clause: I3c. A point's disk must hold every write up to the last flushed sequence number recorded in its memory.
+- Counts: 31/50 on P and 0/50 on F, Holm p 9.169e-13 ([s1.md](../results/tables/s1.md)). The five P blocks flagged 0/10, 10/10, 10/10, 1/10 and 10/10, and the block-level Holm p is 0.048 ([blocks.md](../results/tables/blocks.md)).
+- Detail (`results/raw/1987/P/0.1.19/10038783008301595578.verdict.json`): `disk prefix 1925 older than memory m_s 1935`.
+- API alone: the API reported errors in 17 P trials and 0 F trials, and 30 of the 31 detections had no API error ([baseline.md](../results/tables/baseline.md)). The 17 errors are failed creates: those trials started with the pool still full from an earlier trial in the same block, so the errors do not come from this bug ([README.md](../README.md)).
+- Shrunk core: none. The schedule has about 120 captures, and ddmin did not finish inside GitHub's step limit ([method.md](method.md), section 9).
+- Caveats: trials within a block are not independent. Leaving out the 15 P trials that started with the pool above `delta_pool` gives 31/35 on P against 0/50 on F ([blocks.md](../results/tables/blocks.md)). Because the workload captures back to back, I1d judges almost none of its timers ([limits.md](limits.md)). On held-out releases, I3c fired 0 of 18 times on 0.1.23 and 0 of 19 on 0.1.29, while I1b fired on restarted copies ([heldout.md](../results/tables/heldout.md)).
+
+### #2980: the first random number after a wake can be the same in two machines woken from one point
+
+- Issue: [boxd-sh/virtax#2980](https://github.com/boxd-sh/virtax/issues/2980). P 0.1.26, F 0.1.27.
+- Workload: `driver/workloads/r2980.py`. Make one capture, then start two or three machines from that point at once.
+- Clause: I5. No two machines started from one point may share their hook entropy sample or their first own `getrandom()` draw.
+- Counts: 47/50 on P and 45/50 on F, Holm p 0.3575 ([s1.md](../results/tables/s1.md)). The row does not separate at trial level, and the block-level p is 0.22 ([blocks.md](../results/tables/blocks.md)).
+- Detail, from the fixed release (`results/raw/2980/F/0.1.27/10038783008301595578.verdict.json`): `machines mch_41f5c1b7698506af9259 and mch_5bb849c5cee5ad6028ce from point pnt_0632bbe1dcb5f77e1204 share their first getrandom draw`.
+- API alone: no API errors on either arm, so every detection on both arms came from the guest alone ([baseline.md](../results/tables/baseline.md)).
+- Shrunk core: none.
+- Caveats: calibration had already shown I5 firing on 0.1.27, and the preregistered rule picked the row anyway ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md)). I5 sees only kernel randomness, and only each copy's first draw ([limits.md](limits.md)). The hits on the F arm are the finding under "Shared first draws on 0.1.27" below.
+
+## Exploratory rows (after Stage 1, never counted)
+
+### #3052: a capture asked while a disk waits for pool room holds the machine still for 30 s
+
+- Issue: [boxd-sh/virtax#3052](https://github.com/boxd-sh/virtax/issues/3052). P 0.1.26, F 0.1.27 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r3052.py`. A guest `dd` fills a small pool until its disk waits for room. A capture is asked without waiting for it, and its point is removed after 60 s.
+- Clause: I6d. A machine in phase `running` that is not held by design must not go more than `tau_frozen` (5 s) without a heartbeat.
+- Counts: 9/9 on 0.1.26 and 0/9 on 0.1.27. The trial-level p is 2.1e-05, and the block-level p can be no smaller than 0.5. No Stage 1 clause fired ([exploratory.md](../results/tables/exploratory.md)).
+- Detail (`results/exploratory/3052/CAL/0.1.26/11812570524597564807.verdict.json`): `mch_f6f9dccba17cc1b958ab silent 30.033 s of running, unheld time between two heartbeats 30.033 s apart`.
+- API alone: not measured, because `baseline.md` covers only ground-truth rows.
+- Caveats: each arm is one block on one runner, so the trial-level p is nominal. The committed `n_per_arm` is 30, and more blocks are needed. `tau_frozen` was chosen after seeing data. I6d reads arrival times, so a lost heartbeat or a dead probe looks like a frozen guest ([limits.md](limits.md)).
+
+### #246: capturing a hibernated machine doesn't wake it (a documented promise)
+
+- Source: [boxd-sh/virtax pull request #246](https://github.com/boxd-sh/virtax/pull/246) (merged 2026-12-01) and docs.virtax.dev points.md: "Capturing a hibernated machine doesn't wake it." No bug is known, so the row has no P or F and runs as arm A0 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r246.py`. Hibernate, capture, start from that point, capture again, and wake 20 s after the last capture.
+- Clauses: I6e says a hibernated machine sends no heartbeat and no `running` event until its next op that is not a capture. I6f says no two machines hold one address.
+- Counts: I6e fired 0 of 5 times on 0.1.29, for a rate of at most 0.451 ([exploratory.md](../results/tables/exploratory.md)). I6f was silent in all 5 ([limits.md](limits.md)). The Stage 1 clause I2b fired in all 5 (`results/exploratory/246/A0/0.1.29/`).
+- Detail, I2b (`results/exploratory/246/A0/0.1.29/11812570524597564807.verdict.json`): `cut g* in (780800, 780800) outside window [772096, 772608]`.
+- API alone: not measured.
+- Caveats: the I2b hits are false violations. A point of a hibernated machine is ready at once, the copy takes its first-read hook 73 to 83 ms after it starts, and the parent's next report was sent before the hibernation. As a result the copy's read lands above the window even though the cut is the hibernated state. In 3 of the 5 trials, the woken parent reports the same value next to the copy's read ([limits.md](limits.md), I2b). No Stage 1 or held-out trial has an I2b hit.
+
+### #2869: a shrink is recorded at the size asked while the guest keeps all its memory
+
+- Issue: [boxd-sh/virtax#2869](https://github.com/boxd-sh/virtax/issues/2869). P 0.1.25, F 0.1.26, and the same 0.1.26 line also fixes #2849 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r2869.py`. Create 1,280 MiB with no `most`, fill `/dev/shm`, resize to 256 MiB, and read the record 35 s after the answer.
+- Clause: I6g. After a settled resize, the guest's `MemTotal` must be at most the memory the API records.
+- Counts: not run on either arm ([exploratory.md](../results/tables/exploratory.md)), so there is no detail and no API comparison.
+- Caveats: the clause and the 35 s read were written with the issue's figures in view, and I6g can only see a record that is too small ([limits.md](limits.md)).
+
+## Beyond the rows: behaviour left after the fixes
+
+### Shared first draws on 0.1.27 (I5)
+
+- Context: #2980's fix shipped in 0.1.27. The evidence comes from #3073 calibration on 0.1.27 (`driver/workloads/r3073.py`) and from the #2980 Stage 1 F arm.
+- Counts: I5 fired in 10 of 10 #3073 calibration trials ([prereg/CHANGELOG.md](../prereg/CHANGELOG.md); verdicts under `results/raw/3073/CAL/0.1.27/`) and in 45 of 50 #2980 F trials ([s1.md](../results/tables/s1.md)). 115 of 126 copies shared draws on 0.1.27, against 114 of 126 on 0.1.26. Dated from the copy's own clock, every shared draw was taken 88 to 331 ms before the start was acked ([CHANGELOG.md](../prereg/CHANGELOG.md)).
+- Detail (`results/raw/3073/CAL/0.1.27/11812570524597564807.verdict.json`): `machines mch_7ff83f468bd41519c755 and mch_bcad3d9b619ef71a140f from point pnt_acf3b091dde9b9e7bf0f share their first getrandom draw`.
+- API alone: no API errors in any of those 10 calibration trials or in the 50 F trials ([baseline.md](../results/tables/baseline.md)).
+- Caveats: the copies' hook samples all differ, so the guest does reseed, only after the shared draws. I5 drops only draws with the source's exact (boot, seq, mono), which are resends. The CHANGELOG corrects three details of its first write-up. This was seen only on GitHub runners; other hardware was not measured.
+
+### Restored wall clock left behind (I1b)
+
+- Context: virtax documents that an `oci` machine started from a point "sets the clock" (docs.virtax.dev points.md, quoted in [method.md](method.md), I1b).
+- Clause: I1b. After things settle, the guest's `CLOCK_REALTIME` must be within `epsilon_rt` (0.05 s) of the host service's receive time, plus half the round trip.
+- Counts: I1b fired in 10 of 10 #3073 calibration trials on 0.1.27 (counted from the verdicts under `results/raw/3073/CAL/0.1.27/`). In calibration, machines started from a point lagged by 17 to 300 ms, up to 74 ms on 0.1.26 and 56 to 83 ms on 0.1.19. Created machines lagged by 7 to 45 ms. Each machine kept one constant offset for the whole settled window, while `rtt` was 1.2 to 1.6 ms ([CHANGELOG.md](../prereg/CHANGELOG.md)). I1b also fired on held-out 0.1.23 and 0.1.29 ([heldout.md](../results/tables/heldout.md)).
+- Detail (`results/raw/3073/CAL/0.1.27/17599992050975176093.verdict.json`): `realtime off by 0.302748 s from the host service's receive time`.
+- API alone: no API errors in those 10 trials ([baseline.md](../results/tables/baseline.md)).
+- Caveats: I1b assumes a single clock domain and judges only a few ms of each trial after the settle ([limits.md](limits.md)). On a woken machine, I1b holds virtax to more than its docs promise ([method.md](method.md)). No virtax issue for this behaviour is recorded in the repo.

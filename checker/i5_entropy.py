@@ -29,17 +29,23 @@ def _origin(ix, m, t):
     return org[-1] if org and org[-1].get("point") is not None else None
 
 
-def _firsts(ix, recs):
-    first = {}
+def by_origin(ix, recs):
+    """{(m, origin op id): (point, [m's records of recs since that origin, in recs' order])}, skipping records with
+    no origin that names a point."""
+    runs = {}
     for r in recs:
         m = r.get("machine")
         o = _origin(ix, m, r["rt"])
         if o is not None:
-            first.setdefault((m, o["id"]), (o["point"], r))
-    return first
+            runs.setdefault((m, o["id"]), (o["point"], []))[1].append(r)
+    return runs
 
 
-def _own_draws(ix):
+def _firsts(ix, recs):
+    return {k: (P, rs[0]) for k, (P, rs) in by_origin(ix, recs).items()}
+
+
+def own_draws(ix):
     holders = defaultdict(set)
     for r in ix.probe["entropy_draw"]:
         holders[(r.get("boot"), r.get("seq"), r.get("mono"))].add(r.get("machine"))
@@ -64,7 +70,7 @@ def _collisions(first, what):
 
 def i5(ix):
     return (_collisions(_firsts(ix, ix.probe["entropy"]), "getrandom bytes in their hook")
-            + _collisions(_firsts(ix, _own_draws(ix)), "their first getrandom draw"))
+            + _collisions(_firsts(ix, own_draws(ix)), "their first getrandom draw"))
 
 
 CLAUSES = [i5]

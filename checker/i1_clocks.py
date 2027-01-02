@@ -67,44 +67,46 @@ def i1a(ix):
     return out
 
 
-def i1b(ix):
+def i1b_margins(ix):
+    """(error s, allowance s, sample) for every clock sample I1b judges; I1b fires when error > allowance."""
     eps = float(ix.p["epsilon_rt"])
-    out = []
     for r in ix.probe["clock"]:
         h = r.get("host_rt", r["rt"])
-        if not ix.settled(h):
-            continue
-        err = abs(r["real"] / NS - h)
-        if err > eps + r.get("rtt", 0) / NS / 2:
-            out.append(V("I1b", [r], f"realtime off by {err:.6f} s from the host service's receive time"))
-    return out
+        if ix.settled(h):
+            yield abs(r["real"] / NS - h), eps + r.get("rtt", 0) / NS / 2, r
+
+
+def i1b(ix):
+    return [V("I1b", [r], f"realtime off by {err:.6f} s from the host service's receive time")
+            for err, allowed, r in i1b_margins(ix) if err > allowed]
 
 
 def _suspension_instants(ix, machine):
-    """(u, w) pairs: an instant u at which virtax has reported the machine suspended, and the earliest host time w at
-    which its guest can run again."""
+    """(u, w, kind) triples: an instant u at which virtax has reported the machine suspended, the earliest host time w
+    at which its guest can run again, and the op that suspended it (pause, hibernate, move or back)."""
     out = []
     for o in ix.ops_on[machine]:
         if o["op"] not in ("pause", "hibernate") or not ok(o):
             continue
         w = ix.next_op_t(o)
         if (o.get("args") or {}).get("wait", True) is not False and o.get("t_ack") is not None:
-            out.append((o["t_ack"], w))
+            out.append((o["t_ack"], w, o["op"]))
         else:
             e = ix.terminal_record(o)
             if e is not None and e.get("state") in ("paused", "hibernated") and e["rt"] < w:
-                out.append((e["rt"], w))
+                out.append((e["rt"], w, o["op"]))
     moves = [o for o in ix.ops_on[machine] if o["op"] in ("move", "back")]
     for st in ix.moving_on[machine]:
         if st.get("step") == "SWITCHING_OVER":
-            asked = [o["t_req"] for o in moves if o["t_req"] <= st["rt"]]
-            out.append((st["rt"], asked[-1] if asked else st["rt"]))
+            asked = [o for o in moves if o["t_req"] <= st["rt"]]
+            out.append((st["rt"], asked[-1]["t_req"] if asked else st["rt"], asked[-1]["op"] if asked else "move"))
     return sorted(out)
 
 
-def i1c(ix):
+def i1c_margins(ix):
+    """(advance ns, allowance ns, a, b, kinds) for every pair of consecutive samples I1c judges (they straddle a
+    suspension instant; kinds: the ops that suspended the machine between them); I1c fires when advance > allowance."""
     limit = (ix.pi + float(ix.p["epsilon_t"])) * NS
-    out = []
     for (m, _L, _boot), s in ix.copies("clock").items():
         inst = _suspension_instants(ix, m)
         if not inst:
@@ -116,17 +118,19 @@ def i1c(ix):
                 continue
             w = min(x[1] for x in inst[j:k])
             ran_after = max(0.0, b.get("host_rt", b["rt"]) - w) * NS
-            adv = b["mono"] - a["mono"]
-            if adv > limit + ran_after:
-                out.append(V("I1c", [a, b], f"guest clock ran {adv / NS:.6f} s across a suspension"
-                                            f" (allowed {(limit + ran_after) / NS:.6f} s)"))
-    return out
+            yield b["mono"] - a["mono"], limit + ran_after, a, b, {x[2] for x in inst[j:k]}
 
 
-def i1d(ix):
+def i1c(ix):
+    return [V("I1c", [a, b], f"guest clock ran {adv / NS:.6f} s across a suspension (allowed {allowed / NS:.6f} s)")
+            for adv, allowed, a, b, _kinds in i1c_margins(ix) if adv > allowed]
+
+
+def i1d_margins(ix):
+    """(late ns, held ns, epsilon_t ns, timer) for every timer; I1d fires when late < 0 or late - held > epsilon_t.
+    held is measured only for a timer late by more than epsilon_t (below that nothing can fire), else 0."""
     eps = float(ix.p["epsilon_t"]) * NS
     held_on = {}
-    out = []
     for r in ix.probe["timer"]:
         late = r["t1"] - (r["t0"] + r["d"])
         m = r.get("machine")
@@ -134,10 +138,13 @@ def i1d(ix):
             held_on[m] = ix.held_windows(m)
         t_end = r.get("host_rt", r["rt"])
         held = overlap(t_end - (r["t1"] - r["t0"]) / NS, t_end, held_on[m]) * NS if late > eps else 0
-        if late < 0 or late - held > eps:
-            out.append(V("I1d", [r], f"timer fired {late} ns from its deadline"
-                                     + (f", {held:.0f} ns of it while virtax held the guest" if held else "")))
-    return out
+        yield late, held, eps, r
+
+
+def i1d(ix):
+    return [V("I1d", [r], f"timer fired {late} ns from its deadline"
+                          + (f", {held:.0f} ns of it while virtax held the guest" if held else ""))
+            for late, held, eps, r in i1d_margins(ix) if late < 0 or late - held > eps]
 
 
 CLAUSES = [i1a, i1b, i1c, i1d]

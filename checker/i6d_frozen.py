@@ -64,16 +64,15 @@ def _silent(lo, hi, running, excused):
     return total
 
 
-def i6d(ix):
+def i6d_margins(ix):
+    """(silence s, tau_frozen s, m, a, b, H(a), end) for every gap I6d judges (b None: after m's last heartbeat, end
+    = T); I6d fires when silence > tau_frozen."""
     tau = float(ix.p["tau_frozen"])
-    recs = [r for r in ix.probe["heartbeat"] if r.get("machine") is not None]
-    if not recs:
-        return []
     t_end = ix.t_end
     by = defaultdict(list)
-    for r in recs:
-        by[r["machine"]].append(r)
-    out = []
+    for r in ix.probe["heartbeat"]:
+        if r.get("machine") is not None:
+            by[r["machine"]].append(r)
     for m, hbs in sorted(by.items()):
         hbs.sort(key=lambda r: r.get("host_rt", r["rt"]))
         running, excused = _running_spans(ix, m, t_end), _excused(ix, m)
@@ -81,12 +80,14 @@ def i6d(ix):
         for a, b in pairs:
             lo = a.get("host_rt", a["rt"])
             hi = t_end if b is None else b.get("host_rt", b["rt"])
-            s = _silent(lo, hi, running, excused)
-            if s > tau:
-                out.append(V("I6d", [a] if b is None else [a, b],
-                             f"{m} silent {s:.3f} s of running, unheld time "
-                             + ("after its last heartbeat" if b is None else f"between two heartbeats {hi - lo:.3f} s apart")))
-    return out
+            yield _silent(lo, hi, running, excused), tau, m, a, b, lo, hi
+
+
+def i6d(ix):
+    return [V("I6d", [a] if b is None else [a, b],
+              f"{m} silent {s:.3f} s of running, unheld time "
+              + ("after its last heartbeat" if b is None else f"between two heartbeats {hi - lo:.3f} s apart"))
+            for s, tau, m, a, b, lo, hi in i6d_margins(ix) if s > tau]
 
 
 CLAUSES = [i6d]

@@ -1,0 +1,171 @@
+"""Reachability per row and arm (checker/reach.py): did the trials reach the situation their bug needs? EXPLORATORY.
+
+A separate analysis: it reads the same histories as the checker and changes no verdict (docs/reach-margins.md). Per
+row x arm x release, over valid trials: how many reached the row's precondition at least once, and of those, how many
+the row's clause flagged (the committed verdict, Stage 1 or exploratory field). So a 0/10 reads as "not reached" (the
+workload did not make the situation) or "reached, clause silent" (the bug is not there, or the clause misses it).
+A second table gives, for the clauses that judge only part of a history (I1b, I6b), how many trials had an instant
+they judge at all.
+
+    python -m report.reach                        writes results/tables/reach.md
+    python -m report.reach --allow-missing        judges only the histories that are here; prints, writes nothing
+    python -m report.reach --samples results/samples   the same over results/samples (index.json); prints only
+
+It needs the histories, which git does not hold: extract the release assets into results/raw and results/exploratory
+first (as .github/workflows/recheck.yml does). Without --allow-missing it refuses while any counted trial's history is
+missing.
+"""
+import argparse
+import glob
+import json
+import os
+import sys
+from statistics import median
+
+from checker import reach
+from checker._history import Index
+from report import tables as T
+from report.baseline import arm_rows
+from store import history
+
+ROOT = T.ROOT
+
+def _params(root):
+    return {**T._yaml(os.path.join(root, "prereg", "prereg.yaml")), **history.exploratory_params()}
+
+
+def arms(root: str) -> list[tuple[str, str, str, str]]:
+    """(row, arm, release, directory) for every calibration and S1 arm (results/raw) and every arm of every
+    exploratory row (results/exploratory)."""
+    raw = os.path.join(root, "results", "raw")
+    out = [(row, arm, rel, history.trial_dir(raw, row, arm, rel)) for row, arm, rel, _ in arm_rows(root)[0]]
+    for r in (T._yaml(os.path.join(root, "prereg", "exploratory.yaml")) or {}).get("rows", []):
+        base = os.path.join(root, "results", "exploratory", r["row"].lstrip("#"))
+        out += [(r["row"], os.path.basename(os.path.dirname(d)), os.path.basename(d), d)
+                for d in sorted(glob.glob(os.path.join(base, "*", "*"))) if os.path.isdir(d)]
+    return out
+
+
+def _trials(d: str) -> list[tuple[str, str | None, dict]]:
+    """(seed, stored history or None when missing, verdict) for every valid trial in a trial directory."""
+    out = []
+    for seed, vp in sorted(T._stems(d).items()):
+        if vp is None:
+            continue
+        with open(vp, encoding="utf-8") as f:
+            v = json.load(f)
+        if v.get("harness_error"):
+            continue
+        out.append((str(seed), history.stored(os.path.join(d, f"{seed}.jsonl")), v))
+    return out
+
+
+def collect(root: str, samples: str | None = None) -> list[tuple[tuple[str, str, str], list]]:
+    """[((row, arm, release), [(seed, history or None, verdict)])]: the counted arms, or with `samples` the campaign
+    and smoke histories of that directory's index.json grouped the same way."""
+    if samples is None:
+        return [((row, arm, rel), _trials(d)) for row, arm, rel, d in arms(root)]
+    with open(os.path.join(samples, "index.json"), encoding="utf-8") as f:
+        idx = json.load(f)["samples"]
+    groups = {}
+    for s in idx:
+        if not s.get("row"):
+            continue  # liar self-tests: no row, no arm
+        with open(os.path.join(samples, s["verdict"]), encoding="utf-8") as f:
+            v = json.load(f)
+        if v.get("harness_error"):
+            continue
+        groups.setdefault((f"#{s['row']}", s["arm"], s["release"]), []).append(
+            (str(s["seed"]), history.stored(os.path.join(samples, s["history"])), v))
+    return sorted(groups.items())
+
+
+def flagged(v: dict, clause: str) -> bool:
+    x = v.get("exploratory")
+    xs = (x.get("violations") if isinstance(x, dict) else x) or []
+    return any(a.get("clause") == clause for a in (v.get("violations") or []) + xs)
+
+
+def index(path: str, params: dict) -> Index:
+    env = history.read_env(path)
+    return Index(history.fix_lineage(history.read_history(path)), env, {**params, **(env.get("params") or {})})
+
+
+def build(root: str = ROOT, allow_missing: bool = False, samples: str | None = None) -> str:
+    params = _params(root)
+    head = ["# Reachability: did the trials reach the bug's precondition?", "",
+            "EXPLORATORY: the predicates (`checker/reach.py`, each defined in its docstring from the row's trigger and "
+            "signature) were written on 2027-01-02, after calibration and Stage 1; a separate analysis that changes no "
+            "verdict ([docs/reach-margins.md](../../docs/reach-margins.md)). Per valid trial: did the row's "
+            "precondition hold at least once, and did the row's clause fire (the committed verdict). Generated by "
+            "`python -m report.reach` from the histories.", "",
+            "| row | clause | arm | release | valid trials | reached | reached and flagged | flagged, not reached | "
+            "reading |", "|---|---|---|---|---|---|---|---|---|"]
+    judged = ["", "## Instants the partial clauses judge", "",
+              "Per valid trial: did it have at least one instant the clause judges (median count over the arm's "
+              "trials), and of those trials, how many the clause flagged.", "",
+              "| row | arm | release | valid trials | " + " | ".join(reach.JUDGED) + " |",
+              "|---|---|---|---|" + "---|" * len(reach.JUDGED)]
+    groups, stages = collect(root, samples), []
+    missing = [f"{row} {arm} {rel} seed {s}" for (row, arm, rel), trials in groups for s, h, _ in trials if h is None]
+    if missing and not allow_missing and samples is None:
+        raise SystemExit(f"{len(missing)} valid trials have no history here (first: {missing[0]}); "
+                         "download the campaign release assets first")
+    for (row, arm, rel), trials in groups:
+        here = [(h, v) for _, h, v in trials if h is not None]
+        if not here or row not in reach.ROWS:
+            continue
+        clause, pred = reach.ROWS[row]
+        got = []  # per trial: (row precondition count, flagged, [JUDGED counts], [JUDGED flagged])
+        for h, v in here:
+            ix = index(h, params)
+            got.append((pred(ix), flagged(v, clause), [f(ix) for _, f in reach.JUDGED.values()],
+                        [flagged(v, c) for c, _ in reach.JUDGED.values()]))
+        n = len(got)
+        hit = sum(1 for c, *_ in got if c)
+        hit_f = sum(1 for c, f, *_ in got if c and f)
+        miss_f = sum(1 for c, f, *_ in got if not c and f)
+        reading = ("not reached" if not hit else "reached, clause silent" if not hit_f
+                   else f"reached, flagged in {hit_f} of {hit}")
+        head.append(f"| {row} | {clause} | {arm} | {rel} | {n} | {hit} | {hit_f} | {miss_f} | {reading} |")
+        if row in reach.STAGES:
+            names, fn = reach.STAGES[row]
+            per = [fn(index(h, params)) for h, _ in here]
+            stages.append(f"- {row} {arm} {rel}: " + "; ".join(
+                f"{name}: {sum(1 for p in per if p[i])} of {n} trials" for i, name in enumerate(names)))
+        cells = []
+        for i in range(len(reach.JUDGED)):
+            counts = [g[2][i] for g in got]
+            r = sum(1 for c in counts if c)
+            fl = sum(1 for g in got if g[2][i] and g[3][i])
+            cells.append(f"{r} (median {median(counts):g}; flagged {fl})")
+        judged.append(f"| {row} | {arm} | {rel} | {n} | " + " | ".join(cells) + " |")
+    tail = []
+    if missing:
+        tail.append(f"Not judged: {len(missing)} valid trials whose history is not here (--allow-missing).")
+    if samples is not None:
+        tail.append(f"Over the samples in `{os.path.relpath(samples, root).replace(os.sep, '/')}` only, not a campaign.")
+    if stages:
+        head += ["", "Stages of a precondition that needs several things, each counted on its own:"] + stages
+    return "\n".join(head + judged + ([""] + tail if tail else []) + [""])
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=ROOT)
+    ap.add_argument("--allow-missing", action="store_true", help="judge what is here; print, do not write")
+    ap.add_argument("--samples", help="a samples directory with index.json; print, do not write")
+    a = ap.parse_args(argv)
+    text = build(a.root, a.allow_missing, a.samples)
+    if a.allow_missing or a.samples:
+        print(text, end="")
+        return 0
+    out = os.path.join(a.root, "results", "tables", "reach.md")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    print(f"wrote {out}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

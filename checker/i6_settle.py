@@ -47,20 +47,39 @@ I6c   Hygiene. If every created machine has an ok remove, with t_rm = the
       virtax Totals.pool_used at trial start (the baseline) and once a second
       after cleanup (harness kind `pool`).
 """
+import math
 from collections import defaultdict
+
 from ._history import LEAVE_STATES, TERMINAL, V, ok
 
 _HOLD_OPS = ("create", "fork", "start_from_point")
 
 
+def i6a_margins(ix):
+    """(part, observed, allowed, op) for each half of I6a an op is judged by; I6a fires when observed > allowed.
+    part "ack": observed t_ack (inf when none), allowed t_req + bound. part "event" (only for an op whose ack is
+    within its bound): observed R of its terminal record (inf when none in W(o)), allowed end(W(o))."""
+    for o in ix.ops:
+        allowed = o["t_req"] + ix.bound(o)
+        acked = math.inf if o.get("t_ack") is None else o["t_ack"]
+        yield "ack", acked, allowed, o
+        if acked > allowed:
+            continue
+        if ok(o) and o["op"] in TERMINAL and o.get("machine") is not None:  # a point remove (null machine) is sync
+            if not ix.already_in(o):
+                term = ix.terminal_record(o)
+                yield "event", math.inf if term is None else term["rt"], ix.settle_end(o), o
+
+
 def i6a(ix):
     out = []
-    for o in ix.ops:
-        if o.get("t_ack") is None or o["t_ack"] > o["t_req"] + ix.bound(o):
+    for part, seen, allowed, o in i6a_margins(ix):
+        if seen <= allowed:
+            continue
+        if part == "ack":
             out.append(V("I6a", [o], f"{o['op']} not acked within its bound ({ix.bound(o):g} s)"))
-        elif ok(o) and o["op"] in TERMINAL and o.get("machine") is not None:  # a point remove (null machine) is sync
-            if not ix.already_in(o) and ix.terminal_record(o) is None:
-                out.append(V("I6a", [o], f"{o['op']} on {o.get('machine')} reached no terminal event in its window"))
+        else:
+            out.append(V("I6a", [o], f"{o['op']} on {o.get('machine')} reached no terminal event in its window"))
     return out
 
 
@@ -79,22 +98,38 @@ def i6a_prime(ix):
     return out
 
 
-def i6b(ix):
-    out = []
+def i6b_sizes(ix):
+    """(size record, API op) for every size record I6b's size part judges: at a settled instant, with an API size (the
+    latest ok op on the machine carrying args.disk_bytes, asked before it)."""
     for r in ix.probe["size"]:
         if not ix.settled(r["rt"]):
             continue
         api = [o for o in ix.ops_on[r.get("machine")]
                if ok(o) and o["t_req"] <= r["rt"] and "disk_bytes" in (o.get("args") or {})]
-        if api and api[-1]["args"]["disk_bytes"] != r["disk_bytes"]:
-            out.append(V("I6b", [r, api[-1]], f"guest disk {r['disk_bytes']} != API {api[-1]['args']['disk_bytes']}"))
+        if api:
+            yield r, api[-1]
 
+
+def i6b_beats(ix):
+    """(heartbeat, event) for every heartbeat I6b's heartbeat part judges: at a settled instant, the machine's latest
+    event before it in a leave-running state."""
     for h in ix.probe["heartbeat"]:
         if not ix.settled(h["rt"]):
             continue
         ev = [e for e in ix.events_on[h.get("machine")] if e["rt"] <= h["rt"]]
-        if ev and ev[-1].get("state") in LEAVE_STATES and h["rt"] > ix.leave_settle_t(ev[-1]) + 2 * ix.pi:
-            out.append(V("I6b", [ev[-1], h], f"API says {ev[-1].get('state')} but the guest heartbeats"))
+        if ev and ev[-1].get("state") in LEAVE_STATES:
+            yield h, ev[-1]
+
+
+def i6b(ix):
+    out = []
+    for r, api in i6b_sizes(ix):
+        if api["args"]["disk_bytes"] != r["disk_bytes"]:
+            out.append(V("I6b", [r, api], f"guest disk {r['disk_bytes']} != API {api['args']['disk_bytes']}"))
+
+    for h, e in i6b_beats(ix):
+        if h["rt"] > ix.leave_settle_t(e) + 2 * ix.pi:
+            out.append(V("I6b", [e, h], f"API says {e.get('state')} but the guest heartbeats"))
 
     issuers, first_req = defaultdict(set), {}
     for q in ix.probe["echo_req"]:

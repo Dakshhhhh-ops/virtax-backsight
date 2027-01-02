@@ -56,10 +56,17 @@ def i3b(ix):
             for r in ix.probe["disk_read"] if r.get("fresh_nonzero")]
 
 
+def i3c_margins(ix):
+    """(m_s, prefix_end, readback) for every disk_read carrying m_s; I3c fires when prefix_end < m_s (m_s - prefix_end
+    committed records the disk lost)."""
+    for r in ix.probe["disk_read"]:
+        if r.get("m_s") is not None:
+            yield r["m_s"], r["prefix_end"], r
+
+
 def i3c(ix):
-    return [V("I3c", [r], f"disk prefix {r['prefix_end']} older than memory m_s {r['m_s']}")
-            for r in ix.probe["disk_read"]
-            if r.get("m_s") is not None and r["prefix_end"] < r["m_s"]]
+    return [V("I3c", [r], f"disk prefix {prefix} older than memory m_s {m_s}")
+            for m_s, prefix, r in i3c_margins(ix) if prefix < m_s]
 
 
 def i3d(ix):
