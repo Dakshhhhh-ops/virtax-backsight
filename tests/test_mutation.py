@@ -66,7 +66,7 @@ def test_mutation_score():
     e_app = sum(r["applied"] for r in equiv.values())
     e_flag = sum(r["flagged"] for r in equiv.values())
     score = {
-        "source": "histories from tests/reference_model.py full_history (not real 0.1.30 recordings)",
+        "source": "histories from tests/reference_model.py full_history (model histories, not recordings of virtax)",
         "base_histories": N_BASE,
         "exploratory_clauses": sorted(f.__name__[0].upper() + f.__name__[1:] for f in EXPLORATORY),
         "mutated_histories": k_app + e_app,
