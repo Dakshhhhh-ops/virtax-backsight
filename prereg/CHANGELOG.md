@@ -77,6 +77,15 @@ start as running. (0.1.26, #2980 P: 17 of 25 copies, runs of up to 3 draws.) The
 so the guest does reseed, but only later. This is virtax behaviour on this runner, and the clause judges it as it
 should; the cause is being reported to the virtax maintainers privately.
 Consequence for S1: #2980's F arm (0.1.27) is expected to fire I5 as well, so the row may not separate.
+Correction, added 2027-01-02 after S1 from the S1 and calibration histories of #2980 (the paragraph above is kept
+as written). Three details above are wrong; the finding stands. (1) "its own seq": 66 of 210 shared draws on F
+carry the source's seq; each has its own `CLOCK_MONOTONIC`, and only the 5 with the source's exact (boot, seq, mono)
+are resends, which I5 already drops. (2) "each taken after a `pi` sleep": the first draw of a run wakes from the
+sleep that spanned the cut; only the later draws of a run (95 on F) follow a deadline sleep, and those alone rule
+out a draw in flight at the cut. (3) "reached the host service after virtax acked the start": a copy's first lines
+go out on the socket it inherited and are marked resent, so their `host_rt` is when they were sent, not drawn;
+dated from the copy's own clock, every shared draw (F 210, P 231, CAL 52) was taken 88 to 331 ms before the ack.
+S1 then showed the row does not separate: copies sharing draws 115 of 126 on 0.1.27 (F), 114 of 126 on 0.1.26 (P).
 
 I1b after the 10 s settled window (commit 2be262d): the guest clock really is behind, not the host's stamp.
 Every machine's error `real - host_rt` holds one constant offset for the whole window: the medians of its first and
