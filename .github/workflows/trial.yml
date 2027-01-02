@@ -24,8 +24,11 @@ on:
         description: virtax release
         default: "0.1.20"
       seeds:
-        description: how many seeds (the first N of prereg/seeds.txt)
+        description: how many seeds (the first N of prereg/seeds.txt, from line `first`)
         default: "3"
+      first:
+        description: 0-based line of prereg/seeds.txt the seeds start at (to finish a run that hit the step limit)
+        default: "0"
   workflow_call:
     inputs:
       row:

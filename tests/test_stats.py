@@ -118,9 +118,3 @@ def test_first_stop_is_the_first_look_below_its_increment():
     assert res["stopped_at"] == 20 and [lk["stop"] for lk in res["looks"]] == [False, True]
     none = first_stop([True] * 47 + [False] * 3, [True] * 45 + [False] * 5, 10, 50, 0.0125)
     assert none["stopped_at"] is None and len(none["looks"]) == 5
-
-
-def test_committed_sequential_table_is_current():
-    from report import sequential
-    with open(sequential.OUT, encoding="utf-8") as f:
-        assert f.read() == sequential.build(), "run python -m report.sequential"

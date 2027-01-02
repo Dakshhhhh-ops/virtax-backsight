@@ -562,15 +562,54 @@ def mutant_docs() -> dict:
 BROWSER_OK = {"checker", "store", "stats", "pytest", "yaml", "hypothesis", "reference_model", "mutants"}
 
 
-def top_imports(path: str) -> set:
+def _imports(path: str) -> set:
+    """Every module a file imports at module level, dotted, relative imports resolved against its package."""
     tree = ast.parse(open(path, encoding="utf-8").read())
+    pkg = os.path.relpath(os.path.dirname(path), ROOT).replace(os.sep, ".")
     mods = set()
     for node in tree.body:
         if isinstance(node, ast.Import):
-            mods |= {a.name.split(".")[0] for a in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            mods.add(node.module.split(".")[0])
+            mods |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                up = pkg.split(".")[: len(pkg.split(".")) - node.level + 1]
+                base = ".".join(up + ([base] if base else []))
+            mods.add(base)
+            mods |= {f"{base}.{a.name}" for a in node.names}  # `from pkg import mod` imports pkg/mod.py
     return mods
+
+
+def _local(mod: str):
+    """The repo file a module name is, or None (stdlib or installed); sys.path in tests adds tests/ itself."""
+    for base in (ROOT, os.path.join(ROOT, "tests")):
+        stem = os.path.join(base, *mod.split("."))
+        for f in (stem + ".py", os.path.join(stem, "__init__.py")):
+            if os.path.isfile(f):
+                return f
+    return None
+
+
+def browser_needs(test: str, bundled: set) -> set:
+    """What a test reaches, through repo modules it imports, that the browser bundle lacks: a repo file not bundled,
+    or a third-party module outside BROWSER_OK. An empty set means it runs in Pyodide."""
+    stdlib, need, seen, todo = set(sys.stdlib_module_names), set(), set(), [test]
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        for m in _imports(f):
+            loc = _local(m)
+            if loc is None:
+                top = m.split(".")[0]
+                if top not in stdlib and top not in BROWSER_OK and _local(top) is None:
+                    need.add(top)
+            elif os.path.abspath(loc) not in bundled:
+                need.add(m)
+            else:
+                todo.append(loc)
+    return need
 
 
 def py_bundle(out: str) -> dict:
@@ -591,10 +630,9 @@ def py_bundle(out: str) -> dict:
         shutil.copyfile(p, dst)
         manifest.append({"path": rel, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest(), "bytes": os.path.getsize(p),
                          **({"lazy": True} if p in lazy else {})})
-    stdlib = set(sys.stdlib_module_names)
     for p in sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py"))):
         rel = os.path.relpath(p, ROOT).replace("\\", "/")
-        need = {m for m in top_imports(p) if m not in stdlib and m not in BROWSER_OK}
+        need = browser_needs(p, {os.path.abspath(f) for f in files})
         # store.recorder is a TCP server; only store.history runs in the browser
         src = open(p, encoding="utf-8").read()
         if re.search(r"from store\.recorder|import store\.recorder|from store import recorder", src):
