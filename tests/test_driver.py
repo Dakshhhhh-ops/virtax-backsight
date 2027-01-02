@@ -158,6 +158,17 @@ def test_a_placement_beside_a_machine_never_made_is_not_sent():
     assert ops["o1"]["status"] == "not_sent" and ops["o1"]["args"]["missing"] == ["m0"]
 
 
+def test_an_ok_create_records_the_probe_disk_size_for_i6b():
+    """I6b compares the guest's `size` record with the API's size: the create must carry it, not only a grow."""
+    from driver.driver import PROBE_DISK_BYTES
+    fake = FakeCluster([0.0])
+    d, rec = driver(fake)
+    pm = PhaseModel(1)
+    pm.apply("create")
+    d.run({"ops": pm.ops})
+    assert ops_of(rec)["o0"]["args"]["disk_bytes"] == PROBE_DISK_BYTES
+
+
 def test_an_op_naming_a_symbol_no_op_tried_to_make_is_a_schedule_error():
     fake = FakeCluster([0.0])
     d, rec = driver(fake)

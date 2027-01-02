@@ -11,6 +11,7 @@ tuning. The checker (`checker/`) is unchanged since before calibration. The thre
 preregistered values, kept by the calibration review below; no run confirmed them on a clean install.
 - `driver/driver.py`: an op placed `on: same_as:<m>` is recorded `not_sent` when m was never made. Only #3073 and
   #3140 (calibration, never counted) place that way; no Stage 1 row does.
+- `driver/driver.py`: an ok create records the probe disk's size (`args.disk_bytes`), so I6b's size check judges every trial; before, only a grow recorded it, and Stage 1 histories (no grow) gave I6b's size check nothing to compare. Found by running the mutators on real Stage 1 histories (`report/mutation_real.py`): M13 was never caught there. Stage 1 verdicts are unchanged (their histories have no such field); trials recorded after this change are judged on it.
 - `matrix/plan.py` merge skips unfinished attempts (a history with no verdict) and refuses a plain history beside a
   gzipped one; `scripts/publish-histories.sh` packs only the stage's own arms. Both change how results are
   collected, not what they are: the recheck workflow (run 53200103093) verified all 500 published histories against

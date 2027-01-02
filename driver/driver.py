@@ -218,6 +218,11 @@ class Driver:
         point = point or self.ids.get(o["point"])
         if o["op"] == "grow" and args["disk"].endswith("." + PROBE_DISK) and status == "ok":
             extra["disk_bytes"] = args["size"]  # the probe's `size` record reads this disk (I6b size, row #2821)
+        elif o["op"] == "create" and status == "ok":
+            # the probe disk's size as created (_devices), so I6b's size check judges every trial, not only after a
+            # grow; before 2027-01-02 only grow recorded it, and real histories without a grow had no API size
+            # (report/mutation_real.py: M13 never caught on Stage 1 F histories)
+            extra["disk_bytes"] = PROBE_DISK_BYTES
         self.unmade.update(x for x in makes(o) if x not in self.ids)
         if o["op"] in MAKES_MACHINE:
             new = args["child"] if o["op"] == "fork" else o["machine"]
