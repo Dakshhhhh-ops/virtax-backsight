@@ -1,0 +1,26 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": [
+      {
+        "clause": "I6d",
+        "detail": "mch_279a1530d1b47fe49a98 silent 7.500 s of running, unheld time after its last heartbeat",
+        "record_ids": [
+          "r17881"
+        ]
+      }
+    ]
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 15988070 ns from its deadline",
+      "record_ids": [
+        "r17523"
+      ]
+    }
+  ]
+}

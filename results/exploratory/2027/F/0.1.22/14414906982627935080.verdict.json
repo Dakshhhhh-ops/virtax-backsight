@@ -1,0 +1,18 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 14220556 ns from its deadline",
+      "record_ids": [
+        "r18105"
+      ]
+    }
+  ]
+}

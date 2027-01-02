@@ -134,6 +134,25 @@ This page covers each virtax bug Backsight ran: what it saw and why the checker 
 - So the row reached its trigger but tested a shrink, which the issue does not cover. A row with the size fixed, #2847b, grows to more than the image, with its count committed before it ran.
 - Side note, not tested further: on 0.1.25 a grow to less than the image's size, asked of a disk still being made, is answered ok and the disk is made at that smaller size.
 
+### #2088: a start from a point over an earlier point's disk is accepted and loses the guest's writes
+
+- Issue: [boxd-sh/virtax#2088](https://github.com/boxd-sh/virtax/issues/2088). P 0.1.21, F 0.1.22 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r2088.py`. Capture a machine twice, then start a machine from the later point with the probe's `backsight` block copied from the earlier point's disk (driver arg probe_disk_from), so the point's memory runs over an older log.
+- Clause: I3c (committed records lost).
+- Counts: 30/30 valid trials on 0.1.21 and 0/30 on 0.1.22, three blocks of 10 per arm, the number committed before any trial. Trial-level p 8.5e-18; block-level p 0.05 ([exploratory.md](../results/tables/exploratory.md)).
+- Silent on P: on 0.1.21 all 30 starts over the earlier disk were answered ok, and the guest then found records it had committed missing. On 0.1.22 all 30 were refused with `Conflict.Mismatch` naming the block, as the 0.1.22 notes say. Virtax's API alone tells the two arms apart only in that 0.1.22 refuses; on 0.1.21 nothing in its answers or events shows the loss.
+- Other clauses: on 0.1.21 I3a fired in 30 and I5 in 27 of the 30, from the same start over the older disk; 0.1.22 raised no clause at all.
+
+### #2027: memory grown into `most` and then shrunk (the guest died, so it does not separate)
+
+- Issue: [boxd-sh/virtax#2027](https://github.com/boxd-sh/virtax/issues/2027). P 0.1.21, F 0.1.22 (`prereg/exploratory.yaml`).
+- Workload: `driver/workloads/r2027.py`. A machine of 256 MiB with `most` 2 GiB is grown to 2 GiB, 1300 MiB of random data is written to /dev/shm so the guest cannot give it back, and the machine is shrunk to 256 MiB; the record is read 35 s later.
+- Clause: I6g.
+- Counts: 1/30 valid trials on 0.1.21 and 0/30 on 0.1.22, the number committed before any trial. It does not separate.
+- Why: the trigger killed the guest. On both releases the shrink was answered ok, and in 29 of 30 trials on 0.1.21 and 27 of 30 on 0.1.22 the probe's last record came at the shrink and the machine went to `stopped` by itself about 10 s later. With no size records after the shrink, I6g had nothing to judge. The cause of the stop (most likely the guest running out of memory with 1300 MiB pinned in /dev/shm) was not read from a guest log.
+- The few trials where the guest lived agree with the issue, but are too few to count: on 0.1.21 the record said 256 MiB while the guest held 1489 MiB (I6g fired); on 0.1.22 the record was amended to 1536 MiB (clean).
+- A fixed trigger would hold less than the guest can keep at 256 MiB plus what it cannot give back; not run.
+
 ## Beyond the rows: behaviour left after the fixes
 
 ### Shared first draws on 0.1.27 and 0.1.29 (I5)

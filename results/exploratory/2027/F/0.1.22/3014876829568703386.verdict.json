@@ -1,0 +1,60 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I1d",
+      "detail": "timer fired 5083899 ns from its deadline",
+      "record_ids": [
+        "r33639"
+      ]
+    },
+    {
+      "clause": "I1d",
+      "detail": "timer fired 6920274 ns from its deadline",
+      "record_ids": [
+        "r40201"
+      ]
+    },
+    {
+      "clause": "I1d",
+      "detail": "timer fired 5772605 ns from its deadline",
+      "record_ids": [
+        "r43880"
+      ]
+    },
+    {
+      "clause": "I1d",
+      "detail": "timer fired 7763539 ns from its deadline",
+      "record_ids": [
+        "r46193"
+      ]
+    },
+    {
+      "clause": "I1d",
+      "detail": "timer fired 6040655 ns from its deadline",
+      "record_ids": [
+        "r47658"
+      ]
+    },
+    {
+      "clause": "I1d",
+      "detail": "timer fired 5956539 ns from its deadline",
+      "record_ids": [
+        "r50065"
+      ]
+    },
+    {
+      "clause": "I1d",
+      "detail": "timer fired 5433941 ns from its deadline",
+      "record_ids": [
+        "r58649"
+      ]
+    }
+  ]
+}

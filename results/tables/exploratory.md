@@ -13,8 +13,8 @@ Rows of [prereg/exploratory.yaml](../../prereg/exploratory.yaml), judged by thei
 | #2398 | `I6a` | 0.1.22: 29/29 (10/10, 9/9, 10/10) | 0.1.23: 0/28 (0/10, 0/10, 0/8) | 6.7e-17 | 0.05 (0.05) | I1b, I1d, I3d, I6a |
 | #2847 | `I6b` | 0.1.25: 0/30 (0/10, 0/10, 0/10) | 0.1.26: 0/30 (0/10, 0/10, 0/10) | 1 | 1 (0.05) | I1b |
 | #2847b | `I6b` | 0.1.25: not run | 0.1.26: not run | - | - | - |
-| #2088 | `I3c` | 0.1.21: not run | 0.1.22: not run | - | - | - |
-| #2027 | `I6g` | 0.1.21: not run | 0.1.22: not run | - | - | - |
+| #2088 | `I3c` | 0.1.21: 30/30 (10/10, 10/10, 10/10) | 0.1.22: 0/30 (0/10, 0/10, 0/10) | 8.5e-18 | 0.05 (0.05) | I3a, I3c, I5 |
+| #2027 | `I6g` | 0.1.21: 1/30 (0/10, 0/10, 1/10) | 0.1.22: 0/30 (0/10, 0/10, 0/10) | 0.5 | 0.5 (0.05) | I1b, I1d |
 | walk | any | blind walk on 0.1.29: 26 valid trials; clauses that fired: `I1b` 14/26, `I1d` 4/26, `I2b` 14/26, `I2c` 1/26, `I3d` 14/26, `I5` 8/26, `I6a` 6/26, `I6c` 1/26. Sorted by cause in [walk.md](../../docs/walk.md): checker false alarms in 24 of 26 trials; `I5` a virtax finding, `I6c` a harness fault | - | - | - | - |
 | walkf | any | blind walk with storage faults on 0.1.29: 30 valid trials; clauses that fired: `I1b` 7/30, `I1d` 2/30, `I2b` 21/30, `I2c` 1/30, `I3d` 14/30, `I5` 7/30, `I6a` 19/30, `I6d` 1/30. Prediction and reading: [walkf.md](../../docs/walkf.md) | - | - | - | - |
 | storehang | any | ops asked around storage restarts on 0.1.29: not run | - | - | - | - |

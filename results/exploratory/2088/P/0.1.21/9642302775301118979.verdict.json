@@ -1,0 +1,25 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3a",
+      "detail": "prefix ends at 59 < flushed 275",
+      "record_ids": [
+        "r19118"
+      ]
+    },
+    {
+      "clause": "I3c",
+      "detail": "disk prefix 59 older than memory m_s 277",
+      "record_ids": [
+        "r19118"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": [
+      {
+        "clause": "I6d",
+        "detail": "mch_64ab86607e78d460ab98 silent 7.862 s of running, unheld time after its last heartbeat",
+        "record_ids": [
+          "r18815"
+        ]
+      }
+    ]
+  },
+  "harness_error": null,
+  "violations": []
+}

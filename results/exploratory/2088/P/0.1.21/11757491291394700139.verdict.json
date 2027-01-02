@@ -1,0 +1,33 @@
+{
+  "exploratory": {
+    "params": {
+      "tau_frozen": 5.0
+    },
+    "violations": []
+  },
+  "harness_error": null,
+  "violations": [
+    {
+      "clause": "I3a",
+      "detail": "prefix ends at 86 < flushed 313",
+      "record_ids": [
+        "r20999"
+      ]
+    },
+    {
+      "clause": "I3c",
+      "detail": "disk prefix 86 older than memory m_s 315",
+      "record_ids": [
+        "r20999"
+      ]
+    },
+    {
+      "clause": "I5",
+      "detail": "machines mch_784547e29692c97831fe and mch_c03d5013e537084f400d from point pnt_989bffee18d7d6202599 share their first getrandom draw",
+      "record_ids": [
+        "r24948",
+        "r20780"
+      ]
+    }
+  ]
+}
